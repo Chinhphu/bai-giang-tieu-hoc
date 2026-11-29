@@ -13,6 +13,8 @@
     <script src="../../shared/js/sfx.js"></script>
     <script src="../../shared/js/confetti.js"></script>
     <script src="../../shared/js/demon-mode.js"></script>
+    <script src="../../shared/js/ooxml-core.js"></script>
+    <script src="../../shared/js/docx-grader.js"></script>
     <script src="quests.js"></script>
 
     <style>
@@ -54,7 +56,7 @@
         button { cursor: pointer; border: 0; touch-action: manipulation; }
         button:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
 
-        /* ================= NÚT VUÔNG HAMBURGER DUY NHẤT GÓC TRÊN TRÁI (QUY CHUẨN 20) ================= */
+        /* ================= NÚT VUÔNG HAMBURGER DUY NHẤT GÓC TRÊN TRÁI ================= */
         .btn-hamburger-toggle {
             position: fixed;
             top: 14px;
@@ -95,7 +97,7 @@
             border-radius: 26px;
             padding: 34px 36px;
             width: 100%;
-            max-width: 620px;
+            max-width: 640px;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
             text-align: center;
         }
@@ -112,7 +114,7 @@
         }
         .setup-card h1 {
             margin: 0 0 8px;
-            font-size: clamp(1.75rem, 2.9vw, 2.3rem);
+            font-size: clamp(1.7rem, 2.8vw, 2.25rem);
             color: var(--k5-dark);
             font-weight: 900;
             line-height: 1.25;
@@ -120,7 +122,7 @@
         .setup-sub {
             color: #475569;
             font-weight: 700;
-            font-size: 1.04rem;
+            font-size: 1.02rem;
             margin: 0 0 22px;
         }
         .setup-row {
@@ -135,7 +137,7 @@
             margin-bottom: 12px;
             text-align: left;
         }
-        .setup-row label { font-weight: 800; font-size: 1.05rem; color: var(--k5-dark); }
+        .setup-row label { font-weight: 800; font-size: 1.04rem; color: var(--k5-dark); }
         .setup-row select, .setup-row input {
             padding: 9px 14px;
             border-radius: 12px;
@@ -177,7 +179,11 @@
             display: flex;
             flex-direction: column;
             gap: 12px;
-            min-height: 100vh;
+            position: sticky;
+            top: 0;
+            align-self: flex-start;
+            height: 100vh;
+            overflow-y: auto;
             border-right: 3px solid rgba(255, 255, 255, 0.12);
             transition: width 0.25s ease, min-width 0.25s ease, padding 0.25s ease, opacity 0.2s ease;
         }
@@ -198,16 +204,8 @@
             flex-direction: column;
             justify-content: center;
         }
-        .sidebar-header-title {
-            font-size: 1.12rem;
-            font-weight: 900;
-            color: #38bdf8;
-        }
-        .sidebar-header-sub {
-            font-size: 0.85rem;
-            font-weight: 700;
-            color: #94a3b8;
-        }
+        .sidebar-header-title { font-size: 1.12rem; font-weight: 900; color: #38bdf8; }
+        .sidebar-header-sub { font-size: 0.85rem; font-weight: 700; color: #94a3b8; }
         .team-count-ctrl { display: flex; gap: 6px; }
         .btn-mini-ctrl {
             flex: 1;
@@ -276,7 +274,7 @@
         }
         .btn-noise:hover { background: #dc2626; color: #ffffff; }
 
-        /* ================= PHE QUỶ SIDEBAR PANEL (ĐỘC QUYỀN KHỐI 5) ================= */
+        /* ================= PHE QUỶ SIDEBAR PANEL ================= */
         .demon-sidebar-box {
             background: #1e1b4b;
             border: 2px solid #9333ea;
@@ -347,9 +345,7 @@
             box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
             transition: padding-left 0.25s ease;
         }
-        .side.collapsed + .stage-wrap .top-nav {
-            padding-left: 62px;
-        }
+        .side.collapsed + .stage-wrap .top-nav { padding-left: 62px; }
         .nav-tabs { display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; }
         .nav-tab {
             background: #f1f5f9;
@@ -372,12 +368,12 @@
             background: #ffffff;
             border: 3px solid #cbd5e1;
             border-radius: 22px;
-            padding: 24px 28px;
+            padding: 22px 26px;
             box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
         }
         .slide-title {
-            margin: 0 0 12px;
-            font-size: clamp(1.85rem, 2.6vw, 2.45rem);
+            margin: 0 0 10px;
+            font-size: clamp(1.7rem, 2.4vw, 2.25rem);
             font-weight: 900;
             color: var(--k5-dark);
             line-height: 1.25;
@@ -392,10 +388,133 @@
             border-radius: 999px;
             padding: 5px 14px;
             font-weight: 900;
-            font-size: 0.94rem;
-            margin-bottom: 12px;
+            font-size: 0.92rem;
+            margin-bottom: 10px;
         }
-        .lead-text { font-size: 1.22rem; font-weight: 700; line-height: 1.6; color: #334155; margin: 0 0 16px; }
+        .lead-text { font-size: 1.12rem; font-weight: 700; line-height: 1.55; color: #334155; margin: 0 0 14px; }
+
+        /* ================= SLIDE 1: GENAI CHAT + TARGET PREVIEW ================= */
+        .warmup-split {
+            display: grid;
+            grid-template-columns: 1.05fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+            align-items: stretch;
+        }
+        .ai-chat-card {
+            background: #f8fafc;
+            border: 2.5px solid #cbd5e1;
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .ai-chat-top {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-weight: 800;
+            font-size: 0.94rem;
+        }
+        .ai-chat-body {
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
+        }
+        .ai-msg-user {
+            align-self: flex-end;
+            background: #2563eb;
+            color: #ffffff;
+            padding: 10px 14px;
+            border-radius: 16px 16px 4px 16px;
+            font-size: 0.96rem;
+            font-weight: 700;
+            max-width: 92%;
+        }
+        .ai-msg-bot {
+            align-self: flex-start;
+            background: #ffffff;
+            border: 2px solid #e2e8f0;
+            padding: 12px 14px;
+            border-radius: 4px 16px 16px 16px;
+            width: 100%;
+            font-size: 0.94rem;
+            line-height: 1.5;
+            color: #1e293b;
+        }
+        .ai-raw-box {
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin: 8px 0;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 0.96rem;
+            color: #000000;
+            line-height: 1.48;
+            white-space: pre-line;
+            min-height: 160px;
+        }
+        .ai-footnote {
+            font-size: 0.85rem;
+            color: #64748b;
+            font-style: italic;
+            margin-top: 6px;
+        }
+        .target-preview-card {
+            background: #ffffff;
+            border: 2.5px solid #93c5fd;
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .target-preview-top {
+            background: #eff6ff;
+            border-bottom: 2px solid #bfdbfe;
+            color: #1e40af;
+            padding: 10px 14px;
+            font-weight: 900;
+            font-size: 0.94rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .word-sheet-preview {
+            padding: 14px 16px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            flex: 1;
+            font-family: Calibri, 'Segoe UI', sans-serif;
+        }
+        .word-sheet-text {
+            flex: 1;
+            font-size: 0.9rem;
+            line-height: 1.38;
+            color: #0070c0;
+        }
+        .word-sheet-text .w-title {
+            color: #c00000;
+            font-weight: 900;
+            font-size: 1.05rem;
+            margin-bottom: 2px;
+        }
+        .word-sheet-text .w-italic { font-style: italic; }
+        .word-sheet-text .w-lan1 { font-style: italic; text-decoration: underline; font-weight: 700; }
+        .word-sheet-text .w-gold { color: #d97706; font-weight: 700; }
+        .word-sheet-illus {
+            width: 155px;
+            flex-shrink: 0;
+            text-align: center;
+        }
 
         /* ================= STUDENT PICKER BAR ================= */
         .student-bar {
@@ -407,34 +526,34 @@
             border: 2.5px solid #cbd5e1;
             border-radius: 16px;
             padding: 10px 14px;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             overflow: visible;
         }
-        .student-bar-label { font-weight: 900; font-size: 1.04rem; color: var(--k5-dark); }
+        .student-bar-label { font-weight: 900; font-size: 1rem; color: var(--k5-dark); }
         .student-select {
             flex: 1;
-            min-width: 220px;
+            min-width: 210px;
             padding: 9px 14px;
             border-radius: 12px;
             border: 2px solid #94a3b8;
             font-weight: 800;
-            font-size: 1.04rem;
+            font-size: 1rem;
             color: var(--k5-dark);
             background: #ffffff;
         }
         .btn-gacha {
             width: 48px;
-            height: 46px;
+            height: 44px;
             border-radius: 12px;
             background: linear-gradient(135deg, #f59e0b, #d97706);
             color: #ffffff;
-            font-size: 1.5rem;
+            font-size: 1.45rem;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             box-shadow: 0 3px 0 #b45309;
         }
-        .btn-eval { padding: 9px 15px; border-radius: 12px; font-weight: 900; font-size: 0.96rem; color: #ffffff; }
+        .btn-eval { padding: 9px 15px; border-radius: 12px; font-weight: 900; font-size: 0.94rem; color: #ffffff; }
         .btn-eval.ok { background: #16a34a; box-shadow: 0 3px 0 #15803d; }
         .btn-eval.warn { background: #f59e0b; color: #451a03; box-shadow: 0 3px 0 #b45309; }
 
@@ -442,114 +561,304 @@
             background: #f1f5f9;
             border: 2.5px dashed #94a3b8;
             border-radius: 16px;
-            padding: 16px 20px;
+            padding: 14px 18px;
             cursor: pointer;
             text-align: left;
+            max-width: 100%;
+            font-size: 1.08rem;
+            min-height: 0;
         }
-        .rev .rev-placeholder { font-size: 1.14rem; font-weight: 800; color: var(--k5-blue); }
-        .rev .rev-answer { display: none; font-size: 1.2rem; font-weight: 800; color: #14532d; line-height: 1.55; }
+        .rev:not(.show)::before { content: none; }
+        .rev:not(.show) > * { display: block; }
+        .rev:not(.show) .rev-answer { display: none; }
+        .rev .rev-placeholder { font-size: 1.08rem; font-weight: 800; color: var(--k5-blue); }
+        .rev .rev-answer { display: none; font-size: 1.1rem; font-weight: 800; color: #14532d; line-height: 1.55; }
         .rev.show { background: #ecfdf5; border-style: solid; border-color: #22c55e; }
         .rev.show .rev-placeholder { display: none; }
         .rev.show .rev-answer { display: block; }
 
-        /* ================= SLIDE 3: THỢ SỬA VĂN BẢN (2 CỘT 1/3 - 2/3 CỐ ĐỊNH) ================= */
-        .editor-arena-grid {
+        /* ================= SLIDE 3: SÀN ĐẤU GIÁ HỢP ĐỒNG + CHẤM DOCX ================= */
+        .prep-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            background: #f8fafc;
+            border: 2px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 9px 12px;
+            margin-bottom: 14px;
+        }
+        .btn-prep {
+            padding: 7px 12px;
+            border-radius: 10px;
+            font-weight: 800;
+            font-size: 0.88rem;
+            background: #ffffff;
+            border: 2px solid #94a3b8;
+            color: #0f172a;
+        }
+        .btn-prep:hover { background: #eff6ff; border-color: var(--k5-blue); color: var(--k5-blue-dark); }
+        .btn-prep.primary { background: #ecfdf5; border-color: var(--k5-mint); color: var(--k5-mint-dark); }
+
+        .contract-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .contract-tab {
+            padding: 9px 14px;
+            border-radius: 12px;
+            background: #e2e8f0;
+            color: #0f172a;
+            font-weight: 900;
+            font-size: 0.94rem;
+            border: 2px solid transparent;
+        }
+        .contract-tab.active { background: var(--k5-blue); color: #ffffff; border-color: #1e3a8a; }
+        .contract-tab.done { background: #dcfce7; color: #14532d; border-color: #16a34a; }
+        .contract-tab.rescue { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+
+        .auction-grid {
             display: grid;
             grid-template-columns: 1fr 2fr;
             gap: 16px;
             align-items: start;
         }
-        .tools-panel {
+        .contract-brief-box {
             background: #f8fafc;
             border: 2.5px solid #cbd5e1;
             border-radius: 18px;
-            padding: 15px;
+            padding: 16px;
         }
-        .tool-ref-item {
+        .reward-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #fef3c7;
+            border: 2px solid #f59e0b;
+            color: #92400e;
+            border-radius: 999px;
+            padding: 5px 14px;
+            font-weight: 900;
+            font-size: 0.96rem;
+            margin-bottom: 10px;
+        }
+        .task-checklist {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .task-checklist li {
             background: #ffffff;
             border: 2px solid #cbd5e1;
             border-left: 6px solid var(--k5-mint);
+            border-radius: 11px;
+            padding: 10px 12px;
+            font-size: 0.96rem;
+            font-weight: 700;
+            line-height: 1.45;
+            color: #0f172a;
+        }
+        .econ-note {
+            background: #eff6ff;
+            border: 1.5px solid #93c5fd;
             border-radius: 12px;
             padding: 10px 12px;
-            margin-bottom: 9px;
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: #1e3a8a;
+            line-height: 1.45;
         }
-        .tool-ref-item h4 { margin: 0 0 3px; font-size: 1.02rem; font-weight: 900; color: var(--k5-dark); }
-        .tool-ref-item p { margin: 0; font-size: 0.92rem; font-weight: 700; color: #475569; }
 
-        .challenge-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-        .challenge-tab {
-            padding: 8px 14px;
-            border-radius: 11px;
-            background: #e2e8f0;
-            color: #0f172a;
-            font-weight: 900;
-            font-size: 0.96rem;
-        }
-        .challenge-tab.active { background: var(--k5-blue); color: #ffffff; }
-        .challenge-tab.done { background: #16a34a; color: #ffffff; }
-
-        .word-mockup {
+        .auction-stage-box {
             background: #ffffff;
-            border: 3px solid #93c5fd;
+            border: 2.5px solid #93c5fd;
             border-radius: 18px;
-            padding: 18px 20px;
-            margin-bottom: 14px;
+            padding: 18px;
         }
-        .word-mockup-bar {
+        .phase-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
             border-bottom: 2px solid #e2e8f0;
-            padding-bottom: 8px;
-            margin-bottom: 12px;
-            font-size: 0.94rem;
-            font-weight: 900;
-            color: var(--k5-blue);
+            padding-bottom: 10px;
+            margin-bottom: 14px;
         }
-        .word-line {
-            font-size: 1.15rem;
-            font-weight: 700;
-            line-height: 1.6;
-            margin-bottom: 6px;
-        }
+        .phase-title { font-size: 1.15rem; font-weight: 900; color: var(--k5-dark); }
 
-        .opt-btn {
-            width: 100%;
-            text-align: left;
-            padding: 14px 18px;
+        .bid-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: #f8fafc;
+            border: 2px solid #cbd5e1;
+            border-radius: 13px;
+            padding: 9px 12px;
+            margin-bottom: 8px;
+        }
+        .bid-team-info { min-width: 155px; }
+        .bid-team-name { font-weight: 900; font-size: 1.02rem; color: #0f172a; }
+        .bid-team-bal { font-size: 0.84rem; font-weight: 800; color: #64748b; }
+        .bid-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .bid-input {
+            width: 112px;
+            padding: 7px 10px;
+            border-radius: 10px;
+            border: 2px solid #64748b;
+            font-size: 1.04rem;
+            font-weight: 900;
+            text-align: right;
+            color: #0f172a;
+        }
+        .btn-bid-quick {
+            padding: 7px 10px;
+            border-radius: 9px;
+            font-weight: 800;
+            font-size: 0.84rem;
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .btn-bid-quick:hover { background: #cbd5e1; }
+        .btn-bid-quick.allin { background: #fee2e2; color: #b91c1c; border: 1.5px solid #ef4444; }
+        .btn-bid-quick.allin:hover { background: #dc2626; color: #ffffff; }
+
+        .shareholder-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 10px;
+            margin: 10px 0 14px;
+        }
+        .sh-card-btn {
+            padding: 12px 14px;
             border-radius: 14px;
             background: #f8fafc;
-            color: #0f172a;
             border: 2.5px solid #cbd5e1;
-            font-weight: 800;
-            font-size: 1.12rem;
-            margin-bottom: 9px;
+            text-align: left;
+            transition: all 0.15s ease;
         }
-        .opt-btn:hover:not(:disabled) { background: #eff6ff; border-color: var(--k5-blue); }
-        .opt-btn.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; }
-        .opt-btn.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+        .sh-card-btn.joined {
+            background: #ecfdf5;
+            border-color: #16a34a;
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
+        }
+        .sh-card-title { font-weight: 900; font-size: 1.02rem; color: #0f172a; }
+        .sh-card-sub { font-size: 0.84rem; font-weight: 800; color: #475569; margin-top: 3px; }
+        .sh-card-btn.joined .sh-card-sub { color: #15803d; }
 
-        /* ================= SLIDE 4: VÒNG QUAY MAY MẮN ================= */
+        .dropzone-box {
+            border: 3px dashed #3b82f6;
+            background: #eff6ff;
+            border-radius: 18px;
+            padding: 24px 18px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            margin: 12px 0;
+        }
+        .dropzone-box:hover, .dropzone-box.dragover {
+            background: #dbeafe;
+            border-color: #1d4ed8;
+            transform: scale(1.01);
+        }
+        .dropzone-box.rescue-dz {
+            border-color: #f59e0b;
+            background: #fffbeb;
+        }
+        .dropzone-box.rescue-dz:hover, .dropzone-box.rescue-dz.dragover {
+            background: #fef3c7;
+            border-color: #d97706;
+        }
+
+        .grade-detail-list {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            margin: 10px 0 14px;
+        }
+        .grade-item {
+            padding: 10px 12px;
+            border-radius: 12px;
+            font-size: 0.94rem;
+            font-weight: 800;
+            border: 2px solid transparent;
+        }
+        .grade-item.pass { background: #dcfce7; border-color: #22c55e; color: #14532d; }
+        .grade-item.fail { background: #fee2e2; border-color: #ef4444; color: #7f1d1d; }
+
+        /* ================= SLIDE 4: VÒNG QUAY ĐỒNG LOẠT ================= */
+        .wheel-top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
         .wheel-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            margin-bottom: 16px;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
         }
         .wheel-box-btn {
-            padding: 16px 12px;
-            border-radius: 16px;
+            padding: 12px 8px;
+            border-radius: 13px;
             background: #eff6ff;
-            border: 3px solid #93c5fd;
+            border: 2.5px solid #93c5fd;
             font-weight: 900;
-            font-size: 1.15rem;
+            font-size: 0.98rem;
             color: var(--k5-blue-dark);
         }
         .wheel-box-btn.active { background: var(--k5-blue); color: #ffffff; border-color: #1e3a8a; }
-        .wheel-box-btn.done-ok { background: #dcfce7; border-color: #16a34a; color: #14532d; }
-        .wheel-box-btn.done-fail { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+        .wheel-box-btn.done { background: #dcfce7; border-color: #16a34a; color: #14532d; }
 
-        .quiz-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 12px; }
+        .quiz-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+        .quiz-opt-display {
+            padding: 13px 16px;
+            border-radius: 14px;
+            background: #ffffff;
+            border: 2.5px solid #cbd5e1;
+            font-weight: 800;
+            font-size: 1.06rem;
+            color: #0f172a;
+        }
+        .quiz-opt-display.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+
+        .sim-bet-table {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .sim-bet-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 10px 14px;
+        }
+        .sim-bet-row.win { background: #ecfdf5; border-color: #22c55e; }
+        .sim-bet-row.lose { background: #fef2f2; border-color: #ef4444; }
+        .pill-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+        .pill-btn {
+            padding: 7px 11px;
+            border-radius: 10px;
+            background: #f1f5f9;
+            border: 2px solid #cbd5e1;
+            font-weight: 900;
+            font-size: 0.9rem;
+            color: #334155;
+        }
+        .pill-btn.selected-bet { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+        .pill-btn.selected-ans { background: var(--k5-blue); border-color: #1e3a8a; color: #ffffff; }
 
         /* ================= SLIDE 5: ACTIVE RECALL ================= */
         .summary-card.locked-recall { cursor: pointer; background: #f8fafc; border-style: dashed; }
@@ -558,7 +867,7 @@
             content: '👆 Bấm mở chốt kiến thức sau khi HS tự nhắc lại';
             display: inline-block;
             margin-top: 8px;
-            font-size: 0.96rem;
+            font-size: 0.94rem;
             font-weight: 800;
             color: var(--k5-mint-dark);
             background: #ecfdf5;
@@ -583,11 +892,21 @@
         .rank-left { display: flex; align-items: center; gap: 14px; }
         .rank-medal { font-size: 44px; line-height: 1; }
         .rank-badge { background: var(--k5-dark); color: #ffffff; padding: 5px 14px; border-radius: 999px; font-weight: 900; font-size: 0.95rem; }
-        .rank-mid { text-align: center; }
+        .rank-mid { flex: 1; text-align: center; margin: 0 16px; }
         .rank-team-name { font-size: 30px; font-weight: 900; color: var(--k5-dark); }
         .rank-title { font-size: 1rem; font-weight: 900; color: #b45309; }
-        .rank-right { text-align: right; font-size: 36px; font-weight: 900; color: var(--k5-blue-dark); }
-        .rank-unit { font-size: 1rem; font-weight: 800; color: #64748b; margin-left: 4px; }
+        .rank-right {
+            display: flex;
+            flex-direction: row;
+            align-items: baseline;
+            justify-content: flex-end;
+            gap: 5px;
+            text-align: right;
+            font-size: 36px;
+            font-weight: 900;
+            color: var(--k5-blue-dark);
+        }
+        .rank-unit { font-size: 1rem; font-weight: 800; color: #64748b; margin-left: 2px; }
 
         /* ================= MODALS ================= */
         .modal-backdrop {
@@ -605,17 +924,19 @@
             background: #ffffff;
             border: 5px solid #f59e0b;
             border-radius: 28px;
-            padding: 32px 36px;
-            max-width: 640px;
+            padding: 28px 32px;
+            max-width: 660px;
             width: 100%;
             text-align: center;
             box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+            max-height: 90vh;
+            overflow-y: auto;
         }
         .gacha-name {
-            font-size: clamp(2.1rem, 4.4vw, 3.4rem);
+            font-size: clamp(2rem, 4.2vw, 3.2rem);
             font-weight: 900;
             color: var(--k5-blue-dark);
-            margin: 16px 0;
+            margin: 14px 0;
             min-height: 74px;
             display: flex;
             align-items: center;
@@ -625,7 +946,6 @@
             padding: 12px 18px;
             border: 3px dashed #93c5fd;
         }
-
         .demon-modal-box {
             background: #0f172a;
             border: 3px solid #9333ea;
@@ -637,12 +957,7 @@
             flex-direction: column;
             color: #ffffff;
         }
-        .demon-vertical-list {
-            overflow-y: auto;
-            flex: 1;
-            margin: 12px 0;
-            padding-right: 4px;
-        }
+        .demon-vertical-list { overflow-y: auto; flex: 1; margin: 12px 0; padding-right: 4px; }
         .demon-vrow {
             display: flex;
             align-items: center;
@@ -654,21 +969,33 @@
         }
         .demon-vrow.is-demon { background: #3b0764; border: 1px solid #c084fc; }
 
+        .opt-btn {
+            width: 100%;
+            text-align: left;
+            padding: 13px 16px;
+            border-radius: 14px;
+            background: #f8fafc;
+            color: #0f172a;
+            border: 2.5px solid #cbd5e1;
+            font-weight: 800;
+            font-size: 1.06rem;
+            margin-bottom: 9px;
+        }
+
         .footer-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
         .btn-nav-step {
             padding: 12px 22px;
             border-radius: 14px;
             font-weight: 900;
-            font-size: 1.06rem;
+            font-size: 1.04rem;
             background: var(--k5-mint);
             color: #ffffff;
             box-shadow: 0 4px 0 var(--k5-mint-dark);
         }
         .btn-nav-step.secondary { background: #e2e8f0; color: var(--k5-dark); box-shadow: 0 4px 0 #94a3b8; }
-
-        @media (max-width: 960px) {
-            .quiz-grid-2, .wheel-grid { grid-template-columns: 1fr; }
-        }
+        .btn-nav-step.blue { background: var(--k5-blue); box-shadow: 0 4px 0 var(--k5-blue-dark); }
+        .btn-nav-step.gold { background: #f59e0b; color: #0f172a; box-shadow: 0 4px 0 #b45309; }
+        .btn-nav-step.danger { background: #ef4444; box-shadow: 0 4px 0 #b91c1c; }
     </style>
 </head>
 
@@ -680,24 +1007,24 @@
         <div class="setup-card">
             <div class="setup-badge">TIN HỌC KHỐI 5 • TUẦN 13</div>
             <h1>✂️ BÀI 7: THỰC HÀNH SOẠN THẢO VĂN BẢN (TIẾT 1)</h1>
-            <p class="setup-sub">Chọn – Xóa – Sao chép – Di chuyển đoạn văn bản • Trò chơi Thợ Sửa Văn Bản & Vòng Quay May Mắn</p>
+            <p class="setup-sub">Sàn Đấu Giá Hợp Đồng Word (Chấm XML tự động) • Góp Vốn Cổ Đông • Vòng Quay Cược Đồng Loạt</p>
 
             <div class="setup-row">
                 <label for="classSel">Lớp giảng dạy:</label>
                 <select id="classSel"></select>
             </div>
             <div class="setup-row">
-                <label for="teamCountSel">Số tổ Loài Người (2 - 6 tổ):</label>
+                <label for="teamCountSel">Số tổ Loài Người (tự chia gói Hợp đồng):</label>
                 <select id="teamCountSel">
-                    <option value="2">2 Tổ</option>
-                    <option value="3">3 Tổ</option>
-                    <option value="4" selected>4 Tổ</option>
-                    <option value="5">5 Tổ</option>
-                    <option value="6">6 Tổ</option>
+                    <option value="2">2 Tổ (2 Hợp đồng)</option>
+                    <option value="3">3 Tổ (3 Hợp đồng)</option>
+                    <option value="4" selected>4 Tổ (4 Hợp đồng)</option>
+                    <option value="5">5 Tổ (5 Hợp đồng)</option>
+                    <option value="6">6 Tổ (6 Hợp đồng)</option>
                 </select>
             </div>
             <div class="setup-row">
-                <label for="startScoreInput">Điểm sàn khởi đầu:</label>
+                <label for="startScoreInput">Điểm sàn khởi đầu (Xu):</label>
                 <input id="startScoreInput" type="number" min="0" step="50" value="1000">
             </div>
 
@@ -705,12 +1032,12 @@
         </div>
     </div>
 
-    <!-- MAIN 2-COLUMN WORKSPACE (SIDEBAR TRÁI + SÂN KHẤU PHẢI) -->
+    <!-- MAIN 2-COLUMN WORKSPACE -->
     <div id="game-screen">
         <aside class="side" id="sidebar">
             <div class="sidebar-header">
                 <div class="sidebar-header-title" id="sidebarClassLabel">Lớp 5/1</div>
-                <div class="sidebar-header-sub">Nhấp tổ để chuyển lượt</div>
+                <div class="sidebar-header-sub">Nhấp điểm để sửa trực tiếp</div>
             </div>
 
             <div class="team-count-ctrl">
@@ -739,37 +1066,60 @@
 
         <main class="stage-wrap">
             <div class="top-nav">
-                <div style="font-weight:900;font-size:1.05rem;color:var(--k5-dark);cursor:pointer;" onclick="handleSecretTitleClick()" title="Nhấp 4 lần để bật/mở Phe Quỷ">
+                <div style="font-weight:900;font-size:1.04rem;color:var(--k5-dark);cursor:pointer;" onclick="handleSecretTitleClick()" title="Nhấp 4 lần để mở Phe Quỷ">
                     Bài 7: Thực hành soạn thảo văn bản (Tiết 1)
                 </div>
                 <div class="nav-tabs">
                     <button class="nav-tab active" data-slide="1" onclick="goSlide(1)">1. Khởi động</button>
                     <button class="nav-tab" data-slide="2" onclick="goSlide(2)">2. Ghi bài</button>
-                    <button class="nav-tab" data-slide="3" onclick="goSlide(3)">3. Thợ Sửa Văn Bản</button>
+                    <button class="nav-tab" data-slide="3" onclick="goSlide(3)">3. Đấu Giá Word</button>
                     <button class="nav-tab" data-slide="4" onclick="goSlide(4)">4. Vòng Quay</button>
                     <button class="nav-tab" data-slide="5" onclick="goSlide(5)">5. Chốt bài</button>
                     <button class="nav-tab" data-slide="6" onclick="goSlide(6)">6. Bảng vàng</button>
                 </div>
             </div>
 
-            <!-- SLIDE 1: KHỞI ĐỘNG -->
+            <!-- SLIDE 1: KHỞI ĐỘNG (MÔ PHỎNG GENAI THỰC TẾ + ĐỐI CHIẾU HÌNH 38–39) -->
             <section class="slide-view active" id="slide-1">
                 <div class="stage-card">
-                    <div class="sgk-badge">📖 Góc Sáng Tạo • Khởi động 5 phút</div>
-                    <h2 class="slide-title">📄 Góc Sáng Tạo: Sửa Bài Thơ “Trẻ Em Hôm Nay Thế Giới Ngày Mai”</h2>
-                    <p class="lead-text">Khi soạn thảo bài thơ/bài hát dài trong Word, nếu gõ nhầm vị trí, lặp câu điệp khúc hoặc gõ dư dòng, em sẽ xử lý thế nào để không phải xóa gõ lại từ đầu?</p>
+                    <div class="sgk-badge">📖 Khởi động 4–5 phút • Đối chiếu bản nháp AI & Mẫu SGK</div>
+                    <h2 class="slide-title">📄 Từ bản nháp AI đến văn bản chuẩn Hình 38 – Hình 39</h2>
+                    <p class="lead-text" id="warmupQuestionText"></p>
+
+                    <div class="warmup-split">
+                        <!-- CỘT TRÁI: GIAO DIỆN GENAI BÌNH THƯỜNG -->
+                        <div class="ai-chat-card">
+                            <div class="ai-chat-top">
+                                <span>💬 Trợ lý AI soạn thảo</span>
+                                <div style="display:flex;gap:6px;">
+                                    <button type="button" class="btn-mini-ctrl" style="background:#2563eb;border-color:#60a5fa;color:#fff;padding:4px 10px;" onclick="runAiWarmupStream()">▶ Gửi yêu cầu</button>
+                                    <button type="button" class="btn-mini-ctrl" style="padding:4px 9px;" onclick="finishAiWarmupInstant()">⚡ Hiện hết</button>
+                                </div>
+                            </div>
+                            <div class="ai-chat-body" id="aiWarmupBody"></div>
+                        </div>
+
+                        <!-- CỘT PHẢI: MẪU ĐÍCH HÌNH 38 & HÌNH 39 -->
+                        <div class="target-preview-card">
+                            <div class="target-preview-top">
+                                <span>🎯 Mẫu hoàn chỉnh (Hình 38 & Hình 39 SGK)</span>
+                                <span style="font-size:0.82rem;color:#2563eb;">Calibri 13 • Đỏ 16 • Vàng</span>
+                            </div>
+                            <div id="targetPreviewSlide1"></div>
+                        </div>
+                    </div>
 
                     <div class="student-bar">
                         <span class="student-bar-label">🙋 Phát biểu tự do:</span>
                         <select class="student-select" id="sel-warmup-1"></select>
                         <button class="btn-gacha" type="button" onclick="openGachaModal('sel-warmup-1', false)" title="Bốc thăm ngẫu nhiên / Gọi tên">🎲</button>
-                        <button class="btn-eval ok" type="button" onclick="recordFreeTalk('sel-warmup-1', 'Khởi động: Thao tác biên tập Word', 'T')">✔ ĐÚNG (Mức T)</button>
-                        <button class="btn-eval warn" type="button" onclick="recordFreeTalk('sel-warmup-1', 'Khởi động: Thao tác biên tập Word', 'H')">📝 Cần gợi ý (Mức H)</button>
+                        <button class="btn-eval ok" type="button" onclick="recordFreeTalk('sel-warmup-1', 'Khởi động: So sánh bản AI và mẫu Hình 38', 'T')">✔ ĐÚNG (Mức T)</button>
+                        <button class="btn-eval warn" type="button" onclick="recordFreeTalk('sel-warmup-1', 'Khởi động: So sánh bản AI và mẫu Hình 38', 'H')">📝 Cần gợi ý (Mức H)</button>
                     </div>
 
                     <div class="rev" id="rev-warmup" onclick="window.toggleRev(this, 'sel-warmup-1')">
                         <div class="rev-placeholder">🔒 Chọn tên học sinh phát biểu rồi bấm vào đây để mở chốt dẫn vào bài!</div>
-                        <div class="rev-answer">💡 Ta sử dụng 4 thao tác vàng: Chọn (bôi đen) – Xóa – Sao chép (Copy/Paste) – Di chuyển (Cut/Paste) rồi định dạng cho văn bản thật đẹp!</div>
+                        <div class="rev-answer" id="warmupAnswerText"></div>
                     </div>
 
                     <div class="footer-nav">
@@ -790,87 +1140,70 @@
                         <div class="nb-subject">Tin học</div>
                         <div class="nb-title">BÀI 7: THỰC HÀNH SOẠN THẢO VĂN BẢN (TIẾT 1)</div>
                         <div class="nb-content">
-                            Luôn <strong>chọn (bôi đen)</strong> văn bản trước khi chỉnh sửa → Dùng <strong>Sao chép (Copy)</strong>, <strong>Di chuyển (Cut – Paste)</strong>, <strong>Xóa</strong> và định dạng phông, cỡ, kiểu, màu chữ rồi lưu tệp.
+                            Luôn <strong>chọn (bôi đen)</strong> văn bản trước khi chỉnh sửa → Dùng <strong>Xóa</strong> (Delete/Backspace), <strong>Sao chép</strong> (Copy – Paste), <strong>Di chuyển</strong> (Cut – Paste), <strong>chèn hình ảnh minh họa (ghi rõ nguồn ảnh)</strong>, định dạng phông – cỡ – kiểu – màu chữ rồi <strong>lưu tệp</strong>.
                         </div>
                     </div>
 
                     <div class="footer-nav">
                         <button class="btn-nav-step secondary" type="button" onclick="goSlide(1)">◀ Quay lại Khởi động</button>
-                        <button class="btn-nav-step" type="button" onclick="goSlide(3)">Cất vở & Thực hành Word ▶</button>
+                        <button class="btn-nav-step" type="button" onclick="goSlide(3)">Cất vở & Vào Sàn Đấu Giá Word ▶</button>
                     </div>
                 </div>
             </section>
 
-            <!-- SLIDE 3: THỢ SỬA VĂN BẢN (CỘT 1/3 - 2/3 CỐ ĐỊNH) -->
+            <!-- SLIDE 3: SÀN ĐẤU GIÁ HỢP ĐỒNG WORD (1 FILE WORD + CHẤM XML TỰ ĐỘNG) -->
             <section class="slide-view" id="slide-3">
                 <div class="stage-card">
-                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
                         <div>
-                            <div class="sgk-badge" style="margin-bottom:4px;">📖 Nhiệm vụ 1 & 2 SGK • Năng lực số 3.1.CB2a</div>
-                            <h2 class="slide-title" style="margin:0;">✂️ Thợ Sửa Văn Bản (Cut – Copy – Paste)</h2>
+                            <div class="sgk-badge" style="margin-bottom:4px;">📖 Nhiệm vụ 1 & 2 SGK • 1 tệp TreEmHomNay.docx duy nhất</div>
+                            <h2 class="slide-title" style="margin:0;">🔨 Sàn Đấu Giá Hợp Đồng Word & Góp Vốn Cổ Đông</h2>
                         </div>
-                        <div class="badge" id="arenaTurnBadge" style="background:#ecfdf5;border:2px solid #16b89a;color:#0f8a73;font-size:1.05rem;padding:8px 16px;">🎯 Đang tới lượt: Tổ 1</div>
+                        <div id="contractProgressBadge" style="background:#eff6ff;border:2px solid #93c5fd;color:#1d4ed8;font-weight:900;font-size:0.96rem;padding:7px 14px;border-radius:999px;">
+                            Đã xong: 0/4 Hợp đồng
+                        </div>
                     </div>
 
-                    <div class="student-bar">
-                        <span class="student-bar-label">🧑‍💻 Học sinh lên xử lý:</span>
-                        <select class="student-select" id="sel-editor"></select>
-                        <button class="btn-gacha" type="button" onclick="openGachaModal('sel-editor', true)" title="Bốc thăm ngẫu nhiên / Gọi tên">🎲</button>
+                    <!-- THANH CHUẨN BỊ TỆP CHO MÁY GIÁO VIÊN -->
+                    <div class="prep-toolbar">
+                        <span style="font-weight:900;font-size:0.9rem;color:#334155;">🧰 Tệp thực hành trên máy GV:</span>
+                        <button type="button" class="btn-prep primary" onclick="downloadStarterDocxFile()">📥 Tải Word thô (TreEmHomNay.docx)</button>
+                        <button type="button" class="btn-prep" onclick="downloadSampleImageFile()">🖼️ Tải ảnh minh họa (hinh-tre-em.png)</button>
+                        <button type="button" class="btn-prep" onclick="openReferenceModal()">👁️ Xem Mẫu Hình 38 & 39</button>
                     </div>
 
-                    <div class="editor-arena-grid">
-                        <!-- CỘT TRÁI 1/3: BẢNG 4 CÔNG CỤ VÀNG + HƯỚNG DẪN THỰC HÀNH -->
-                        <div class="tools-panel">
-                            <div style="font-weight:900;font-size:1.08rem;color:#0f172a;margin-bottom:10px;">🧰 4 Thao Tác Cốt Lõi</div>
-                            <div class="tool-ref-item">
-                                <h4>🖱️ 1. Chọn (Bôi đen)</h4>
-                                <p>Kéo thả chuột qua đoạn văn bản trước khi sửa hoặc định dạng.</p>
-                            </div>
-                            <div class="tool-ref-item">
-                                <h4>⌫ 2. Xóa đoạn thừa</h4>
-                                <p>Chọn đoạn dư rồi nhấn phím Delete hoặc Backspace.</p>
-                            </div>
-                            <div class="tool-ref-item">
-                                <h4>📋 3. Sao chép (Copy)</h4>
-                                <p>Ctrl + C rồi Ctrl + V để nhân bản (giữ nguyên bản gốc).</p>
-                            </div>
-                            <div class="tool-ref-item">
-                                <h4>✂️ 4. Di chuyển (Cut)</h4>
-                                <p>Ctrl + X rồi Ctrl + V để dời đoạn sang vị trí mới.</p>
-                            </div>
-                        </div>
+                    <!-- DANH SÁCH HỢP ĐỒNG (TỰ ĐỘNG CHIA THEO 2–6 TỔ) -->
+                    <div class="contract-tabs" id="contractTabs"></div>
 
-                        <!-- CỘT PHẢI 2/3: TRÌNH BIÊN TẬP THỬ THÁCH -->
-                        <div>
-                            <div class="challenge-tabs" id="editorTabs"></div>
-                            <div id="editorStageBox"></div>
-                        </div>
+                    <!-- SÂN KHẤU ĐẤU GIÁ & CHẤM XML -->
+                    <div class="auction-grid">
+                        <div class="contract-brief-box" id="contractBriefBox"></div>
+                        <div class="auction-stage-box" id="contractStageBox"></div>
                     </div>
 
                     <div class="footer-nav">
                         <button class="btn-nav-step secondary" type="button" onclick="goSlide(2)">◀ Xem lại Ghi bài</button>
-                        <button class="btn-nav-step" type="button" onclick="goSlide(4)">Sang Vòng Quay May Mắn ▶</button>
+                        <button class="btn-nav-step" type="button" onclick="goSlide(4)">Sang Vòng Quay Cược Đồng Loạt ▶</button>
                     </div>
                 </div>
             </section>
 
-            <!-- SLIDE 4: VÒNG QUAY MAY MẮN (6 CÂU CỦNG CỐ CHUẨN GIÁO ÁN) -->
+            <!-- SLIDE 4: VÒNG QUAY MAY MẮN (CƯỢC & CHỌN ĐÁP ÁN ĐỒNG LOẠT) -->
             <section class="slide-view" id="slide-4">
                 <div class="stage-card">
-                    <div class="sgk-badge">🎡 VẬN DỤNG TRẢI NGHIỆM • ZERO-PROP (1–2–3–4 NGÓN TAY)</div>
-                    <h2 class="slide-title">🎡 Vòng Quay May Mắn: Bậc Thầy Soạn Thảo</h2>
-
-                    <div class="student-bar">
-                        <span class="student-bar-label">🙋 Học sinh chốt câu hỏi:</span>
-                        <select class="student-select" id="sel-wheel"></select>
-                        <button class="btn-gacha" type="button" onclick="openGachaModal('sel-wheel', true)" title="Bốc thăm ngẫu nhiên / Gọi tên">🎲</button>
+                    <div class="wheel-top-bar">
+                        <div>
+                            <div class="sgk-badge" style="margin-bottom:4px;">🎡 VẬN DỤNG TRẢI NGHIỆM • CƯỢC & GIƠ 1–2–3–4 NGÓN TAY ĐỒNG LOẠT</div>
+                            <h2 class="slide-title" style="margin:0;">🎡 Vòng Quay May Mắn: Bậc Thầy Soạn Thảo</h2>
+                        </div>
+                        <button type="button" class="btn-nav-step gold" style="padding:10px 16px;font-size:0.98rem;" onclick="spinRandomWheelQuestion()">🎲 Quay chọn ô câu hỏi</button>
                     </div>
 
                     <div class="wheel-grid" id="wheelNumberGrid"></div>
                     <div id="wheelQuestionStage"></div>
 
                     <div class="footer-nav">
-                        <button class="btn-nav-step secondary" type="button" onclick="goSlide(3)">◀ Về Thợ Sửa Văn Bản</button>
+                        <button class="btn-nav-step secondary" type="button" onclick="goSlide(3)">◀ Về Sàn Đấu Giá Word</button>
                         <button class="btn-nav-step" type="button" onclick="goSlide(5)">Chốt kiến thức 5 phút cuối ▶</button>
                     </div>
                 </div>
@@ -881,13 +1214,13 @@
                 <div class="stage-card">
                     <div class="sgk-badge">⏱️ 5 PHÚT VÀNG CUỐI TIẾT • ACTIVE RECALL</div>
                     <h2 class="slide-title">🧠 Em Ghi Nhớ Trước Khi Kết Thúc Tiết</h2>
-                    <p class="lead-text">Học sinh tự nêu lại 4 thao tác biên tập văn bản và quy tắc định dạng trước khi thầy/cô bấm mở từng thẻ chốt kiến thức!</p>
+                    <p class="lead-text">Học sinh tự nêu lại 4 thao tác biên tập văn bản, quy tắc chèn ảnh ghi nguồn và định dạng trước khi thầy/cô bấm mở từng thẻ chốt kiến thức!</p>
 
                     <div class="summary-card-grid grid-3" id="summaryCardsBox"></div>
 
                     <div class="footer-nav">
                         <button class="btn-nav-step secondary" type="button" onclick="goSlide(4)">◀ Quay lại Vòng Quay</button>
-                        <button class="btn-nav-step" type="button" style="background:#f59e0b;color:#0f172a;box-shadow:0 4px 0 #b45309;" onclick="goSlide(6)">🏆 Xem Bảng Vàng Vinh Danh ▶</button>
+                        <button class="btn-nav-step gold" type="button" onclick="goSlide(6)">🏆 Xem Bảng Vàng Vinh Danh ▶</button>
                     </div>
                 </div>
             </section>
@@ -910,12 +1243,44 @@
         </main>
     </div>
 
-    <!-- GIANT GACHA MODAL -->
+    <!-- MODAL XEM MẪU HÌNH 38 & HÌNH 39 -->
+    <div class="modal-backdrop" id="referenceModal" onclick="if(event.target===this)closeReferenceModal()">
+        <div class="gacha-box" style="max-width:780px;border-color:#2563eb;text-align:left;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h3 style="margin:0;font-size:1.35rem;font-weight:900;color:#1e3a8a;">🎯 Mẫu đối chiếu Hình 38 & Hình 39 (SGK Tin học 5)</h3>
+                <button type="button" class="btn-nav-step secondary" style="padding:6px 14px;font-size:0.9rem;" onclick="closeReferenceModal()">✖ Đóng</button>
+            </div>
+            <div id="targetPreviewModalBody" style="border:2px solid #93c5fd;border-radius:16px;overflow:hidden;margin-bottom:12px;"></div>
+            <div style="background:#f8fafc;border:2px solid #cbd5e1;border-radius:14px;padding:12px 14px;font-size:0.94rem;font-weight:700;line-height:1.55;">
+                • <b>Toàn bài:</b> Phông Calibri, cỡ 13, màu xanh dương.<br>
+                • <b>Tiêu đề:</b> TRẺ EM HÔM NAY THẾ GIỚI NGÀY MAI — in đậm (B), cỡ 16, màu đỏ.<br>
+                • <b>Tác giả (dòng 2–3) & Nguồn ảnh (cuối bài):</b> in nghiêng (I).<br>
+                • <b>Điệp khúc “Trẻ em hôm nay.” / “Thế giới ngày mai.”:</b> màu vàng (hoặc vàng cam).<br>
+                • <b>Nhiệm vụ 2 (Hình 39):</b> Chèn dòng <u><i>(Lần 1)</i></u> sau dòng 3 → sao chép từ dòng 4 đến hết dán xuống cuối → sửa thành <u><i>(Lần 2)</i></u> → <b>xóa dòng nguồn hình ảnh lặp trước (Lần 2)</b>.
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL QUAY THẦU ĐỒNG GIÁ -->
+    <div class="modal-backdrop" id="tieBreakModal" onclick="if(event.target===this)closeTieBreakModal()">
+        <div class="gacha-box">
+            <div style="font-size:1.25rem;font-weight:900;color:#b45309;">⚖️ QUAY THẦU ĐỒNG GIÁ CAO NHẤT</div>
+            <div id="tieBreakSub" style="font-size:1rem;font-weight:800;color:#475569;margin-top:6px;"></div>
+            <div class="gacha-name" id="tieBreakDisplay">Đang quay...</div>
+            <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+                <button class="btn-nav-step gold" type="button" id="btnSpinTie" onclick="runTieBreakerSpin()">🎲 Quay chọn Chủ Thầu</button>
+                <button class="btn-nav-step" type="button" id="btnConfirmTie" style="background:#16a34a;box-shadow:0 4px 0 #15803d;display:none;" onclick="confirmTieBreakerWinner()">✅ Chốt Chủ Thầu này</button>
+                <button class="btn-nav-step secondary" type="button" onclick="closeTieBreakModal()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GIANT GACHA MODAL (HỌC SINH) -->
     <div class="modal-backdrop" id="gachaModal" onclick="if(event.target===this)closeGachaModal()">
         <div class="gacha-box">
             <div style="font-size:1.25rem;font-weight:900;color:#b45309;" id="gachaModalTitle">🎲 BỐC THĂM NGẪU NHIÊN HỌC SINH</div>
             <div class="gacha-name" id="gachaDisplayName">Đang quay...</div>
-            <div style="font-size:1.05rem;font-weight:700;color:#475569;margin-bottom:20px;" id="gachaHintText">
+            <div style="font-size:1.02rem;font-weight:700;color:#475569;margin-bottom:18px;" id="gachaHintText">
                 Nếu bạn này vắng hoặc thuộc tổ khác, bấm 🎲 quay tiếp nhé (không mất lượt)!
             </div>
             <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
@@ -938,7 +1303,7 @@
         </div>
     </div>
 
-    <!-- MODAL ADD PHE QUỶ (1 DANH SÁCH DỌC DUY NHẤT + 1 NÚT XONG) -->
+    <!-- MODAL ADD PHE QUỶ -->
     <div class="modal-backdrop" id="demon-manager-modal" onclick="if(event.target===this)closeDemonManagerModal()">
         <div class="demon-modal-box">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -949,7 +1314,7 @@
         </div>
     </div>
 
-    <!-- MODAL TRỪNG PHẠT NHANH 1-CHẠM PHE QUỶ -->
+    <!-- MODAL TRỪNG PHẠT NHANH PHE QUỶ -->
     <div class="modal-backdrop" id="demon-punish-modal" onclick="if(event.target===this)closeDemonPunishModal()">
         <div class="demon-modal-box" style="max-width:440px;border-color:#f59e0b;">
             <h3 style="margin:0 0 12px;font-size:1.22rem;font-weight:900;color:#facc15;" id="demonPunishTargetTitle">⚡ Phạt vi phạm</h3>
@@ -966,7 +1331,14 @@
 
             const GRADE = '5';
             const LESSON_NO = '13';
+            const SHAREHOLDER_STAKE = 100;
             const QDATA = window.QUESTS_DATA;
+
+            // Safe fallback helpers if opened standalone outside shared/js/core.js
+            function notify(msg, type = 'info', duration = 3000) {
+                if (typeof window.showToast === 'function') window.showToast(msg, type, duration);
+                else console.log(`[${type}] ${msg}`);
+            }
 
             let state = {
                 started: false,
@@ -978,11 +1350,17 @@
                 activeTeamIdx: 0, // 99 = Lượt Phe Quỷ
                 students: [],
                 doneStudents: [],
-                demons: [], // [{ name, score, violations, status: 'active'|'slime' }]
-                activeEditorIdx: 0,
-                editorResults: {},
+                demons: [],
+                warmupStreamDone: false,
+                // Slide 3: Sàn Đấu Giá Hợp Đồng (tự động sinh theo state.teams.length)
+                contractTeamCount: 4,
+                activeContractIdx: 0,
+                contractStates: {}, // { [contractId]: { phase: 'bid'|'shareholder'|'work'|'rescue'|'done', bids: {teamIdx: amt}, winnerTeamIdx, winnerBid, studentName, shareholders: [teamIdx], gradeResult, rescueTeamIdx, rescueResult, settlementNotes: [] } }
+                recentTechStudents: [], // Danh sách tên HS mới lên máy gần đây (hiển thị gợi ý Hồi chiêu)
+                // Slide 4: Vòng Quay Cược Đồng Loạt
                 activeWheelIdx: 0,
-                wheelResults: {},
+                wheelDrafts: {}, // { [qId]: { [teamIdx]: { bet: number, ansIdx: number|null } } }
+                wheelResults: {}, // { [qId]: { settled: true, teamOutcomes: { [teamIdx]: { bet, ansIdx, correct, delta } } } }
                 summaryRevealed: [false, false, false],
                 logs: []
             };
@@ -996,9 +1374,15 @@
             let punishTargetDemonName = null;
             let secretClicks = 0;
 
+            let aiStreamTimer = null;
+            let aiStreamChars = 0;
+            let wheelSpinTimer = null;
+
+            let tieBreakContext = null; // { contractId, tiedTeamIdxs, bidAmount, pickedTeamIdx, timer }
+
             function buildStorageKey(classId) {
                 const safeCls = String(classId || '5_1').replace(/[^a-zA-Z0-9_-]/g, '-');
-                return `bgtieu_hoc_k5_tiet_13_${safeCls}_state`;
+                return `bgtieu_hoc_k5_tiet_13_auction_${safeCls}_state`;
             }
 
             function initTeams(count, startingScore) {
@@ -1007,9 +1391,7 @@
                 return Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Tổ ${i + 1}`, score }));
             }
 
-            function isDemonTurn() {
-                return state.activeTeamIdx === 99;
-            }
+            function isDemonTurn() { return state.activeTeamIdx === 99; }
 
             function getActiveTeam() {
                 if (isDemonTurn()) return { id: 99, name: '😈 Phe Quỷ', isDemon: true };
@@ -1020,14 +1402,56 @@
                 return `Lớp ${String(classId || '5_1').replace('_', '/')}`;
             }
 
+            function getContracts() {
+                const count = state.contractTeamCount || state.teams.length || 4;
+                return QDATA.buildContractsForTeamCount(count);
+            }
+
+            function ensureContractState(contract) {
+                if (!state.contractStates[contract.id]) {
+                    const bids = {};
+                    state.teams.forEach((_, idx) => { bids[idx] = 0; });
+                    state.contractStates[contract.id] = {
+                        phase: 'bid',
+                        bids,
+                        winnerTeamIdx: null,
+                        winnerBid: 0,
+                        studentName: '',
+                        shareholders: [],
+                        gradeResult: null,
+                        rescueTeamIdx: null,
+                        rescueStudentName: '',
+                        rescueResult: null,
+                        settlementNotes: []
+                    };
+                }
+                const cs = state.contractStates[contract.id];
+                state.teams.forEach((_, idx) => {
+                    if (typeof cs.bids[idx] !== 'number') cs.bids[idx] = 0;
+                });
+                return cs;
+            }
+
+            function ensureWheelDraft(qId) {
+                if (!state.wheelDrafts[qId]) state.wheelDrafts[qId] = {};
+                state.teams.forEach((_, idx) => {
+                    if (!state.wheelDrafts[qId][idx]) {
+                        state.wheelDrafts[qId][idx] = { bet: 100, ansIdx: null };
+                    }
+                });
+                return state.wheelDrafts[qId];
+            }
+
             async function loadStudentsForClass(classId) {
                 try {
-                    const list = await window.loadLessonStudents(classId, '../../assets/data/');
-                    if (Array.isArray(list) && list.length > 0) return list.map(s => s.displayName || s.name);
+                    if (typeof window.loadLessonStudents === 'function') {
+                        const list = await window.loadLessonStudents(classId, '../../assets/data/');
+                        if (Array.isArray(list) && list.length > 0) return list.map(s => s.displayName || s.name);
+                    }
                 } catch (_) {}
                 const fallback = window.getClassStudents ? window.getClassStudents(classId, '5_1') : [];
                 if (fallback.length > 0) return fallback;
-                return Array.from({ length: 10 }, (_, i) => `Học sinh ${i + 1}`);
+                return Array.from({ length: 12 }, (_, i) => `Học sinh ${i + 1}`);
             }
 
             function saveState() {
@@ -1040,32 +1464,44 @@
                     sel.innerHTML = window.renderAllClassOptions('5_1');
                     sel.value = '5_1';
                     sel.dataset.allClassesEnhanced = 'true';
+                } else if (sel) {
+                    sel.innerHTML = ['5_1', '5_2', '5_3', '5_4', '5_5'].map(c => `<option value="${c}">Lớp ${c.replace('_', '/')}</option>`).join('');
                 }
             }
 
             window.startLesson = async function () {
                 const classId = document.getElementById('classSel').value || '5_1';
                 const teamCount = Number(document.getElementById('teamCountSel').value) || 4;
-                const startingScore = Math.max(0, Number(document.getElementById('startScoreInput').value) || 1000);
+                const rawStartScore = document.getElementById('startScoreInput').value;
+                const parsedStartScore = Number(rawStartScore);
+                const startingScore = (rawStartScore === '' || Number.isNaN(parsedStartScore))
+                    ? 1000
+                    : Math.max(0, Math.round(parsedStartScore));
 
                 state.classId = classId;
                 state.startingScore = startingScore;
                 state.teams = initTeams(teamCount, startingScore);
+                state.contractTeamCount = teamCount;
                 state.activeTeamIdx = 0;
 
-                sessionManager = window.createSessionStateManager({
-                    storageKey: buildStorageKey(classId),
-                    defaultState: state,
-                    autoRestoreMsg: `⚡ Đã tự động khôi phục dữ liệu phiên trước của ${formatClassDisplay(classId)}!`
-                });
-
-                const restored = sessionManager.restore();
-                if (restored && restored.started) {
-                    state = Object.assign({}, state, restored);
+                if (typeof window.createSessionStateManager === 'function') {
+                    sessionManager = window.createSessionStateManager({
+                        storageKey: buildStorageKey(classId),
+                        defaultState: state,
+                        autoRestoreMsg: `⚡ Đã tự động khôi phục dữ liệu phiên trước của ${formatClassDisplay(classId)}!`
+                    });
+                    const restored = sessionManager.restore();
+                    if (restored && restored.started) {
+                        state = Object.assign({}, state, restored);
+                        if (!state.contractTeamCount) state.contractTeamCount = state.teams.length;
+                    } else {
+                        state.students = await loadStudentsForClass(classId);
+                        state.started = true;
+                        saveState();
+                    }
                 } else {
                     state.students = await loadStudentsForClass(classId);
                     state.started = true;
-                    saveState();
                 }
 
                 document.getElementById('setup-screen').style.display = 'none';
@@ -1073,7 +1509,7 @@
                 document.getElementById('btn-hamburger').style.display = 'inline-flex';
                 document.getElementById('sidebarClassLabel').textContent = formatClassDisplay(state.classId);
 
-                window.updateVietnameseDate();
+                if (typeof window.updateVietnameseDate === 'function') window.updateVietnameseDate();
                 renderAll();
                 goSlide(state.currentSlide || 1, true);
                 if (window.SFX) window.SFX.click();
@@ -1111,9 +1547,113 @@
                     btn.classList.toggle('active', Number(btn.dataset.slide) === slideNum);
                 });
 
+                if (slideNum === 3) renderAuctionSlide();
+                if (slideNum === 4) renderWheelSlide();
                 if (slideNum === 6) renderLeaderboard();
                 if (!skipSave) saveState();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            /* ================= SLIDE 1: GENAI CHAT + MẪU HÌNH 38–39 ================= */
+            function buildTargetPreviewHtml() {
+                return `
+                    <div class="word-sheet-preview">
+                        <div class="word-sheet-text">
+                            <div class="w-title">TRẺ EM HÔM NAY THẾ GIỚI NGÀY MAI</div>
+                            <div class="w-italic">Nhạc: Lê Mây</div>
+                            <div class="w-italic">Lời thơ: Phùng Ngọc Hùng</div>
+                            <div class="w-lan1">(Lần 1)</div>
+                            <div class="w-gold">Trẻ em hôm nay.</div>
+                            <div class="w-gold">Thế giới ngày mai.</div>
+                            <div>Đó là vần thơ / cũng là câu hát.</div>
+                            <div class="w-gold">Trẻ em hôm nay. / Thế giới ngày mai.</div>
+                            <div>Xin được nhắc ngàn lần hơn thế.</div>
+                            <div>Trái đất chưa im tiếng bom rơi.</div>
+                            <div>Xin điệp khúc triệu lần hơn thế</div>
+                            <div>bao trẻ em còn đói rách trên đời.</div>
+                            <div>Bạn có nghe trẻ em khóc trẻ em cười. (x2)</div>
+                            <div class="w-gold">Trẻ em hôm nay. / Thế giới ngày mai.</div>
+                            <div class="w-lan1" style="margin-top:3px;">(Lần 2) <span style="font-weight:400;text-decoration:none;color:#64748b;">... lặp lại lời hát (NV2)</span></div>
+                            <div class="w-italic" style="margin-top:3px;">(Nguồn hình ảnh: shutterstock.com)</div>
+                        </div>
+                        <div class="word-sheet-illus">
+                            <svg viewBox="0 0 180 180" width="146" height="146" aria-label="Minh họa Trái Đất và trẻ em">
+                                <circle cx="90" cy="90" r="82" fill="#e0f2fe"/>
+                                <circle cx="90" cy="90" r="46" fill="#38bdf8" stroke="#0284c7" stroke-width="3"/>
+                                <ellipse cx="75" cy="78" rx="18" ry="12" fill="#4ade80" transform="rotate(-18 75 78)"/>
+                                <ellipse cx="108" cy="96" rx="19" ry="14" fill="#4ade80" transform="rotate(20 108 96)"/>
+                                <ellipse cx="78" cy="112" rx="12" ry="8" fill="#4ade80"/>
+                                <g stroke="#1e293b" stroke-width="2">
+                                    <circle cx="90" cy="24" r="9" fill="#fed7aa"/><rect x="83" y="33" width="14" height="14" rx="4" fill="#ef4444"/>
+                                    <circle cx="136" cy="44" r="9" fill="#fed7aa"/><rect x="129" y="53" width="14" height="14" rx="4" fill="#f59e0b" transform="rotate(45 136 60)"/>
+                                    <circle cx="156" cy="90" r="9" fill="#fed7aa"/><rect x="135" y="83" width="14" height="14" rx="4" fill="#10b981"/>
+                                    <circle cx="136" cy="136" r="9" fill="#fed7aa"/><rect x="129" y="114" width="14" height="14" rx="4" fill="#3b82f6" transform="rotate(-45 136 121)"/>
+                                    <circle cx="90" cy="156" r="9" fill="#fed7aa"/><rect x="83" y="133" width="14" height="14" rx="4" fill="#a855f7"/>
+                                    <circle cx="44" cy="136" r="9" fill="#fed7aa"/><rect x="37" y="114" width="14" height="14" rx="4" fill="#ec4899" transform="rotate(45 44 121)"/>
+                                    <circle cx="24" cy="90" r="9" fill="#fed7aa"/><rect x="31" y="83" width="14" height="14" rx="4" fill="#14b8a6"/>
+                                    <circle cx="44" cy="44" r="9" fill="#fed7aa"/><rect x="37" y="53" width="14" height="14" rx="4" fill="#f97316" transform="rotate(-45 44 60)"/>
+                                </g>
+                            </svg>
+                            <div style="font-size:0.78rem;font-weight:800;color:#475569;margin-top:4px;">Ảnh chèn bên phải (Wrap: Square)</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            function renderWarmupSlide() {
+                document.getElementById('warmupQuestionText').textContent = QDATA.warmup.question;
+                document.getElementById('warmupAnswerText').textContent = '💡 ' + QDATA.warmup.answer;
+                const previewHtml = buildTargetPreviewHtml();
+                document.getElementById('targetPreviewSlide1').innerHTML = previewHtml;
+                document.getElementById('targetPreviewModalBody').innerHTML = previewHtml;
+                renderAiWarmupBody();
+            }
+
+            function renderAiWarmupBody() {
+                const body = document.getElementById('aiWarmupBody');
+                if (!body) return;
+                const fullText = QDATA.warmup.aiRawLines.join('\n');
+                if (!state.warmupStreamDone && aiStreamChars === 0) {
+                    body.innerHTML = `
+                        <div class="ai-msg-user">${QDATA.warmup.userPrompt}</div>
+                        <div class="ai-msg-bot" style="color:#64748b;font-weight:700;">
+                            Bấm nút <b>“▶ Gửi yêu cầu”</b> ở góc trên để trợ lý AI tạo bản nháp văn bản thô.
+                        </div>`;
+                    return;
+                }
+                const shownText = state.warmupStreamDone ? fullText : fullText.slice(0, aiStreamChars);
+                body.innerHTML = `
+                    <div class="ai-msg-user">${QDATA.warmup.userPrompt}</div>
+                    <div class="ai-msg-bot">
+                        <div style="font-weight:800;color:#0f172a;">${QDATA.warmup.aiIntro}</div>
+                        <div class="ai-raw-box">${shownText.replace(/</g, '&lt;')}${state.warmupStreamDone ? '' : '▍'}</div>
+                        ${state.warmupStreamDone ? `<div class="ai-footnote">${QDATA.warmup.aiFootnote}</div>` : ''}
+                    </div>`;
+            }
+
+            window.runAiWarmupStream = function () {
+                if (aiStreamTimer) clearInterval(aiStreamTimer);
+                const fullText = QDATA.warmup.aiRawLines.join('\n');
+                state.warmupStreamDone = false;
+                aiStreamChars = 0;
+                if (window.SFX) window.SFX.click();
+                aiStreamTimer = setInterval(() => {
+                    aiStreamChars += 14;
+                    if (aiStreamChars >= fullText.length) {
+                        clearInterval(aiStreamTimer);
+                        aiStreamTimer = null;
+                        state.warmupStreamDone = true;
+                        saveState();
+                    }
+                    renderAiWarmupBody();
+                }, 40);
+            };
+
+            window.finishAiWarmupInstant = function () {
+                if (aiStreamTimer) { clearInterval(aiStreamTimer); aiStreamTimer = null; }
+                state.warmupStreamDone = true;
+                renderAiWarmupBody();
+                saveState();
             };
 
             /* ================= SIDEBAR TỔ LOÀI NGƯỜI & PHE QUỶ ================= */
@@ -1123,8 +1663,7 @@
                 editingTeamIdx = null;
                 renderTeamsSidebar();
                 renderDemonSidebar();
-                renderEditorArena();
-                window.showToast(`🎯 Đã chuyển lượt sang ${state.teams[idx].name}!`, 'info');
+                notify(`🎯 Đang chọn ${state.teams[idx].name}!`, 'info');
                 if (window.SFX) window.SFX.click();
                 saveState();
             };
@@ -1132,32 +1671,41 @@
             window.switchToDemonTurn = function () {
                 const activeDemons = state.demons.filter(d => d.status !== 'slime');
                 if (activeDemons.length === 0) {
-                    window.showToast('😈 Chưa có học sinh hoạt động trong Phe Quỷ! Hãy thêm trước nhé.', 'warn');
+                    notify('😈 Chưa có học sinh hoạt động trong Phe Quỷ! Hãy thêm trước nhé.', 'warn');
                     openDemonManagerModal();
                     return;
                 }
                 state.activeTeamIdx = 99;
                 renderTeamsSidebar();
                 renderDemonSidebar();
-                renderEditorArena();
-                window.showToast('😈 Đã chuyển sang Lượt Phe Quỷ (Luật Bất Công Công Khai)!', 'warn');
+                notify('😈 Đã chuyển sang Lượt Phe Quỷ!', 'warn');
                 saveState();
             };
 
             window.changeTeamCount = function (delta) {
+                const hasActiveContract = Object.values(state.contractStates).some(cs => cs.phase !== 'bid');
+                if (hasActiveContract) {
+                    notify('⚠️ Đã có Hợp đồng bắt đầu đấu thầu/thi công, không thể thêm hoặc bớt tổ giữa chừng!', 'warn');
+                    return;
+                }
                 const nextCount = state.teams.length + delta;
                 if (nextCount < 2 || nextCount > 6) {
-                    window.showToast('⚠️ Lớp học hỗ trợ linh hoạt từ 2 đến 6 tổ!', 'warn');
+                    notify('⚠️ Lớp học hỗ trợ linh hoạt từ 2 đến 6 tổ!', 'warn');
                     return;
                 }
                 if (delta > 0) {
-                    state.teams.push({ id: nextCount, name: `Tổ ${nextCount}`, score: state.startingScore || 1000 });
+                    state.teams.push({ id: nextCount, name: `Tổ ${nextCount}`, score: state.startingScore ?? 1000 });
                 } else {
                     state.teams.pop();
                     if (!isDemonTurn() && state.activeTeamIdx >= state.teams.length) state.activeTeamIdx = state.teams.length - 1;
                 }
+                state.contractTeamCount = state.teams.length;
+                state.contractStates = {};
+                state.activeContractIdx = 0;
+                notify(`🔄 Đã chia lại thành ${state.teams.length} Hợp đồng tương ứng ${state.teams.length} tổ!`, 'info');
                 renderTeamsSidebar();
-                renderEditorArena();
+                if (state.currentSlide === 3) renderAuctionSlide();
+                if (state.currentSlide === 4) renderWheelSlide();
                 if (state.currentSlide === 6) renderLeaderboard();
                 saveState();
             };
@@ -1181,6 +1729,8 @@
                 }
                 editingTeamIdx = null;
                 renderTeamsSidebar();
+                if (state.currentSlide === 3) renderAuctionSlide();
+                if (state.currentSlide === 4) renderWheelSlide();
                 if (state.currentSlide === 6) renderLeaderboard();
                 saveState();
             };
@@ -1201,9 +1751,11 @@
                 if (actualDeduct > 0 && typeof window.announcePointDeduction === 'function') {
                     window.announcePointDeduction(team.name, actualDeduct, 'xu', { skipSound: true });
                 }
-                window.showToast(`📢 [${team.name}] Mất trật tự / ồn ào: Trừ 10% (-${penalty} Xu), còn ${team.score} Xu! 🤫`, 'bad');
-                logEvent('Phạt ồn (-10%)', team.name, 'Cả tổ', 'Giữ trật tự phòng máy', 'Phạt 10%', -penalty);
+                notify(`📢 [${team.name}] Mất trật tự / ồn ào: Trừ 10% (-${penalty} Xu), còn ${team.score} Xu! 🤫`, 'bad');
+                logEvent('Phạt ồn (-10%)', team.name, 'Cả tổ', 'Giữ trật tự lớp học', 'Phạt 10%', -penalty);
                 renderTeamsSidebar();
+                if (state.currentSlide === 3) renderAuctionSlide();
+                if (state.currentSlide === 4) renderWheelSlide();
                 if (state.currentSlide === 6) renderLeaderboard();
                 saveState();
             };
@@ -1220,7 +1772,7 @@
                             <div class="tcard-top">
                                 <div>
                                     <div class="tcard-name">${isTurn ? '🎯' : '🚩'} ${t.name}</div>
-                                    ${isTurn ? '<span class="turn-pill">👉 ĐANG TỚI LƯỢT</span>' : ''}
+                                    ${isTurn ? '<span class="turn-pill">👉 ĐANG CHỌN</span>' : ''}
                                 </div>
                                 ${scoreMarkup}
                             </div>
@@ -1232,7 +1784,7 @@
                 }).join('');
             }
 
-            /* ================= PHE QUỶ LOGIC (BẤT CÔNG CÔNG KHAI) ================= */
+            /* ================= PHE QUỶ LOGIC ================= */
             function distributePenaltyToHumans(totalAmount) {
                 const amt = Math.max(0, Math.round(totalAmount));
                 if (!amt || !state.teams.length) return 0;
@@ -1243,10 +1795,7 @@
 
             window.handleSecretTitleClick = function () {
                 secretClicks++;
-                if (secretClicks >= 4) {
-                    secretClicks = 0;
-                    openDemonManagerModal();
-                }
+                if (secretClicks >= 4) { secretClicks = 0; openDemonManagerModal(); }
             };
 
             document.addEventListener('keydown', e => {
@@ -1284,6 +1833,12 @@
                 }).join('');
             }
 
+            function syncActiveSlideViews() {
+                if (state.currentSlide === 3) renderAuctionSlide();
+                if (state.currentSlide === 4) renderWheelSlide();
+                if (state.currentSlide === 6) renderLeaderboard();
+            }
+
             window.toggleDemonMember = function (name) {
                 const idx = state.demons.findIndex(d => d.name === name);
                 if (idx >= 0) {
@@ -1294,6 +1849,8 @@
                 }
                 renderDemonManagerList();
                 renderDemonSidebar();
+                populateAllStudentSelects();
+                syncActiveSlideViews();
                 saveState();
             };
 
@@ -1357,9 +1914,10 @@
                 if (typeof window.announcePointDeduction === 'function') {
                     window.announcePointDeduction(d.name, amount, 'xu', { skipSound: true });
                 }
-                window.showToast(`⚡ ${d.name} bị phạt -${amount} Xu (${reason}). Mỗi tổ Loài Người +${shared} Xu!`, 'warn');
+                notify(`⚡ ${d.name} bị phạt -${amount} Xu (${reason}). Mỗi tổ Loài Người +${shared} Xu!`, 'warn');
                 renderTeamsSidebar();
                 renderDemonSidebar();
+                syncActiveSlideViews();
                 saveState();
             };
 
@@ -1375,28 +1933,39 @@
                 if (burst > 0 && typeof window.announcePointDeduction === 'function') {
                     window.announcePointDeduction(d.name, burst, 'xu', { skipSound: true });
                 }
-                window.showToast(`💥 ${d.name} ĐÃ BỊ NỔ TUNG (-${burst} XU)! Chia đều +${shared} Xu/tổ Loài Người! Hóa Slime Câm Lặng 🔇!`, 'bad', 4200);
+                notify(`💥 ${d.name} ĐÃ BỊ NỔ TUNG (-${burst} XU)! Chia đều +${shared} Xu/tổ Loài Người! Hóa Slime Câm Lặng 🔇!`, 'bad', 4200);
                 if (isDemonTurn() && state.demons.filter(x => x.status !== 'slime').length === 0) state.activeTeamIdx = 0;
                 renderTeamsSidebar();
                 renderDemonSidebar();
                 populateAllStudentSelects();
+                syncActiveSlideViews();
                 saveState();
             };
 
             /* ================= HỌC SINH & GACHA ================= */
-            function populateAllStudentSelects() {
+            function buildStudentOptionsHtml(selectedVal, showCooldown) {
                 const doneSet = new Set(state.doneStudents);
                 const slimeSet = new Set(state.demons.filter(d => d.status === 'slime').map(d => d.name));
-                ['sel-warmup-1', 'sel-editor', 'sel-wheel'].forEach(id => {
-                    const el = document.getElementById(id);
-                    if (!el) return;
-                    const prev = el.value;
-                    const opts = state.students
-                        .filter(name => !slimeSet.has(name))
-                        .map(name => `<option value="${name.replace(/"/g, '&quot;')}">${name}${doneSet.has(name) ? ' ✅' : ''}</option>`)
-                        .join('');
-                    el.innerHTML = `<option value="">-- Chọn hoặc bấm 🎲 gọi tên --</option>${opts}`;
-                    if (prev && !slimeSet.has(prev)) el.value = prev;
+                const recentSet = new Set((state.recentTechStudents || []).slice(-2));
+                const opts = state.students
+                    .filter(name => !slimeSet.has(name))
+                    .map(name => {
+                        let suffix = doneSet.has(name) ? ' ✅' : '';
+                        if (showCooldown && recentSet.has(name)) suffix += ' (⏳ vừa lên máy)';
+                        const selAttr = name === selectedVal ? ' selected' : '';
+                        return `<option value="${name.replace(/"/g, '&quot;')}"${selAttr}>${name}${suffix}</option>`;
+                    })
+                    .join('');
+                return `<option value="">-- Chọn hoặc bấm 🎲 gọi tên --</option>${opts}`;
+            }
+
+            function populateAllStudentSelects() {
+                ['sel-warmup-1', 'sel-editor', 'sel-rescue-editor'].forEach((id, i) => {
+                    const sel = document.getElementById(id);
+                    if (sel) {
+                        const prev = sel.value;
+                        sel.innerHTML = buildStudentOptionsHtml(prev, i > 0);
+                    }
                 });
             }
 
@@ -1423,23 +1992,17 @@
                 let pool;
                 if (gachaIsTeamTurn && isDemonTurn()) {
                     const activeDemons = state.demons.filter(d => d.status !== 'slime').map(d => d.name);
-                    if (!activeDemons.length) {
-                        closeGachaModal();
-                        openDemonManagerModal();
-                        return;
-                    }
+                    if (!activeDemons.length) { closeGachaModal(); openDemonManagerModal(); return; }
                     const uncalledDemons = activeDemons.filter(n => !doneSet.has(n));
                     pool = uncalledDemons.length > 0 ? uncalledDemons : activeDemons;
-                    document.getElementById('gachaModalTitle').textContent = '🎲 GACHA PHE QUỶ (BẤT CÔNG CÔNG KHAI)';
+                    document.getElementById('gachaModalTitle').textContent = '🎲 GACHA PHE QUỶ';
                     document.getElementById('gachaHintText').textContent = 'Đang quay trong danh sách học sinh Phe Quỷ chưa hóa Slime!';
                 } else {
                     const eligible = state.students.filter(s => !slimeSet.has(s) && !demonSet.has(s));
                     const uncalled = eligible.filter(s => !doneSet.has(s));
                     pool = uncalled.length > 0 ? uncalled : (eligible.length > 0 ? eligible : state.students);
                     document.getElementById('gachaModalTitle').textContent = '🎲 BỐC THĂM NGẪU NHIÊN HỌC SINH';
-                    document.getElementById('gachaHintText').textContent = gachaIsTeamTurn
-                        ? `Đang tìm đại diện cho ${getActiveTeam().name} — Nếu ra bạn tổ khác, bấm 🎲 quay tiếp nhé!`
-                        : 'Nếu bạn này vắng hoặc chưa sẵn sàng, bấm 🎲 quay tiếp (không mất lượt)!';
+                    document.getElementById('gachaHintText').textContent = 'Nếu bạn này vắng hoặc thuộc tổ khác, bấm 🎲 quay tiếp nhé (không mất lượt)!';
                 }
 
                 const box = document.getElementById('gachaDisplayName');
@@ -1464,9 +2027,12 @@
                     gachaPickedName = document.getElementById('gachaDisplayName').textContent;
                 }
                 const sel = document.getElementById(gachaTargetSelectId);
-                if (sel && gachaPickedName) sel.value = gachaPickedName;
+                if (sel && gachaPickedName) {
+                    sel.value = gachaPickedName;
+                    sel.dispatchEvent(new Event('change'));
+                }
                 closeGachaModal();
-                window.showToast(`🎤 Mời bạn ${gachaPickedName}!`, 'ok');
+                notify(`🎤 Mời bạn ${gachaPickedName}!`, 'ok');
             };
 
             window.closeGachaModal = function () {
@@ -1482,168 +2048,785 @@
             }
 
             window.recordFreeTalk = function (selectId, topic, level) {
-                if (!window.requireStudent(selectId, 'ghi nhận phát biểu')) return;
-                const studentName = document.getElementById(selectId).value;
+                const sel = document.getElementById(selectId);
+                if (typeof window.requireStudent === 'function') {
+                    if (!window.requireStudent(selectId, 'ghi nhận phát biểu')) return;
+                } else if (!sel || !sel.value) {
+                    notify('⚠️ Hãy chọn tên học sinh trước khi ghi nhận!', 'warn');
+                    return;
+                }
+                const studentName = sel.value;
                 const isGood = level === 'T';
                 logEvent('Phát biểu tự do', 'Cá nhân (Không tính điểm tổ)', studentName, topic, isGood ? 'Đúng' : 'Cần gợi ý', 0, level);
                 markStudentDone(studentName);
                 if (window.SFX) isGood ? window.SFX.correct() : window.SFX.click();
-                window.showToast(`📝 Đã ghi nhận ${studentName} (Mức ${level})`, isGood ? 'ok' : 'info');
+                notify(`📝 Đã ghi nhận ${studentName} (Mức ${level})`, isGood ? 'ok' : 'info');
                 saveState();
             };
 
-            function applyArenaOutcome(studentName, content, isCorrect, basePoints, stageName) {
-                const demonRec = state.demons.find(d => d.name === studentName && d.status !== 'slime');
-                if (isDemonTurn() || demonRec) {
-                    const target = demonRec || state.demons.find(d => d.status !== 'slime');
-                    if (target) {
-                        if (isCorrect) {
-                            const half = Math.round(basePoints * 0.5);
-                            const before = target.score;
-                            target.score = Math.min(1000, target.score + half);
-                            const gained = target.score - before;
-                            logEvent(stageName, '😈 Phe Quỷ', target.name, content, 'Đúng (50% điểm trần 1000)', gained, 'H');
-                            if (window.SFX) window.SFX.correct();
-                            window.showToast(`😈 ${target.name} trả lời đúng! Chỉ nhận 50% (+${gained} Xu, trần 1000)`, 'info');
-                        } else {
-                            target.violations += 1;
-                            target.score = Math.max(0, target.score - 100);
-                            const shared = distributePenaltyToHumans(100);
-                            logEvent(stageName, '😈 Phe Quỷ', target.name, content, `Sai (-100 Xu, chia +${shared}/tổ)`, -100, 'H');
-                            if (target.violations >= 3 || target.score < 800) {
-                                explodeDemonStudent(target.name);
-                            } else {
-                                if (window.SFX) window.SFX.wrong();
-                                if (typeof window.announcePointDeduction === 'function') {
-                                    window.announcePointDeduction(target.name, 100, 'xu', { skipSound: true });
-                                }
-                                window.showToast(`😈 ${target.name} trả lời sai (-100 Xu)! Mỗi tổ Loài Người +${shared} Xu!`, 'bad');
-                            }
-                        }
-                        renderDemonSidebar();
-                        renderTeamsSidebar();
-                        return;
-                    }
+            /* ================= SLIDE 3: SÀN ĐẤU GIÁ HỢP ĐỒNG & CHẤM XML ================= */
+            window.downloadStarterDocxFile = function () {
+                try {
+                    window.Bai7Grader.downloadStarterDocx('TreEmHomNay.docx');
+                    notify('📥 Đã tải TreEmHomNay.docx (bản nháp thô của AI)! Mở lên trong Word để dạy nhé.', 'ok', 3500);
+                } catch (err) {
+                    notify('⚠️ Không thể tạo tệp .docx: ' + (err.message || err), 'bad');
                 }
+            };
 
-                const team = getActiveTeam();
-                const delta = isCorrect ? basePoints : 0;
-                team.score += delta;
-                logEvent(stageName, team.name, studentName, content, isCorrect ? 'Đúng' : 'Chưa đúng', delta, isCorrect ? 'T' : 'H');
+            window.downloadSampleImageFile = function () {
+                window.Bai7Grader.downloadSampleEarthImage('hinh-tre-em.png');
+                notify('🖼️ Đã tải hinh-tre-em.png! Lưu ra Desktop/Pictures để HS chèn ảnh thật nhanh.', 'ok', 3500);
+            };
 
-                if (isCorrect) {
-                    if (window.SFX) window.SFX.correct();
-                    if (window.confetti) window.confetti({ particleCount: 45, spread: 70 });
-                    window.showToast(`🌟 ${team.name} (${studentName}) xuất sắc! +${delta} Xu`, 'ok');
-                } else {
-                    if (window.SFX) window.SFX.wrong();
-                    window.showToast(`💡 Chưa chuẩn rồi, xem hướng dẫn bên dưới nhé!`, 'warn');
-                }
-                state.activeTeamIdx = (state.activeTeamIdx + 1) % state.teams.length;
-                renderTeamsSidebar();
-                renderDemonSidebar();
-            }
+            window.openReferenceModal = function () {
+                document.getElementById('referenceModal').classList.add('open');
+            };
+            window.closeReferenceModal = function () {
+                document.getElementById('referenceModal').classList.remove('open');
+            };
 
-            /* ================= SLIDE 3: THỢ SỬA VĂN BẢN ================= */
-            function renderEditorArena() {
-                const badge = document.getElementById('arenaTurnBadge');
-                const t = getActiveTeam();
-                if (badge && t) badge.textContent = `🎯 Đang tới lượt: ${t.name}`;
+            window.selectContract = function (idx) {
+                const contracts = getContracts();
+                state.activeContractIdx = Math.max(0, Math.min(contracts.length - 1, idx));
+                renderAuctionSlide();
+                saveState();
+            };
 
-                document.getElementById('editorTabs').innerHTML = QDATA.editorChallenges.map((c, idx) => {
-                    const res = state.editorResults[c.id];
-                    let cls = 'challenge-tab';
-                    if (idx === state.activeEditorIdx) cls += ' active';
-                    else if (res && res.correct) cls += ' done';
-                    return `<button type="button" class="${cls}" onclick="selectEditorChallenge(${idx})">Thử thách ${idx + 1} ${res ? (res.correct ? '✅' : '❌') : ''}</button>`;
+            function renderAuctionSlide() {
+                const contracts = getContracts();
+                if (state.activeContractIdx >= contracts.length) state.activeContractIdx = 0;
+
+                const doneCount = contracts.filter(c => ensureContractState(c).phase === 'done').length;
+                document.getElementById('contractProgressBadge').textContent = `Đã hoàn thành: ${doneCount}/${contracts.length} Hợp đồng (${state.teams.length} tổ)`;
+
+                // Tabs
+                document.getElementById('contractTabs').innerHTML = contracts.map((c, idx) => {
+                    const cs = ensureContractState(c);
+                    let cls = 'contract-tab';
+                    if (idx === state.activeContractIdx) cls += ' active';
+                    else if (cs.phase === 'done') cls += ' done';
+                    else if (cs.phase === 'rescue') cls += ' rescue';
+                    const icon = cs.phase === 'done' ? '✅' : (cs.phase === 'rescue' ? '🔧' : (cs.phase === 'work' ? '💻' : (cs.phase === 'shareholder' ? '🤝' : '🔨')));
+                    return `<button type="button" class="${cls}" onclick="selectContract(${idx})">${icon} HĐ ${c.number} (+${c.reward} Xu)</button>`;
                 }).join('');
 
-                const ch = QDATA.editorChallenges[state.activeEditorIdx] || QDATA.editorChallenges[0];
-                const doneRes = state.editorResults[ch.id];
-                const linesToShow = (doneRes && doneRes.correct) ? ch.afterLines : ch.beforeLines;
+                const contract = contracts[state.activeContractIdx];
+                const cs = ensureContractState(contract);
 
-                document.getElementById('editorStageBox').innerHTML = `
-                    <div class="word-mockup">
-                        <div class="word-mockup-bar">
-                            <span>📄 Microsoft Word — TreEmHomNay.docx (${(doneRes && doneRes.correct) ? 'ĐÃ SỬA CHUẨN ✅' : 'BẢN CẦN CHỈNH SỬA'})</span>
-                            <span style="color:#b45309;">${ch.badge}</span>
-                        </div>
-                        <div style="font-weight:900;font-size:1.1rem;color:#0f172a;margin-bottom:10px;">${ch.title}</div>
-                        <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px 16px;">
-                            ${linesToShow.map(l => `<div class="word-line" style="${l.style}">${l.text}</div>`).join('')}
-                        </div>
+                // Left box: Contract Brief & Checklist
+                document.getElementById('contractBriefBox').innerHTML = `
+                    <div class="reward-pill">🏆 Tiền lời cố định: +${contract.reward} Xu</div>
+                    <div style="font-size:1.12rem;font-weight:900;color:#0f172a;margin-bottom:6px;">${contract.title}</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
+                        ${contract.badges.map(b => `<span style="background:#e0f2fe;color:#0369a1;padding:2px 9px;border-radius:999px;font-size:0.78rem;font-weight:900;">${b}</span>`).join('')}
                     </div>
+                    <ul class="task-checklist">
+                        ${contract.tasks.map((t, i) => `<li><b>${i + 1}.</b> ${t}</li>`).join('')}
+                    </ul>
+                    <div class="econ-note">
+                        💡 <b>Luật Tiền Cọc & Cổ Đông:</b><br>
+                        • Chủ Thầu nộp <b>TreEmHomNay.docx</b> ĐẠT → giữ nguyên tiền cọc + ăn trọn <b>+${contract.reward} Xu</b>. RỚT → <b>mất sạch tiền cọc</b>!<br>
+                        • Cổ đông góp <b>${SHAREHOLDER_STAKE} Xu</b>: Chủ Thầu Đạt → lời <b>+${SHAREHOLDER_STAKE} Xu</b>; Rớt → mất <b>-${SHAREHOLDER_STAKE} Xu</b>.
+                    </div>
+                `;
 
-                    <div style="font-size:1.15rem;font-weight:900;color:#1e3a8a;margin-bottom:10px;">👉 ${ch.question}</div>
-                    <div>
-                        ${ch.options.map(opt => {
-                            let cls = 'opt-btn';
-                            if (doneRes) {
-                                if (opt.id === ch.correctId) cls += ' correct';
-                                else if (opt.id === doneRes.selectedId) cls += ' wrong';
-                            }
-                            return `<button type="button" class="${cls}" ${doneRes ? 'disabled' : ''} onclick="answerEditorChallenge('${ch.id}', '${opt.id}')">${opt.text}</button>`;
-                        }).join('')}
+                // Right box: Phase Controller
+                const stageEl = document.getElementById('contractStageBox');
+                if (cs.phase === 'bid') {
+                    stageEl.innerHTML = renderBidPhaseHtml(contract, cs);
+                } else if (cs.phase === 'shareholder') {
+                    stageEl.innerHTML = renderShareholderPhaseHtml(contract, cs);
+                } else if (cs.phase === 'work') {
+                    stageEl.innerHTML = renderWorkPhaseHtml(contract, cs);
+                    bindDocxDropzone(contract, false);
+                } else if (cs.phase === 'rescue') {
+                    stageEl.innerHTML = renderRescuePhaseHtml(contract, cs);
+                    bindDocxDropzone(contract, true);
+                } else {
+                    stageEl.innerHTML = renderDonePhaseHtml(contract, cs, contracts);
+                }
+            }
+
+            function renderBidPhaseHtml(contract, cs) {
+                const rowsHtml = state.teams.map((t, idx) => {
+                    const curBid = Math.min(t.score, Math.max(0, Number(cs.bids[idx]) || 0));
+                    cs.bids[idx] = curBid;
+                    return `
+                        <div class="bid-row">
+                            <div class="bid-team-info">
+                                <div class="bid-team-name">🚩 ${t.name}</div>
+                                <div class="bid-team-bal">Đang có: <b style="color:#b45309;">${t.score} Xu</b></div>
+                            </div>
+                            <div class="bid-controls">
+                                <input type="number" class="bid-input" id="bid-in-${idx}" min="0" max="${t.score}" step="10" value="${curBid}"
+                                    oninput="updateTeamBid('${contract.id}', ${idx}, this.value, this)">
+                                <button type="button" class="btn-bid-quick" onclick="bumpTeamBid('${contract.id}', ${idx}, 50)">+50</button>
+                                <button type="button" class="btn-bid-quick" onclick="bumpTeamBid('${contract.id}', ${idx}, 100)">+100</button>
+                                <button type="button" class="btn-bid-quick allin" onclick="setTeamAllIn('${contract.id}', ${idx})">🔥 All-In</button>
+                                <button type="button" class="btn-bid-quick" onclick="setTeamBidZero('${contract.id}', ${idx})">0</button>
+                            </div>
+                        </div>`;
+                }).join('');
+
+                return `
+                    <div class="phase-header">
+                        <div class="phase-title">🔨 Nhịp 1–2: Nhập Tiền Cọc Đấu Thầu</div>
+                        <span style="font-size:0.86rem;font-weight:800;color:#64748b;">Cược cao hơn tiền lời (+${contract.reward}) sẽ rất mạo hiểm!</span>
                     </div>
-                    ${doneRes ? `
-                        <div style="background:${doneRes.correct ? '#dcfce7' : '#fee2e2'};color:${doneRes.correct ? '#14532d' : '#7f1d1d'};padding:12px 16px;border-radius:14px;font-weight:800;margin-top:8px;">
-                            ${doneRes.correct ? '🎉 Tuyệt vời!' : '💡 Chưa đúng rồi!'} ${ch.explain}
-                        </div>` : ''}
+                    ${rowsHtml}
+                    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+                        <button type="button" class="btn-nav-step blue" onclick="lockAuctionBid('${contract.id}')">🔒 Chốt Thầu & Tìm Chủ Thầu ▶</button>
+                    </div>
                 `;
             }
 
-            window.selectEditorChallenge = function (idx) {
-                state.activeEditorIdx = idx;
-                renderEditorArena();
+            window.updateTeamBid = function (contractId, teamIdx, rawVal, inputEl) {
+                const contracts = getContracts();
+                const c = contracts.find(x => x.id === contractId);
+                if (!c) return;
+                const cs = ensureContractState(c);
+                const maxVal = state.teams[teamIdx] ? state.teams[teamIdx].score : 0;
+                const parsed = Math.round(Number(rawVal) || 0);
+                const val = Math.max(0, Math.min(maxVal, parsed));
+                cs.bids[teamIdx] = val;
+                if (inputEl && rawVal !== '' && (parsed < 0 || parsed > maxVal)) {
+                    inputEl.value = val;
+                }
                 saveState();
             };
 
-            window.answerEditorChallenge = function (chId, selectedId) {
-                if (!window.requireStudent('sel-editor', 'chọn thao tác sửa văn bản')) return;
-                const ch = QDATA.editorChallenges.find(item => item.id === chId);
-                if (!ch || state.editorResults[chId]) return;
-
-                const studentName = document.getElementById('sel-editor').value;
-                const isCorrect = selectedId === ch.correctId;
-                state.editorResults[chId] = { selectedId, correct: isCorrect, studentName };
-                markStudentDone(studentName);
-
-                applyArenaOutcome(studentName, ch.title, isCorrect, ch.points || 100, 'Thợ Sửa Văn Bản');
-                document.getElementById('sel-editor').value = '';
-                renderEditorArena();
+            window.bumpTeamBid = function (contractId, teamIdx, delta) {
+                const contracts = getContracts();
+                const c = contracts.find(x => x.id === contractId);
+                if (!c) return;
+                const cs = ensureContractState(c);
+                const maxVal = state.teams[teamIdx] ? state.teams[teamIdx].score : 0;
+                cs.bids[teamIdx] = Math.max(0, Math.min(maxVal, (Number(cs.bids[teamIdx]) || 0) + delta));
+                renderAuctionSlide();
                 saveState();
             };
 
-            /* ================= SLIDE 4: VÒNG QUAY MAY MẮN ================= */
+            window.setTeamAllIn = function (contractId, teamIdx) {
+                const contracts = getContracts();
+                const c = contracts.find(x => x.id === contractId);
+                if (!c) return;
+                const cs = ensureContractState(c);
+                cs.bids[teamIdx] = state.teams[teamIdx] ? state.teams[teamIdx].score : 0;
+                renderAuctionSlide();
+                saveState();
+            };
+
+            window.setTeamBidZero = function (contractId, teamIdx) {
+                const contracts = getContracts();
+                const c = contracts.find(x => x.id === contractId);
+                if (!c) return;
+                const cs = ensureContractState(c);
+                cs.bids[teamIdx] = 0;
+                renderAuctionSlide();
+                saveState();
+            };
+
+            window.lockAuctionBid = function (contractId) {
+                const contracts = getContracts();
+                const c = contracts.find(x => x.id === contractId);
+                if (!c) return;
+                const cs = ensureContractState(c);
+
+                let maxBid = 0;
+                state.teams.forEach((t, idx) => {
+                    const b = Math.min(t.score, Math.max(0, Math.round(Number(cs.bids[idx]) || 0)));
+                    cs.bids[idx] = b;
+                    if (b > maxBid) maxBid = b;
+                });
+
+                if (maxBid <= 0) {
+                    notify('⚠️ Cần ít nhất 1 tổ đặt mức cọc lớn hơn 0 Xu để đấu thầu!', 'warn');
+                    return;
+                }
+
+                const topTeams = state.teams
+                    .map((_, idx) => idx)
+                    .filter(idx => cs.bids[idx] === maxBid);
+
+                if (topTeams.length === 1) {
+                    assignContractWinner(c, topTeams[0], maxBid);
+                } else {
+                    // Đồng giá cao nhất → mở Modal Quay Thầu Đồng Giá!
+                    tieBreakContext = {
+                        contractId: c.id,
+                        tiedTeamIdxs: topTeams,
+                        bidAmount: maxBid,
+                        pickedTeamIdx: null,
+                        timer: null
+                    };
+                    const names = topTeams.map(i => state.teams[i].name).join(' • ');
+                    document.getElementById('tieBreakSub').textContent = `Cùng đặt mức cọc cao nhất ${maxBid} Xu: ${names}`;
+                    document.getElementById('tieBreakDisplay').textContent = 'Bấm nút quay bên dưới!';
+                    document.getElementById('btnConfirmTie').style.display = 'none';
+                    document.getElementById('tieBreakModal').classList.add('open');
+                }
+            };
+
+            window.runTieBreakerSpin = function () {
+                if (!tieBreakContext) return;
+                if (tieBreakContext.timer) clearInterval(tieBreakContext.timer);
+                const pool = tieBreakContext.tiedTeamIdxs;
+                const disp = document.getElementById('tieBreakDisplay');
+                if (window.SFX) window.SFX.gacha();
+                let ticks = 0;
+                tieBreakContext.timer = setInterval(() => {
+                    const pick = pool[Math.floor(Math.random() * pool.length)];
+                    disp.textContent = `🏗️ ${state.teams[pick].name}`;
+                    ticks++;
+                    if (ticks >= 16) {
+                        clearInterval(tieBreakContext.timer);
+                        tieBreakContext.timer = null;
+                        tieBreakContext.pickedTeamIdx = pool[Math.floor(Math.random() * pool.length)];
+                        disp.textContent = `🏆 ${state.teams[tieBreakContext.pickedTeamIdx].name} (${tieBreakContext.bidAmount} Xu)`;
+                        document.getElementById('btnConfirmTie').style.display = 'inline-block';
+                        if (window.SFX) window.SFX.correct();
+                    }
+                }, 80);
+            };
+
+            window.confirmTieBreakerWinner = function () {
+                if (!tieBreakContext || tieBreakContext.pickedTeamIdx === null) return;
+                const contracts = getContracts();
+                const c = contracts.find(x => x.id === tieBreakContext.contractId);
+                const winnerIdx = tieBreakContext.pickedTeamIdx;
+                const bidAmt = tieBreakContext.bidAmount;
+                closeTieBreakModal();
+                if (c) assignContractWinner(c, winnerIdx, bidAmt);
+            };
+
+            window.closeTieBreakModal = function () {
+                if (tieBreakContext && tieBreakContext.timer) clearInterval(tieBreakContext.timer);
+                document.getElementById('tieBreakModal').classList.remove('open');
+            };
+
+            function assignContractWinner(contract, winnerIdx, bidAmount) {
+                const cs = ensureContractState(contract);
+                cs.winnerTeamIdx = winnerIdx;
+                cs.winnerBid = bidAmount;
+                cs.shareholders = [];
+                cs.phase = 'shareholder';
+                state.activeTeamIdx = winnerIdx;
+                if (window.SFX) window.SFX.correct();
+                notify(`🏗️ ${state.teams[winnerIdx].name} thắng thầu HĐ ${contract.number} với tiền cọc ${bidAmount} Xu!`, 'ok');
+                renderTeamsSidebar();
+                renderAuctionSlide();
+                saveState();
+            }
+
+            function renderShareholderPhaseHtml(contract, cs) {
+                const winner = state.teams[cs.winnerTeamIdx];
+                const otherCards = state.teams.map((t, idx) => {
+                    if (idx === cs.winnerTeamIdx) return '';
+                    const isJoined = cs.shareholders.includes(idx);
+                    const canAfford = t.score >= SHAREHOLDER_STAKE;
+                    return `
+                        <button type="button" class="sh-card-btn ${isJoined ? 'joined' : ''}" ${(!canAfford && !isJoined) ? 'disabled' : ''}
+                            onclick="toggleShareholder('${contract.id}', ${idx})">
+                            <div class="sh-card-title">${isJoined ? '✅' : '🤝'} ${t.name} <span style="font-size:0.84rem;color:#b45309;">(${t.score} Xu)</span></div>
+                            <div class="sh-card-sub">${isJoined ? `ĐÃ GÓP ${SHAREHOLDER_STAKE} XU (Đạt +${SHAREHOLDER_STAKE} / Rớt -${SHAREHOLDER_STAKE})` : (canAfford ? `Bấm để góp ${SHAREHOLDER_STAKE} Xu theo ${winner.name}` : 'Không đủ 100 Xu để góp vốn')}</div>
+                        </button>`;
+                }).join('');
+
+                return `
+                    <div class="phase-header">
+                        <div class="phase-title">🤝 Nhịp 3: Cử Đại Diện & Góp Vốn Cổ Đông</div>
+                        <span style="background:#dbeafe;color:#1e40af;padding:4px 12px;border-radius:999px;font-weight:900;font-size:0.9rem;">
+                            Chủ Thầu: ${winner.name} • Cọc ${cs.winnerBid} Xu
+                        </span>
+                    </div>
+
+                    <div class="student-bar" style="margin-bottom:12px;">
+                        <span class="student-bar-label">🧑‍💻 Đại diện ${winner.name} lên máy:</span>
+                        <select class="student-select" id="sel-editor" onchange="setContractStudent('${contract.id}', this.value)">
+                            ${buildStudentOptionsHtml(cs.studentName, true)}
+                        </select>
+                        <button class="btn-gacha" type="button" onclick="openGachaModal('sel-editor', false)" title="Bốc thăm học sinh">🎲</button>
+                    </div>
+                    <div style="font-size:0.88rem;font-weight:700;color:#475569;margin:-6px 0 12px;">
+                        💡 Bạn giỏi trong tổ được tự do đứng cạnh chỉ đạo hỗ trợ bạn lên máy. Tên HS chọn ở trên chỉ dùng để ghi nhận đánh giá TT27/SMAS.
+                    </div>
+
+                    <div style="font-weight:900;font-size:1rem;color:#0f172a;">📈 Tổ nào muốn Góp Vốn Cổ Đông (${SHAREHOLDER_STAKE} Xu) theo ${winner.name}?</div>
+                    <div class="shareholder-grid">${otherCards}</div>
+
+                    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:12px;">
+                        <button type="button" class="btn-nav-step secondary" onclick="backToBidPhase('${contract.id}')">◀ Đấu giá lại</button>
+                        <button type="button" class="btn-nav-step" onclick="startContractWork('${contract.id}')">▶ Bắt Đầu Thi Công trên Word</button>
+                    </div>
+                `;
+            }
+
+            window.setContractStudent = function (contractId, val) {
+                const c = getContracts().find(x => x.id === contractId);
+                if (!c) return;
+                ensureContractState(c).studentName = val || '';
+                saveState();
+            };
+
+            window.toggleShareholder = function (contractId, teamIdx) {
+                const c = getContracts().find(x => x.id === contractId);
+                if (!c) return;
+                const cs = ensureContractState(c);
+                const pos = cs.shareholders.indexOf(teamIdx);
+                if (pos >= 0) cs.shareholders.splice(pos, 1);
+                else if (state.teams[teamIdx] && state.teams[teamIdx].score >= SHAREHOLDER_STAKE) {
+                    cs.shareholders.push(teamIdx);
+                }
+                if (window.SFX) window.SFX.click();
+                renderAuctionSlide();
+                saveState();
+            };
+
+            window.backToBidPhase = function (contractId) {
+                const c = getContracts().find(x => x.id === contractId);
+                if (!c) return;
+                const cs = ensureContractState(c);
+                cs.phase = 'bid';
+                cs.winnerTeamIdx = null;
+                cs.shareholders = [];
+                renderAuctionSlide();
+                saveState();
+            };
+
+            window.startContractWork = function (contractId) {
+                const c = getContracts().find(x => x.id === contractId);
+                if (!c) return;
+                const cs = ensureContractState(c);
+                if (typeof window.requireStudent === 'function') {
+                    if (!window.requireStudent('sel-editor', 'bắt đầu thi công trên Word')) return;
+                } else if (!cs.studentName) {
+                    notify('⚠️ Vui lòng chọn học sinh đại diện lên máy (hoặc bấm 🎲) trước khi bắt đầu!', 'warn');
+                    return;
+                }
+                const sel = document.getElementById('sel-editor');
+                if (sel && sel.value) cs.studentName = sel.value;
+                cs.phase = 'work';
+                if (window.SFX) window.SFX.click();
+                notify(`💻 Nhấn Alt + Tab sang Word để ${state.teams[cs.winnerTeamIdx].name} thao tác (Không giới hạn thời gian)!`, 'info', 3800);
+                renderAuctionSlide();
+                saveState();
+            };
+
+            function renderWorkPhaseHtml(contract, cs) {
+                const winner = state.teams[cs.winnerTeamIdx];
+                const shNames = cs.shareholders.length
+                    ? cs.shareholders.map(i => state.teams[i].name).join(', ')
+                    : 'Không có';
+                return `
+                    <div class="phase-header">
+                        <div class="phase-title">💻 Nhịp 4: Thi Công Word & Nộp Tệp Chấm XML</div>
+                        <span style="background:#ecfdf5;border:1.5px solid #16a34a;color:#15803d;padding:4px 12px;border-radius:999px;font-weight:900;font-size:0.88rem;">
+                            🕊️ Bình tĩnh làm — Không bấm giờ
+                        </span>
+                    </div>
+
+                    <div style="background:#f8fafc;border:2px solid #cbd5e1;border-radius:14px;padding:11px 14px;font-size:0.95rem;font-weight:800;line-height:1.55;margin-bottom:10px;">
+                        🏗️ <b>Chủ Thầu:</b> ${winner.name} ${cs.studentName ? `(${cs.studentName})` : ''} — Cọc <b style="color:#dc2626;">${cs.winnerBid} Xu</b> • Thưởng <b style="color:#16a34a;">+${contract.reward} Xu</b><br>
+                        🤝 <b>Cổ đông góp ${SHAREHOLDER_STAKE} Xu:</b> ${shNames}
+                    </div>
+
+                    <div class="dropzone-box" id="docxDropzone">
+                        <div style="font-size:2.4rem;line-height:1;margin-bottom:6px;">📂</div>
+                        <div style="font-size:1.14rem;font-weight:900;color:#1e3a8a;">Kéo thả hoặc bấm chọn file <u>TreEmHomNay.docx</u> để chấm tự động</div>
+                        <div style="font-size:0.9rem;font-weight:700;color:#475569;margin-top:4px;">Làm xong trên Word → nhấn <b>Ctrl + S</b> lưu lại → nộp file vào đây để hệ thống quét XML!</div>
+                    </div>
+
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1.5px dashed #cbd5e1;">
+                        <button type="button" class="btn-prep" onclick="backToShareholderPhase('${contract.id}')">◀ Đổi Cổ đông / HS</button>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span style="font-size:0.82rem;font-weight:800;color:#64748b;">Dự phòng chấm tay:</span>
+                            <button type="button" class="btn-prep primary" onclick="manualGradeContract('${contract.id}', true, false)">✅ Đạt</button>
+                            <button type="button" class="btn-prep" style="border-color:#ef4444;color:#b91c1c;" onclick="manualGradeContract('${contract.id}', false, false)">❌ Rớt</button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            window.backToShareholderPhase = function (contractId) {
+                const c = getContracts().find(x => x.id === contractId);
+                if (!c) return;
+                ensureContractState(c).phase = 'shareholder';
+                renderAuctionSlide();
+                saveState();
+            };
+
+            function validateRescueSubmission(contract) {
+                const cs = ensureContractState(contract);
+                if (cs.rescueTeamIdx === null || cs.rescueTeamIdx === undefined || !state.teams[cs.rescueTeamIdx]) {
+                    const grp = document.getElementById('rescueTeamGroup');
+                    if (grp) {
+                        grp.classList.add('peer-check-error');
+                        setTimeout(() => grp.classList.remove('peer-check-error'), 1800);
+                    }
+                    notify('⚠️ Vui lòng chọn Tổ lên sửa lỗi cứu thầu trước khi chấm bài!', 'warn');
+                    return false;
+                }
+                if (typeof window.requireStudent === 'function') {
+                    if (!window.requireStudent('sel-rescue-editor', 'chấm bài cứu thầu')) return false;
+                } else if (!cs.rescueStudentName) {
+                    notify('⚠️ Vui lòng chọn học sinh lên sửa bài (hoặc bấm 🎲) trước khi chấm!', 'warn');
+                    return false;
+                }
+                const sel = document.getElementById('sel-rescue-editor');
+                if (sel && sel.value) cs.rescueStudentName = sel.value;
+                return true;
+            }
+
+            function bindDocxDropzone(contract, isRescue) {
+                const dz = document.getElementById(isRescue ? 'rescueDropzone' : 'docxDropzone');
+                if (!dz) return;
+
+                if (window.OoxmlCore && typeof window.OoxmlCore.setupOfficeDropzone === 'function') {
+                    window.OoxmlCore.setupOfficeDropzone(dz, {
+                        extension: '.docx',
+                        invalidMsg: '⚠️ Vui lòng nộp tệp Microsoft Word đuôi .docx!',
+                        gradeFile: async (file) => {
+                            if (isRescue && !validateRescueSubmission(contract)) {
+                                return { aborted: true };
+                            }
+                            notify('🔍 Đang quét XML tệp ' + file.name + '...', 'info', 1400);
+                            return await window.Bai7Grader.gradeFile(file, contract.rules);
+                        },
+                        onResult: (result) => {
+                            if (!result || result.aborted) return;
+                            applyContractGradeResult(contract, result, isRescue);
+                        }
+                    });
+                    return;
+                }
+
+                const fileInput = document.createElement('input');
+                fileInput.type = 'file';
+                fileInput.accept = '.docx';
+                fileInput.style.display = 'none';
+                dz.appendChild(fileInput);
+
+                dz.addEventListener('click', (e) => { if (e.target !== fileInput) fileInput.click(); });
+                dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+                dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+                dz.addEventListener('drop', async (e) => {
+                    e.preventDefault();
+                    dz.classList.remove('dragover');
+                    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                        await handleSubmittedDocx(contract, e.dataTransfer.files[0], isRescue);
+                    }
+                });
+                fileInput.addEventListener('change', async (e) => {
+                    if (e.target.files && e.target.files[0]) {
+                        await handleSubmittedDocx(contract, e.target.files[0], isRescue);
+                        fileInput.value = '';
+                    }
+                });
+            }
+
+            async function handleSubmittedDocx(contract, file, isRescue) {
+                if (!file.name.toLowerCase().endsWith('.docx')) {
+                    notify('⚠️ Vui lòng nộp tệp Microsoft Word đuôi .docx!', 'bad');
+                    return;
+                }
+                if (isRescue && !validateRescueSubmission(contract)) return;
+                notify('🔍 Đang quét XML tệp ' + file.name + '...', 'info', 1400);
+                const result = await window.Bai7Grader.gradeFile(file, contract.rules);
+                applyContractGradeResult(contract, result, isRescue);
+            }
+
+            window.manualGradeContract = function (contractId, isPass, isRescue) {
+                const c = getContracts().find(x => x.id === contractId);
+                if (!c) return;
+                if (isRescue && !validateRescueSubmission(c)) return;
+                const fakeResult = {
+                    pass: isPass,
+                    passedCount: isPass ? c.rules.length : 0,
+                    totalCount: c.rules.length,
+                    scorePercent: isPass ? 100 : 0,
+                    fileName: 'Chấm trực tiếp bởi GV',
+                    details: c.rules.map(r => ({
+                        id: r.id,
+                        name: r.name,
+                        passed: isPass,
+                        message: isPass ? 'Giáo viên xác nhận đạt yêu cầu.' : 'Giáo viên xác nhận còn thiếu/sai tiêu chí.'
+                    }))
+                };
+                applyContractGradeResult(c, fakeResult, isRescue);
+            };
+
+            function applyContractGradeResult(contract, result, isRescue) {
+                const cs = ensureContractState(contract);
+
+                if (!isRescue) {
+                    cs.gradeResult = result;
+                    const winner = state.teams[cs.winnerTeamIdx];
+                    const stu = cs.studentName || `Đại diện ${winner.name}`;
+                    if (cs.studentName) {
+                        markStudentDone(cs.studentName);
+                        state.recentTechStudents.push(cs.studentName);
+                        if (state.recentTechStudents.length > 6) state.recentTechStudents.shift();
+                    }
+
+                    const notes = [];
+                    if (result.pass) {
+                        winner.score += contract.reward;
+                        notes.push(`🏆 Chủ Thầu ${winner.name}: giữ cọc ${cs.winnerBid} Xu + thưởng +${contract.reward} Xu!`);
+                        logEvent(`Đấu giá HĐ ${contract.number}`, winner.name, stu, contract.title, 'ĐẠT 100% (XML)', contract.reward, 'T');
+
+                        cs.shareholders.forEach(shIdx => {
+                            const shTeam = state.teams[shIdx];
+                            shTeam.score += SHAREHOLDER_STAKE;
+                            notes.push(`🤝 Cổ đông ${shTeam.name}: ăn lãi +${SHAREHOLDER_STAKE} Xu!`);
+                            logEvent(`Cổ đông HĐ ${contract.number}`, shTeam.name, 'Cả tổ', `Góp vốn theo ${winner.name}`, 'Thắng kèo', SHAREHOLDER_STAKE, '');
+                        });
+
+                        cs.settlementNotes = notes;
+                        cs.phase = 'done';
+                        if (window.SFX) window.SFX.correct();
+                        if (window.confetti) window.confetti({ particleCount: 70, spread: 85 });
+                        notify(`🎉 CHẤM XML ĐẠT 100%! ${winner.name} +${contract.reward} Xu!`, 'ok', 4000);
+                    } else {
+                        const lost = Math.min(winner.score, cs.winnerBid);
+                        winner.score = Math.max(0, winner.score - lost);
+                        notes.push(`❌ Chủ Thầu ${winner.name}: RỚT hợp đồng → mất tiền cọc -${lost} Xu.`);
+                        logEvent(`Đấu giá HĐ ${contract.number}`, winner.name, stu, contract.title, `RỚT (${result.passedCount}/${result.totalCount})`, -lost, 'H');
+
+                        cs.shareholders.forEach(shIdx => {
+                            const shTeam = state.teams[shIdx];
+                            const shLost = Math.min(shTeam.score, SHAREHOLDER_STAKE);
+                            shTeam.score = Math.max(0, shTeam.score - shLost);
+                            notes.push(`📉 Cổ đông ${shTeam.name}: mất vốn góp -${shLost} Xu.`);
+                            logEvent(`Cổ đông HĐ ${contract.number}`, shTeam.name, 'Cả tổ', `Góp vốn theo ${winner.name}`, 'Thua kèo', -shLost, '');
+                        });
+
+                        cs.settlementNotes = notes;
+                        cs.phase = 'rescue';
+                        cs.rescueTeamIdx = null;
+                        cs.rescueStudentName = '';
+                        if (window.SFX) window.SFX.wrong();
+                        if (lost > 0 && typeof window.announcePointDeduction === 'function') {
+                            window.announcePointDeduction(winner.name, lost, 'xu', { skipSound: true });
+                        }
+                        notify(`❌ Chưa đạt (${result.passedCount}/${result.totalCount} tiêu chí)! Mở Gói Sửa Lỗi Cứu Thầu (+${contract.rescueReward} Xu)!`, 'bad', 4500);
+                    }
+                } else {
+                    cs.rescueResult = result;
+                    const rIdx = cs.rescueTeamIdx;
+                    const rescueStu = cs.rescueStudentName || (rIdx !== null && state.teams[rIdx] ? `Đại diện ${state.teams[rIdx].name}` : 'Học sinh');
+                    if (result.pass) {
+                        if (rIdx !== null && rIdx !== undefined && state.teams[rIdx]) {
+                            const rTeam = state.teams[rIdx];
+                            const isOther = rIdx !== cs.winnerTeamIdx;
+                            const bonus = isOther ? contract.rescueReward : 0;
+                            rTeam.score += bonus;
+                            if (cs.rescueStudentName) markStudentDone(cs.rescueStudentName);
+                            const msg = isOther
+                                ? `🔧 Cứu Thầu thành công: ${rTeam.name} (${rescueStu}) sửa lỗi chuẩn XML → +${bonus} Xu!`
+                                : `🔧 ${rTeam.name} (${rescueStu}) tự hoàn thiện lại tệp Word cho sạch (không cộng thêm Xu).`;
+                            cs.settlementNotes.push(msg);
+                            logEvent(`Cứu thầu HĐ ${contract.number}`, rTeam.name, rescueStu, 'Sửa lỗi sau khi rớt', 'ĐẠT 100%', bonus, 'T');
+                        }
+                        cs.phase = 'done';
+                        if (window.SFX) window.SFX.correct();
+                        if (window.confetti) window.confetti({ particleCount: 55, spread: 75 });
+                        notify(`✅ Đã cứu tệp TreEmHomNay.docx thành công! Sẵn sàng cho Hợp đồng kế tiếp!`, 'ok', 3500);
+                    } else {
+                        if (window.SFX) window.SFX.wrong();
+                        notify(`⚠️ Vẫn còn tiêu chí chưa đạt (${result.passedCount}/${result.totalCount}). Xem mục màu đỏ để sửa tiếp nhé!`, 'warn', 3500);
+                    }
+                }
+
+                renderTeamsSidebar();
+                renderAuctionSlide();
+                saveState();
+            }
+
+            function renderGradeDetailsHtml(res) {
+                if (!res || !res.details) return '';
+                return `
+                    <div class="grade-detail-list">
+                        ${res.details.map(d => `
+                            <div class="grade-item ${d.passed ? 'pass' : 'fail'}">
+                                ${d.passed ? '✅' : '❌'} <b>${d.name}:</b> ${d.message}
+                            </div>`).join('')}
+                    </div>`;
+            }
+
+            function renderRescuePhaseHtml(contract, cs) {
+                const latestRes = cs.rescueResult || cs.gradeResult;
+                const rescueTeamBtns = state.teams.map((t, idx) => {
+                    const isOrig = idx === cs.winnerTeamIdx;
+                    const active = cs.rescueTeamIdx === idx;
+                    return `
+                        <button type="button" class="pill-btn ${active ? 'selected-ans' : ''}" onclick="pickRescueTeam('${contract.id}', ${idx})">
+                            ${t.name} ${isOrig ? '(Tự sửa: +0 Xu)' : `(+${contract.rescueReward} Xu)`}
+                        </button>`;
+                }).join('');
+
+                return `
+                    <div class="phase-header">
+                        <div class="phase-title" style="color:#b45309;">🔧 Gói Sửa Lỗi (Cứu Thầu — Thưởng +${contract.rescueReward} Xu)</div>
+                        <span style="background:#fee2e2;color:#991b1b;padding:4px 11px;border-radius:999px;font-weight:900;font-size:0.86rem;">
+                            Kết quả vừa chấm: ${latestRes.passedCount}/${latestRes.totalCount} tiêu chí
+                        </span>
+                    </div>
+
+                    ${renderGradeDetailsHtml(latestRes)}
+
+                    <div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:12px;padding:9px 12px;font-size:0.88rem;font-weight:800;color:#7f1d1d;margin-bottom:12px;">
+                        ${cs.settlementNotes.join('<br>')}
+                    </div>
+
+                    <div style="font-weight:900;font-size:0.96rem;margin-bottom:6px;">🙋 1. Chọn tổ lên sửa các mục ❌ ở trên:</div>
+                    <div class="pill-group" id="rescueTeamGroup" style="margin-bottom:10px;padding:6px;border-radius:12px;">${rescueTeamBtns}</div>
+
+                    <div class="student-bar" style="margin-bottom:10px;">
+                        <span class="student-bar-label">🧑‍💻 2. Học sinh lên sửa:</span>
+                        <select class="student-select" id="sel-rescue-editor" onchange="setRescueStudent('${contract.id}', this.value)">
+                            ${buildStudentOptionsHtml(cs.rescueStudentName, true)}
+                        </select>
+                        <button class="btn-gacha" type="button" onclick="openGachaModal('sel-rescue-editor', false)" title="Bốc thăm học sinh">🎲</button>
+                    </div>
+
+                    <div class="dropzone-box rescue-dz" id="rescueDropzone">
+                        <div style="font-size:2rem;line-height:1;margin-bottom:5px;">🔧</div>
+                        <div style="font-size:1.06rem;font-weight:900;color:#92400e;">Nộp lại file <u>TreEmHomNay.docx</u> sau khi sửa lỗi để chấm lại</div>
+                    </div>
+
+                    <div style="display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="button" class="btn-prep primary" onclick="manualGradeContract('${contract.id}', true, true)">✅ Dự phòng: Xác nhận đã sửa xong</button>
+                    </div>
+                `;
+            }
+
+            window.pickRescueTeam = function (contractId, teamIdx) {
+                const c = getContracts().find(x => x.id === contractId);
+                if (!c) return;
+                ensureContractState(c).rescueTeamIdx = teamIdx;
+                renderAuctionSlide();
+                saveState();
+            };
+
+            window.setRescueStudent = function (contractId, val) {
+                const c = getContracts().find(x => x.id === contractId);
+                if (!c) return;
+                ensureContractState(c).rescueStudentName = val || '';
+                saveState();
+            };
+
+            function renderDonePhaseHtml(contract, cs, contracts) {
+                const finalRes = cs.rescueResult || cs.gradeResult;
+                const hasNext = state.activeContractIdx < contracts.length - 1;
+                return `
+                    <div class="phase-header">
+                        <div class="phase-title" style="color:#15803d;">✅ Hợp Đồng ${contract.number} Đã Hoàn Thành Chuẩn!</div>
+                        <span style="background:#dcfce7;color:#14532d;padding:4px 12px;border-radius:999px;font-weight:900;font-size:0.88rem;">
+                            100% Tiêu chí XML
+                        </span>
+                    </div>
+
+                    ${renderGradeDetailsHtml(finalRes)}
+
+                    <div style="background:#ecfdf5;border:2px solid #22c55e;border-radius:14px;padding:12px 14px;font-size:0.96rem;font-weight:800;color:#14532d;line-height:1.6;margin-bottom:14px;">
+                        ${cs.settlementNotes.join('<br>')}
+                    </div>
+
+                    <div style="display:flex;justify-content:flex-end;gap:10px;">
+                        ${hasNext
+                            ? `<button type="button" class="btn-nav-step blue" onclick="selectContract(${state.activeContractIdx + 1})">Mở Hợp Đồng ${contract.number + 1} ▶</button>`
+                            : `<button type="button" class="btn-nav-step gold" onclick="goSlide(4)">🎉 Xong toàn bộ bài Word! Sang Vòng Quay ▶</button>`}
+                    </div>
+                `;
+            }
+
+            /* ================= SLIDE 4: VÒNG QUAY CƯỢC & CHỌN ĐÁP ÁN ĐỒNG LOẠT ================= */
             function renderWheelSlide() {
                 document.getElementById('wheelNumberGrid').innerHTML = QDATA.luckyWheelQuestions.map((q, idx) => {
                     const res = state.wheelResults[q.id];
                     let cls = 'wheel-box-btn';
                     if (idx === state.activeWheelIdx) cls += ' active';
-                    else if (res) cls += res.correct ? ' done-ok' : ' done-fail';
-                    return `<button type="button" class="${cls}" onclick="selectWheelQuestion(${idx})">🎯 Ô Số ${idx + 1} ${res ? (res.correct ? '✅' : '❌') : ''}</button>`;
+                    else if (res && res.settled) cls += ' done';
+                    return `<button type="button" class="${cls}" onclick="selectWheelQuestion(${idx})">🎯 Ô ${idx + 1} ${res && res.settled ? '✅' : ''}</button>`;
                 }).join('');
 
                 const curQ = QDATA.luckyWheelQuestions[state.activeWheelIdx] || QDATA.luckyWheelQuestions[0];
+                const draft = ensureWheelDraft(curQ.id);
                 const res = state.wheelResults[curQ.id];
-                const team = getActiveTeam();
+                const isSettled = !!(res && res.settled);
+                const letters = ['A', 'B', 'C', 'D'];
+                const betChoices = [0, 50, 100, 150, 200];
+
+                const rowsHtml = state.teams.map((t, tIdx) => {
+                    const d = draft[tIdx] || { bet: 100, ansIdx: null };
+                    if (!isSettled && d.bet > t.score) {
+                        const validBets = betChoices.filter(amt => amt <= t.score);
+                        d.bet = validBets.length ? validBets[validBets.length - 1] : 0;
+                    }
+                    const outcome = isSettled ? res.teamOutcomes[tIdx] : null;
+                    const rowCls = outcome ? (outcome.ansIdx === null ? '' : (outcome.correct ? 'win' : 'lose')) : '';
+
+                    return `
+                        <div class="sim-bet-row ${rowCls}">
+                            <div style="min-width:135px;">
+                                <div style="font-weight:900;font-size:1.02rem;color:#0f172a;">🚩 ${t.name}</div>
+                                <div style="font-size:0.84rem;font-weight:800;color:#64748b;">Hiện có: <b style="color:#b45309;">${t.score} Xu</b></div>
+                            </div>
+
+                            <div class="pill-group">
+                                <span style="font-size:0.84rem;font-weight:800;color:#475569;">Cược:</span>
+                                ${betChoices.map(amt => {
+                                    const active = (outcome ? outcome.bet : d.bet) === amt;
+                                    const disabled = isSettled || (amt > t.score);
+                                    return `<button type="button" class="pill-btn ${active ? 'selected-bet' : ''}" ${disabled ? 'disabled' : ''}
+                                        onclick="setWheelTeamBet('${curQ.id}', ${tIdx}, ${amt})">${amt}</button>`;
+                                }).join('')}
+                            </div>
+
+                            <div class="pill-group">
+                                <span style="font-size:0.84rem;font-weight:800;color:#475569;">Chọn:</span>
+                                ${letters.map((lt, aIdx) => {
+                                    const picked = (outcome ? outcome.ansIdx : d.ansIdx) === aIdx;
+                                    return `<button type="button" class="pill-btn ${picked ? 'selected-ans' : ''}" ${isSettled ? 'disabled' : ''}
+                                        onclick="setWheelTeamAns('${curQ.id}', ${tIdx}, ${aIdx})">${lt}</button>`;
+                                }).join('')}
+                            </div>
+
+                            <div style="min-width:110px;text-align:right;font-weight:900;font-size:0.96rem;">
+                                ${outcome
+                                    ? (outcome.ansIdx === null
+                                        ? '<span style="color:#64748b;">➖ Bỏ qua</span>'
+                                        : (outcome.correct
+                                            ? `<span style="color:#15803d;">✅ +${outcome.delta} Xu</span>`
+                                            : `<span style="color:#dc2626;">❌ ${outcome.delta} Xu</span>`))
+                                    : '<span style="color:#94a3b8;">Chờ chốt...</span>'}
+                            </div>
+                        </div>`;
+                }).join('');
 
                 document.getElementById('wheelQuestionStage').innerHTML = `
                     <div style="background:#f8fafc;border:2.5px solid #cbd5e1;border-radius:18px;padding:18px 20px;">
-                        <div style="font-size:1.28rem;font-weight:900;color:#0f172a;margin-bottom:10px;">
-                            <span style="color:#2563eb;">[${team.name}]</span> ${curQ.question}
-                        </div>
+                        <div style="font-size:1.25rem;font-weight:900;color:#0f172a;margin-bottom:12px;">${curQ.question}</div>
                         <div class="quiz-grid-2">
-                            ${curQ.options.map((opt, oIdx) => {
-                                let cls = 'opt-btn';
-                                if (res) {
-                                    if (oIdx === curQ.correctIdx) cls += ' correct';
-                                    else if (oIdx === res.selectedIdx) cls += ' wrong';
-                                }
-                                return `<button type="button" class="${cls}" ${res ? 'disabled' : ''} onclick="answerWheelQuestion('${curQ.id}', ${oIdx})">${opt}</button>`;
-                            }).join('')}
+                            ${curQ.options.map((opt, oIdx) => `
+                                <div class="quiz-opt-display ${(isSettled && oIdx === curQ.correctIdx) ? 'correct' : ''}">
+                                    ${(isSettled && oIdx === curQ.correctIdx) ? '✅ ' : ''}${opt}
+                                </div>`).join('')}
                         </div>
-                        ${res ? `<div style="margin-top:10px;background:#dcfce7;color:#14532d;padding:10px 14px;border-radius:12px;font-weight:800;">💡 ${curQ.explain}</div>` : ''}
+
+                        <div style="font-weight:900;font-size:0.98rem;color:#1e3a8a;margin-bottom:6px;">
+                            🖐️ Cả lớp đồng loạt giơ ngón tay chọn Mức Cược và Đáp Án (1=A · 2=B · 3=C · 4=D):
+                        </div>
+                        <div class="sim-bet-table">${rowsHtml}</div>
+
+                        ${!isSettled
+                            ? `<div style="display:flex;justify-content:flex-end;margin-top:14px;">
+                                   <button type="button" class="btn-nav-step blue" onclick="settleWheelQuestion('${curQ.id}')">🔒 Chốt & Chấm Điểm Đồng Loạt</button>
+                               </div>`
+                            : `<div style="margin-top:12px;background:#dcfce7;border:2px solid #22c55e;color:#14532d;padding:12px 16px;border-radius:14px;font-weight:800;">
+                                   💡 <b>Giải thích:</b> ${curQ.explain}
+                               </div>`}
                     </div>
                 `;
             }
@@ -1654,20 +2837,90 @@
                 saveState();
             };
 
-            window.answerWheelQuestion = function (qId, oIdx) {
-                if (!window.requireStudent('sel-wheel', 'trả lời câu Vòng Quay')) return;
-                const q = QDATA.luckyWheelQuestions.find(item => item.id === qId);
-                if (!q || state.wheelResults[qId]) return;
+            window.spinRandomWheelQuestion = function () {
+                if (wheelSpinTimer) {
+                    clearInterval(wheelSpinTimer);
+                    wheelSpinTimer = null;
+                }
+                const openIdxs = QDATA.luckyWheelQuestions
+                    .map((q, idx) => ({ q, idx }))
+                    .filter(item => !(state.wheelResults[item.q.id] && state.wheelResults[item.q.id].settled))
+                    .map(item => item.idx);
+                if (!openIdxs.length) {
+                    notify('🎉 Đã mở hết cả 6 ô câu hỏi Vòng Quay rồi!', 'ok');
+                    return;
+                }
+                if (window.SFX) window.SFX.gacha();
+                let ticks = 0;
+                wheelSpinTimer = setInterval(() => {
+                    state.activeWheelIdx = openIdxs[Math.floor(Math.random() * openIdxs.length)];
+                    renderWheelSlide();
+                    ticks++;
+                    if (ticks >= 10) {
+                        clearInterval(wheelSpinTimer);
+                        wheelSpinTimer = null;
+                        notify(`🎯 Dừng ở Ô Số ${state.activeWheelIdx + 1}!`, 'ok');
+                        saveState();
+                    }
+                }, 70);
+            };
 
-                const studentName = document.getElementById('sel-wheel').value;
-                const isCorrect = oIdx === q.correctIdx;
-                state.wheelResults[qId] = { selectedIdx: oIdx, correct: isCorrect, studentName };
-                markStudentDone(studentName);
-
-                applyArenaOutcome(studentName, q.question, isCorrect, q.points || 100, 'Vòng Quay May Mắn');
-                document.getElementById('sel-wheel').value = '';
+            window.setWheelTeamBet = function (qId, teamIdx, amt) {
+                const draft = ensureWheelDraft(qId);
+                const maxAmt = state.teams[teamIdx] ? state.teams[teamIdx].score : 0;
+                draft[teamIdx].bet = Math.min(maxAmt, Math.max(0, amt));
                 renderWheelSlide();
-                renderEditorArena();
+                saveState();
+            };
+
+            window.setWheelTeamAns = function (qId, teamIdx, ansIdx) {
+                const draft = ensureWheelDraft(qId);
+                draft[teamIdx].ansIdx = ansIdx;
+                if (window.SFX) window.SFX.click();
+                renderWheelSlide();
+                saveState();
+            };
+
+            window.settleWheelQuestion = function (qId) {
+                const q = QDATA.luckyWheelQuestions.find(x => x.id === qId);
+                if (!q || (state.wheelResults[qId] && state.wheelResults[qId].settled)) return;
+
+                const draft = ensureWheelDraft(qId);
+                const anyPicked = state.teams.some((_, idx) => draft[idx] && draft[idx].ansIdx !== null);
+                if (!anyPicked) {
+                    notify('⚠️ Hãy bấm chọn đáp án A/B/C/D cho ít nhất 1 tổ trước khi chốt!', 'warn');
+                    return;
+                }
+
+                const teamOutcomes = {};
+                let winCount = 0;
+                state.teams.forEach((t, idx) => {
+                    const d = draft[idx] || { bet: 0, ansIdx: null };
+                    const bet = Math.min(t.score, Math.max(0, Number(d.bet) || 0));
+                    if (d.ansIdx === null) {
+                        teamOutcomes[idx] = { bet: 0, ansIdx: null, correct: false, delta: 0 };
+                        return;
+                    }
+                    const correct = d.ansIdx === q.correctIdx;
+                    const delta = correct ? bet : -bet;
+                    t.score = Math.max(0, t.score + delta);
+                    if (correct) winCount++;
+                    teamOutcomes[idx] = { bet, ansIdx: d.ansIdx, correct, delta };
+                    logEvent('Vòng Quay Đồng Loạt', t.name, 'Cả tổ', q.question, correct ? 'Đúng' : 'Sai', delta, correct ? 'T' : 'H');
+                });
+
+                state.wheelResults[qId] = { settled: true, teamOutcomes };
+                if (winCount > 0) {
+                    if (window.SFX) window.SFX.correct();
+                    if (window.confetti) window.confetti({ particleCount: 55, spread: 80 });
+                    notify(`🌟 Có ${winCount}/${state.teams.length} tổ trả lời đúng câu này!`, 'ok');
+                } else {
+                    if (window.SFX) window.SFX.wrong();
+                    notify('💡 Chưa có tổ nào đoán trúng câu này, xem giải thích bên dưới nhé!', 'warn');
+                }
+
+                renderTeamsSidebar();
+                renderWheelSlide();
                 saveState();
             };
 
@@ -1691,9 +2944,25 @@
                 }
             };
 
-            /* ================= SLIDE 6: BẢNG VÀNG & CSV (TÁCH BẢNG PHE QUỶ RIÊNG) ================= */
+            /* ================= SLIDE 6: BẢNG VÀNG & CSV ================= */
+            function computeRankingsFallback(teams) {
+                if (typeof window.calculateRankings === 'function') return window.calculateRankings(teams);
+                const sorted = teams.slice().sort((a, b) => b.score - a.score);
+                return sorted.map((t, i) => ({
+                    rank: i + 1,
+                    isShared: false,
+                    name: t.name,
+                    score: t.score,
+                    medal: i === 0 ? '🥇' : (i === 1 ? '🥈' : '🥉'),
+                    csvMedal: `Hạng ${i + 1}`,
+                    badgeText: `HẠNG ${i + 1}`,
+                    title: i === 0 ? 'QUÁN QUÂN' : 'HOÀN THÀNH TỐT',
+                    themeClass: `rank-${Math.min(3, i + 1)}`
+                }));
+            }
+
             function renderLeaderboard() {
-                const ranked = window.calculateRankings(state.teams);
+                const ranked = computeRankingsFallback(state.teams);
                 const topOnes = ranked.filter(r => r.rank === 1);
                 const bannerEl = document.getElementById('winnerBanner');
                 if (topOnes.length > 1) {
@@ -1721,7 +2990,7 @@
             }
 
             window.exportLessonCsv = function () {
-                const ranked = window.calculateRankings(state.teams);
+                const ranked = computeRankingsFallback(state.teams);
                 const rankRows = ranked.map(r => ({
                     'Thứ Hạng': `Hạng ${r.rank}`,
                     'Đồng Hạng': r.isShared ? 'Có (Đồng điểm)' : 'Không',
@@ -1750,8 +3019,8 @@
                     const tt27 = studentLogs.some(l => l.tt27 === 'T') ? 'T'
                         : (doneSet.has(name) ? 'H' : 'Chưa phát biểu');
                     const smas = tt27 === 'T'
-                        ? 'Thực hành tốt các thao tác chọn, xóa, sao chép và di chuyển văn bản.'
-                        : (tt27 === 'H' ? 'Có tham gia hoạt động, cần luyện thêm thao tác Cut/Copy và định dạng.' : 'Tham gia thực hành soạn thảo văn bản trên máy.');
+                        ? 'Thực hành thành thạo các thao tác chọn, xóa, sao chép, di chuyển văn bản, chèn ảnh và định dạng Word.'
+                        : (tt27 === 'H' ? 'Có tham gia hoạt động soạn thảo văn bản, cần rèn thêm thao tác Cut/Copy và định dạng.' : 'Tham gia quan sát, thảo luận và thực hành soạn thảo văn bản cùng tổ.');
                     return {
                         'STT': idx + 1,
                         'Họ và Tên': name,
@@ -1778,18 +3047,20 @@
                     };
                 }) : [{ 'Ghi chú': 'Không có học sinh nào trong Phe Quỷ ở tiết học này' }];
 
-                const fileName = window.LessonExport.buildFileName({
-                    grade: GRADE,
-                    classId: state.classId,
-                    lesson: LESSON_NO
-                });
+                const fileName = (window.LessonExport && typeof window.LessonExport.buildFileName === 'function')
+                    ? window.LessonExport.buildFileName({ grade: GRADE, classId: state.classId, lesson: LESSON_NO })
+                    : `BaoCao_TinHoc5_Tiet13_${state.classId}.csv`;
 
-                window.uploadCsvToDrive([
-                    { title: 'BẢNG XẾP HẠNG CÁC TỔ LOÀI NGƯỜI', data: rankRows },
-                    { title: 'NHẬT KÝ HOẠT ĐỘNG & THỢ SỬA VĂN BẢN', data: logRows },
-                    { title: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS', data: humanRows },
-                    { title: 'THEO DÕI HÀNH VI & KỶ LUẬT (PHE QUỶ)', data: demonRows }
-                ], fileName);
+                if (typeof window.uploadCsvToDrive === 'function') {
+                    window.uploadCsvToDrive([
+                        { title: 'BẢNG XẾP HẠNG CÁC TỔ LOÀI NGƯỜI', data: rankRows },
+                        { title: 'NHẬT KÝ SÀN ĐẤU GIÁ WORD & VÒNG QUAY', data: logRows },
+                        { title: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS', data: humanRows },
+                        { title: 'THEO DÕI HÀNH VI & KỶ LUẬT (PHE QUỶ)', data: demonRows }
+                    ], fileName);
+                } else {
+                    notify('⚠️ Không tìm thấy hàm uploadCsvToDrive từ core.js!', 'warn');
+                }
             };
 
             /* ================= THÊM HỌC SINH & LÀM MỚI PHIÊN ================= */
@@ -1812,19 +3083,21 @@
                 populateAllStudentSelects();
                 saveState();
                 closeAddStudentModal();
-                window.showToast(`✅ Đã thêm ${lines.length} học sinh vào danh sách!`, 'ok');
+                notify(`✅ Đã thêm ${lines.length} học sinh vào danh sách!`, 'ok');
             };
 
             window.resetLessonSession = function () {
                 if (sessionManager) sessionManager.clear('Bắt đầu tiết dạy mới cho lớp tiếp theo?');
+                else location.reload();
             };
 
             function renderAll() {
                 applySidebarState();
+                renderWarmupSlide();
                 renderTeamsSidebar();
                 renderDemonSidebar();
                 populateAllStudentSelects();
-                renderEditorArena();
+                renderAuctionSlide();
                 renderWheelSlide();
                 renderSummaryScreen();
             }
