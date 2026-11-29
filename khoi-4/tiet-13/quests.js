@@ -69,6 +69,14 @@ window.QUESTS_DATA = {
       title: "Khởi động PowerPoint & Gõ Trang 1 (Trang bìa)",
       missionDesc: "Mở PowerPoint (bật Unikey chữ V), gõ Tiêu đề bài trình chiếu (VD: CẢNH ĐẸP QUÊ HƯƠNG EM) và dòng Họ tên / Lớp (có cả chữ hoa và chữ thường). Bấm Ctrl + S lưu nháp!",
       sampleHint: "Dòng 1: CẢNH ĐẸP QUÊ HƯƠNG EM\nDòng 2: Lớp 4/1 – Trường Tiểu học Trưng Vương",
+      mockup: {
+        fileName: "Presentation1.pptx",
+        activeTab: "Home",
+        actionTag: "Unikey (V) • Shift",
+        slideTitle: "CẢNH ĐẸP QUÊ HƯƠNG EM",
+        slideSub: "Lớp 4/1 – Trường Tiểu học Trưng Vương",
+        tip: "Gõ tiếng Việt có dấu (đủ chữ hoa & chữ thường), bấm Ctrl + S."
+      },
       points: 250,
       rules: [
         {
@@ -101,6 +109,17 @@ window.QUESTS_DATA = {
       title: "Thêm Trang 2 (New Slide) & Liệt kê địa danh quê hương",
       missionDesc: "Bấm nút Home → New Slide để tạo Trang 2. Gõ tiêu đề và liệt kê ít nhất 2 cảnh đẹp ở địa phương em (VD: Cổng Tam Quan, Công viên An Hòa, Đền thờ Nguyễn Trung Trực...). Bấm Ctrl + S!",
       sampleHint: "Tiêu đề: Một số cảnh đẹp quê hương em\n- Cổng Tam Quan Rạch Giá\n- Công viên Văn hóa An Hòa",
+      mockup: {
+        fileName: "Presentation1.pptx",
+        activeTab: "Home",
+        actionTag: "New Slide",
+        slideTitle: "Một số cảnh đẹp quê hương em",
+        bullets: [
+          "Cổng Tam Quan Rạch Giá",
+          "Công viên Văn hóa An Hòa"
+        ],
+        tip: "Bấm Home → New Slide tạo Trang 2, liệt kê ≥ 2 địa danh rồi bấm Ctrl + S."
+      },
       points: 250,
       rules: [
         {
@@ -133,6 +152,14 @@ window.QUESTS_DATA = {
       title: "Thêm Trang 3, Chèn 1 hình ảnh & Gõ chú thích ảnh",
       missionDesc: "Bấm New Slide tạo Trang 3. Vào thẻ Insert → Pictures chọn ảnh cảnh đẹp từ thư mục mẫu, đặt gọn không che chữ và gõ 1 dòng chú thích tiếng Việt cho bức ảnh. Bấm Ctrl + S!",
       sampleHint: "Chú thích: Hình ảnh phong cảnh quê hương em tươi đẹp",
+      mockup: {
+        fileName: "Presentation1.pptx",
+        activeTab: "Insert",
+        actionTag: "Pictures",
+        hasImage: true,
+        caption: "Hình ảnh phong cảnh quê hương em tươi đẹp",
+        tip: "New Slide tạo Trang 3, chèn 1 ảnh (Insert → Pictures) + gõ chú thích rồi Ctrl + S."
+      },
       points: 250,
       rules: [
         {
@@ -172,6 +199,15 @@ window.QUESTS_DATA = {
       title: "Thêm Trang 4 (Lời mời), Lưu đúng thư mục & Thoát an toàn",
       missionDesc: "Bấm New Slide tạo Trang 4 và gõ lời mời đến thăm quê hương. Sau đó vào File → Save, mở đúng thư mục lớp, đặt tên tệp rõ ràng (VD: Canh dep que huong.pptx) rồi bấm dấu X góc trên phải để thoát an toàn!",
       sampleHint: "Lời mời: Mời các bạn hãy một lần ghé thăm quê hương em nhé! Xin cảm ơn!",
+      mockup: {
+        fileName: "Canh dep que huong.pptx",
+        activeTab: "File",
+        actionTag: "Save → ✖ Thoát",
+        inviteTitle: "Mời các bạn hãy một lần ghé thăm quê hương em nhé!",
+        inviteSub: "Xin cảm ơn!",
+        saveFile: "Canh dep que huong.pptx",
+        tip: "New Slide tạo Trang 4, gõ lời mời → File → Save đặt tên gợi nhớ → Bấm X thoát."
+      },
       points: 250,
       rules: [
         {
