@@ -39,12 +39,13 @@ Mọi mã nguồn do AI sinh ra hoặc chỉnh sửa BẮT BUỘC phải tuân t
   * Thời lượng tiết học Tin học tiểu học chỉ có **35 phút**. Bản chất môn Tin học là môn học rèn luyện **năng lực và kỹ năng thực hành** (thao tác chuột, bàn phím, tương tác phần mềm, tư duy giải quyết vấn đề). Toàn bộ lý thuyết, hình ảnh minh họa và các bước thực hiện 1-2-3-4 đều đã in rất đẹp và đầy đủ trong Sách giáo khoa (SGK).
   * Học sinh tiểu học viết chữ rất chậm. Nếu bắt học sinh chép bài dài hoặc chia nhỏ bắt chép bài nhiều lần trong tiết học, các em sẽ mất 10–15 phút chỉ để tìm bút, mở vở, loay hoay chép bài → xé nát mạch tư duy công nghệ và cướp mất hơn một nửa thời gian quý báu được chạm tay vào máy tính.
 * **Quy chuẩn Vàng: GHI BÀI ĐÚNG 1 LẦN DUY NHẤT:**
-  * **1. Cấu trúc nội dung ghi bài chuẩn mực:**
+  * **1. Cấu trúc nội dung ghi bài chuẩn mực (Thống nhất 100% toàn bộ Khối 1 – Khối 5):**
     * **Thứ, ngày ... tháng ... năm ...** (Tiếng Việt tự động qua `updateVietnameseDate()`)
-    * **Môn: Tin học**
-    * **Tên bài học (Tiết mấy)**: Ví dụ: *Bài 6: Định dạng kí tự và bố trí hình ảnh trong văn bản (Tiết 1)*.
+    * **Tên môn học — CHỈ GHI ĐÚNG 2 CHỮ: `Tin học`** (Viết đúng chữ hoa/thường `Tin học`, **TUYỆT ĐỐI KHÔNG** viết in hoa toàn bộ `TIN HỌC`, **KHÔNG** thêm chữ `Môn:`, **KHÔNG** thêm số Khối hay Lớp như `Tin học 3`, `Tin học · Khối 4`, `Lớp 4` vì hệ thống dùng chung cho dạy chéo khối/đảo bài).
+    * **Tên bài học (Tiết mấy)**: Ví dụ: `BÀI 6: ĐỊNH DẠNG KÍ TỰ VÀ BỐ TRÍ HÌNH ẢNH TRONG VĂN BẢN (TIẾT 1)`.
     * **Nội dung lý thuyết cốt lõi (Nếu là Tiết 1 / Tiết mở đầu):** Cho học sinh chép **ĐÚNG 1 LẦN DUY NHẤT** ngay trang ghi bài đầu giờ, nội dung cô đọng tối đa chỉ **1 đoạn vài chữ ngắn gọn** (ví dụ: *Định dạng kí tự trong nhóm Font (thẻ Home); bố trí hình ảnh bằng nút Layout Options (Square).*). **TUYỆT ĐỐI KHÔNG ghi thêm tiêu đề "Nội dung ghi bài"** rườm rà. Dùng dấu mũi tên Unicode (`→`), cấm dùng mã LaTeX (`$\to$`). Chép xong trong 1–2 phút đầu giờ → học sinh **cất vở vào ngăn bàn** để toàn bộ thời gian còn lại tập trung 100% vào khám phá và thực hành trên máy tính!
-    * **Nếu là Tiết 2 trở đi (Tiết thực hành / luyện tập):** Học sinh chỉ ghi Thứ ngày + Môn + Tên bài (Tiết 2) → **TUYỆT ĐỐI KHÔNG BẮT CHÉP THÊM LÝ THUYẾT NÀO NỮA**, dành trọn vẹn 30–35 phút cho học sinh luyện tập thực hành trên máy tính!
+    * **Nếu là Tiết 2 trở đi (Tiết thực hành / luyện tập):** Học sinh chỉ ghi Thứ ngày + `Tin học` + Tên bài (Tiết 2) → **TUYỆT ĐỐI KHÔNG BẮT CHÉP THÊM LÝ THUYẾT NÀO NỮA**, dành trọn vẹn 30–35 phút cho học sinh luyện tập thực hành trên máy tính!
+    * **Đồng bộ Layout chuẩn duy nhất:** Mọi tiết ở Khối 1–5 đều dùng chung cấu trúc `<div class="notebook clean" id="notebook-slide-2">` (`.nb-date`, `.nb-subject`, `.nb-title`, và `.nb-content` chỉ khi là Tiết 1) kết hợp nút `⛶` góc trên phải và nút `✖` ở chế độ toàn màn hình từ `shared/css/core.css`.
   * **2. BÃI BỎ Cơ Chế "Ghi Bài Chặng" (Progressive Chunking Writing):**
     * **TUYỆT ĐỐI CẤM** việc học xong một hoạt động lại bắt dừng máy, lôi vở ra chép 1-2 dòng rồi lại cất vở nhiều lần trong một tiết học. Việc đổi qua đổi lại liên tục giữa chuột/bàn phím và bút viết làm gián đoạn nghiêm trọng sự hứng thú và làm giảm hiệu suất thực hành của học sinh.
     * Xuyên suốt bài giảng, các thẻ `.memo-card` / `.note-box` chỉ đóng vai trò là **mỏ neo trực quan (Visual Anchor)** trên màn chiếu để học sinh đối chiếu hoặc đọc lướt, **tuyệt đối không bắt học sinh dừng tay để mở vở chép lại**.
@@ -507,7 +508,7 @@ Trước khi gửi phản hồi hoàn thành cho Giáo viên, AI phải tự rà
 - [ ] Tương tác 100% không đạo cụ (Zero-Prop): Sử dụng ký hiệu tay (ngón tay 1-2-3-4 cho ABCD, X/O, thả tim) + Gacha, không dùng bảng con/hoa xoay/đạo cụ giấy tờ?
 - [ ] Có Slide khởi động (Hook) khơi gợi tò mò đầu giờ chưa? (Không mở đầu áp đặt một chiều)
 - [ ] Có câu chuyển tiếp logic, mượt mà giữa các hoạt động/chặng trong bài chưa?
-- [ ] Trang ghi bài vào vở có nền trắng tinh khiết, chữ đủ to cho học sinh cuối lớp và có nút toàn màn hình (`⛶`) không?
+- [ ] Trang ghi bài vào vở dùng đúng layout chuẩn `.notebook.clean`, nền trắng tinh khiết, dòng môn chỉ ghi đúng 2 chữ **`Tin học`** (không `Môn:`, không ghi Khối/Lớp, không `TIN HỌC`), chữ đủ to cho học sinh cuối lớp và có nút toàn màn hình (`⛶`) ở góc trên phải không?
 - [ ] Ghi bài đúng 1 lần duy nhất ở đầu giờ (Tiết 1 tóm gọn 1-2 câu ngắn, Tiết 2+ chỉ ghi tựa bài; tuyệt đối KHÔNG bắt chép lắt nhắt nhiều chặng để dành tối đa thời gian thực hành máy tính)?
 - [ ] TUYỆT ĐỐI KHÔNG có đồng hồ đếm ngược (Timer) ở phần chép bài và ở các chặng thực hành vừa làm vừa học thao tác mới? Nội dung chép có chắt lọc từ khóa tối giản chưa?
 - [ ] Nếu bài có sinh/chấm tệp `.docx` hoặc `.pptx`: Đã nạp `shared/js/ooxml-core.js` trước `docx-grader.js` / `pptx-grader.js` để dùng chung lõi ZIP/Color/Dropzone (DRY) chưa?

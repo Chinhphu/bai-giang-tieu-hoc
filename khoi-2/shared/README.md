@@ -49,7 +49,7 @@ Học sinh lớp 2 (7 tuổi) vừa qua giai đoạn tập đọc tập viết, 
    - TUYỆT ĐỐI CẤM vào bài một chiều: *"Hôm nay chúng ta học bài..."*.
 2. **Trang Ghi bài vào vở (Notebook Writing):**
    - Nền trắng tinh khiết (`#ffffff`), chữ siêu to nhìn rõ từ khoảng cách 8–10m (Tựa bài $\ge 50\text{px}$, nội dung $\ge 30\text{px}$).
-   - **Ghi chép tối giản:** Chỉ ghi Thứ ngày Tiếng Việt tự động (`updateVietnameseDate()`) + Môn: *Tin học 2* + *Tên bài*. Không ép chép dài dòng chiếm giờ thực hành máy tính.
+   - **Ghi chép tối giản:** Chỉ ghi Thứ ngày Tiếng Việt tự động (`updateVietnameseDate()`) + đúng 2 chữ **`Tin học`** (không `Môn:`, không ghi khối/lớp) + *Tên bài*. Không ép chép dài dòng chiếm giờ thực hành máy tính.
    - **TUYỆT ĐỐI CẤM Đồng hồ đếm ngược (Timer) khi chép bài:** Tránh gây áp lực hoảng sợ, viết ẩu.
    - **Chuẩn Fullscreen Pop-up Modal:** 1 nút Zoom mở modal phủ kín 100% màn hình TV (`100vw x 100vh`) và chỉ 1 nút tắt `✖ Thu nhỏ (Esc)` ở góc trên bên phải.
 3. **Ghi bài xé nhỏ (Progressive Chunking):**

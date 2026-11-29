@@ -123,16 +123,16 @@ Học sinh tiểu học cần nhìn rõ từ khoảng cách xa (8–10m cuối l
 * **Ý nghĩa sư phạm cốt lõi:**
   * Thời lượng tiết học Tin học tiểu học chỉ có **35 phút**. Bản chất môn Tin học là rèn luyện năng lực và kỹ năng thực hành (thao tác chuột, bàn phím, tương tác phần mềm). Toàn bộ lý thuyết, hình ảnh và các bước thực hiện đều đã có trong SGK.
   * Học sinh tiểu học viết chữ rất chậm. Nếu bắt học sinh chép bài dài hoặc chia nhỏ bắt chép bài nhiều lần trong tiết học, các em sẽ mất 10–15 phút chỉ để tìm bút, mở vở → xé nát mạch tư duy công nghệ và mất hơn một nửa thời gian thực hành máy tính.
-* **Quy chuẩn Ghi Bài 1 Lần Duy Nhất:**
-  * **Đầu giờ:** Ghi Thứ ngày tháng năm (tự động theo ngày dạy thực tế) + Môn: *Tin học* + *Tên bài học (Tiết mấy)*.
+* **Quy chuẩn Ghi Bài 1 Lần Duy Nhất (Đồng bộ 100% Khối 1 – Khối 5):**
+  * **Đầu giờ:** Ghi Thứ ngày tháng năm (tự động theo ngày dạy thực tế) + **`Tin học`** (CHỈ GHI ĐÚNG 2 CHỮ `Tin học`, giữ nguyên hoa/thường `Tin học`, **TUYỆT ĐỐI KHÔNG** thêm chữ `Môn:`, **KHÔNG** in hoa `TIN HỌC`, **KHÔNG** kèm Khối hay Lớp như `Tin học 3`, `Tin học · Khối 4`) + *Tên bài học (Tiết mấy)*.
   * **Nếu là Tiết 1 (Tiết mở đầu lý thuyết):** Cho chép **1 LẦN DUY NHẤT** ngay trang ghi bài đầu giờ, nội dung cô đọng tối đa chỉ **1 đoạn vài chữ ngắn gọn** (ví dụ: *Định dạng kí tự trong nhóm Font (thẻ Home); bố trí hình ảnh bằng nút Layout Options (Square).*). **TUYỆT ĐỐI KHÔNG ghi thêm tiêu đề "Nội dung ghi bài" hay "Kiến thức cốt lõi"** rườm rà. Dùng dấu mũi tên Unicode (`→`), cấm dùng mã LaTeX (`$\to$`). Chép xong trong 1–2 phút → học sinh cất vở vào ngăn bàn để dành trọn thời gian còn lại thực hành trên máy!
-  * **Nếu là Tiết 2 trở đi (Tiết thực hành/luyện tập):** Học sinh chỉ ghi Thứ ngày + Môn + Tên bài (Tiết 2) → **TUYỆT ĐỐI KHÔNG BẮT CHÉP THÊM LÝ THUYẾT NÀO NỮA**, dành trọn 100% thời lượng cho luyện tập thực hành trên máy tính!
+  * **Nếu là Tiết 2 trở đi (Tiết thực hành/luyện tập):** Học sinh chỉ ghi Thứ ngày + `Tin học` + Tên bài (Tiết 2) → **TUYỆT ĐỐI KHÔNG BẮT CHÉP THÊM LÝ THUYẾT NÀO NỮA**, dành trọn 100% thời lượng cho luyện tập thực hành trên máy tính!
 * **Nền trắng tinh khiết (`#ffffff`):**
   * TUYỆT ĐỐI CẤM trang trí rườm rà (không kẻ hoa văn, không kẻ ô ly gây rối mắt khi chiếu máy chiếu mờ, không đổ bóng lòe loẹt).
   * Chữ có thể tô màu phân cấp nổi bật trên nền trắng (Thứ ngày: xám/xanh dịu, Môn học: xanh dương đậm, Tên bài: đỏ/cam nổi bật).
 * **Typography Siêu To (Super-sized Typography):**
   * Thứ ngày tháng: `28px` – `34px` (đậm `700`).
-  * Tên môn học: `36px` – `44px` (đậm `900`, in hoa).
+  * Tên môn học (`Tin học`): `36px` – `44px` (đậm `900`, giữ nguyên dạng chữ `Tin học` — không `text-transform: uppercase`).
   * Tựa đề bài học: `50px` – `64px` (đậm `900`, in hoa).
   * Dòng ghi nhớ/tóm tắt: `30px` – `38px` (đậm `800`, giãn dòng `1.6`).
 * **TUYỆT ĐỐI CẤM đặt Đồng hồ đếm ngược (Timer) khi học sinh chép bài:**
@@ -144,17 +144,16 @@ Học sinh tiểu học cần nhìn rõ từ khoảng cách xa (8–10m cuối l
   * **Trạng thái Pop-up toàn màn hình:** Khung ghi bài phóng to chiếm trọn 100% màn hình TV (`100vw x 100vh`), che phủ hoàn toàn sidebar và các thanh điều hướng. Chỉ hiển thị **DUY NHẤT 1 NÚT TẮT** `✖` (`.btn-fs-close`, `title="Thu nhỏ (Esc)"`) ghim cố định ở góc trên bên phải màn hình (`position: fixed; top: 20px; right: 28px; z-index: 10000000;`). **TUYỆT ĐỐI KHÔNG DÙNG CHỮ TRÊN NÚT TẮT / THU NHỎ**.
   * **TUYỆT ĐỐI CẤM:** Không được đổi tên nút Zoom thành nút tắt thứ hai (`btn.innerHTML = '✖'`). Khi ở chế độ phóng to, nút Zoom ban đầu bắt buộc phải tự động ẩn đi (`display: none !important;`) để trên màn hình không bao giờ xuất hiện 2 nút tắt thừa thãi. Hỗ trợ phím `Esc` để đóng pop-up.
 
-Mẫu HTML chuẩn:
+Mẫu HTML chuẩn (dùng chung toàn bộ 5 khối):
 ```html
-<div class="notebook clean" id="notebook-box">
-    <button type="button" class="btn-fs-close" onclick="toggleNotebookFullscreen()" title="Thu nhỏ (Esc)">
-        ✖
-    </button>
-    <div class="nb-date"><span class="notebookDateDisplay" id="current-date-line">Đang cập nhật ngày...</span></div>
-    <div class="nb-subject">Môn: Tin học [Khối]</div>
+<div class="notebook clean" id="notebook-slide-2">
+    <button type="button" class="btn-fs-toggle" onclick="window.toggleNotebookFullscreen('#notebook-slide-2')" title="Chế độ toàn màn hình chép bài">⛶</button>
+    <button type="button" class="btn-fs-close" onclick="window.toggleNotebookFullscreen('#notebook-slide-2')" title="Thu nhỏ (Esc)">✖</button>
+    <div class="nb-date currentDateDisplay" id="current-date-line">Đang cập nhật ngày...</div>
+    <div class="nb-subject">Tin học</div>
     <div class="nb-title">BÀI X: [TÊN BÀI HỌC] (TIẾT 1)</div>
     <div class="nb-content">
-        [1 đoạn vài chữ ngắn gọn, súc tích nhất của bài học, không thêm tiêu đề thừa]
+        [1 đoạn vài chữ ngắn gọn, súc tích nhất của bài học (chỉ dùng cho Tiết 1; Tiết 2+ bỏ .nb-content)]
     </div>
 </div>
 ```

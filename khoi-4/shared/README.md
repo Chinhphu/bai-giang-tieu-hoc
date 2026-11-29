@@ -64,7 +64,7 @@ khoi-4/
    - Mở đầu bằng một vụ án thực tế (ví dụ: máy tính bị dính mã độc do tải phần mềm lậu, nghịch lý bản quyền, sự cố thất lạc tài liệu) để học sinh *tự thảo luận, phát hiện mâu thuẫn và tự phát biểu mục tiêu bài học*.
 2. **Trang Ghi bài vào vở (Notebook Writing Slide):**
    - Nền trắng tinh khiết (`#ffffff`), chữ siêu to nhìn rõ từ cự ly 8–10m cuối lớp.
-   - Chỉ ghi: Thứ ngày Tiếng Việt tự động (`updateVietnameseDate()`) + Môn: *Tin học 4* + *Tên bài*.
+   - Chỉ ghi: Thứ ngày Tiếng Việt tự động (`updateVietnameseDate()`) + đúng 2 chữ **`Tin học`** (không `Môn:`, không ghi khối/lớp) + *Tên bài*.
    - **Ghi chép tối giản:** Chắt lọc 1–2 công thức hành động cốt lõi, không bắt chép dài làm mất giờ thực hành máy tính.
    - **TUYỆT ĐỐI CẤM Đồng hồ đếm ngược (Timer) khi chép bài và ở các chặng thực hành vừa làm vừa học thao tác:** Tránh áp lực thời gian khiến học sinh lớp 4 hoảng loạn; điểm thưởng từng chặng nên cố định.
    - **Chuẩn Fullscreen Pop-up Modal:** 1 nút Zoom phóng to che kín 100% màn hình TV (`100vw x 100vh`) và chỉ 1 nút tắt `✖ Thu nhỏ (Esc)` ở góc trên bên phải.
