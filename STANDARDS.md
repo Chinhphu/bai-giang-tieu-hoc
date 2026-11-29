@@ -70,6 +70,7 @@ bai-giang-tieu-hoc/
 * **BẮT BUỘC 100% Relative Paths:** Tuyệt đối không dùng đường dẫn tuyệt đối bắt đầu bằng `/` (như `/assets/...`), luôn dùng đường dẫn tương đối (`../../assets/...`) để tương thích hoàn toàn với subpath của GitHub Pages.
 * Tất cả hiệu ứng Confetti, âm thanh, xuất CSV phải hoàn toàn xử lý bằng JavaScript nội bộ.
 * Toàn bộ Google Fonts (Baloo 2, Nunito, Quicksand, Be Vietnam Pro) được lưu trữ cục bộ dưới dạng file `.woff2` tại `assets/fonts/` và khai báo `@font-face` trong `shared/css/core.css`. Tuyệt đối không dùng CDN font ngoài và không để thiếu font làm rơi về font mặc định Segoe UI. Sử dụng Emoji/Unicode chuẩn hóa thay cho font icon ngoài.
+* **Kho ảnh minh họa & tệp Office:** Toàn bộ hình ảnh minh họa đặt tập trung tại `assets/images/minh-hoa/` (tham chiếu bằng `../../assets/images/minh-hoa/...`), không để rải rác trong thư mục `tiet-X/`. Không lưu tệp `.docx`/`.pptx` nhị phân trong repo; tệp thực hành mẫu sinh động bằng JS qua `OoxmlCore.SimpleZipBuilder`.
 
 ---
 

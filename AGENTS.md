@@ -20,7 +20,8 @@ Mọi mã nguồn do AI sinh ra hoặc chỉnh sửa BẮT BUỘC phải tuân t
   * Hiệu ứng pháo hoa Confetti: Dùng Canvas HTML5 nội bộ (tham khảo mẫu Khối 2 Tiết 09).
   * Âm thanh (SFX): Dùng 100% Web Audio API synthesizer sinh sóng âm, không dùng file `.mp3` ngoài.
   * Font chữ (Baloo 2, Nunito, Quicksand, Be Vietnam Pro): Lưu trữ 100% offline file `.woff2` tại `assets/fonts/` và nạp qua `shared/css/core.css`. Tuyệt đối không dùng CDN font ngoài và không để thiếu font làm rơi về font mặc định Segoe UI.
-  * Sinh & Chấm tệp Office (`.docx`, `.pptx` offline): BẮT BUỘC kế thừa bộ lõi dùng chung **`shared/js/ooxml-core.js`** (`window.OoxmlCore` — gồm `SimpleZipBuilder`, `SimpleZipReader`, `classifyColorGroup`, `setupOfficeDropzone`) nạp **trước** `shared/js/docx-grader.js` hoặc `shared/js/pptx-grader.js`. Tuyệt đối không copy-paste lại mã nguồn ZIP/Color/Dropzone giữa các module.
+  * Sinh & Chấm tệp Office (`.docx`, `.pptx` offline): BẮT BUỘC kế thừa bộ lõi dùng chung **`shared/js/ooxml-core.js`** (`window.OoxmlCore` — gồm `SimpleZipBuilder`, `SimpleZipReader`, `classifyColorGroup`, `setupOfficeDropzone`) nạp **trước** `shared/js/docx-grader.js` hoặc `shared/js/pptx-grader.js`. Tuyệt đối không copy-paste lại mã nguồn ZIP/Color/Dropzone giữa các module. Không lưu tệp `.docx`/`.pptx` nhị phân vào repo — tệp thực hành mẫu phải được sinh động bằng JS qua `SimpleZipBuilder`.
+  * **Kho ảnh minh họa dùng chung (`assets/images/minh-hoa/`):** Toàn bộ hình ảnh minh họa của các tiết học đặt tập trung tại `assets/images/minh-hoa/` và tham chiếu bằng đường dẫn tương đối (`../../assets/images/minh-hoa/<ten-anh>.png`), không để rải rác trong từng thư mục `tiet-X/`.
 
 ### 2. An toàn & Chống mất dữ liệu (`prevent-reload`) & Ngoại lệ Hard Reload cho Giáo viên
 * Mọi file HTML của tiết học bắt buộc phải nhúng file bảo vệ trong thẻ `<head>`:
