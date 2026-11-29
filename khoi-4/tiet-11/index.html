@@ -1216,6 +1216,51 @@
             border-color: #93c5fd;
         }
 
+        .inv-chip.expired {
+            background: #fef3c7;
+            color: #92400e;
+            border-color: #f59e0b;
+        }
+
+        /* CÔNG TY ẢO (AI THỊ TRƯỜNG) TRONG SIDEBAR & MODAL */
+        .bot-team-card {
+            background: #f0fdfa;
+            border: 2px dashed #0d9488;
+            border-radius: 14px;
+            padding: 11px 12px;
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .bot-decision-card {
+            background: #f8fafc;
+            border: 2px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 14px 16px;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .bot-decision-card.buy,
+        .bot-decision-card.free {
+            background: #f0fdf4;
+            border-color: #22c55e;
+        }
+
+        .bot-decision-card.skip {
+            background: #f8fafc;
+            border-color: #94a3b8;
+        }
+
+        .bot-decision-card.crack {
+            background: #fef2f2;
+            border-color: #ef4444;
+        }
+
         /* 4. MÀN HÌNH EM GHI NHỚ: SUMMARY CARDS */
         .summary-card-grid {
             display: grid;
@@ -1508,6 +1553,10 @@
         <label>Thời lượng: <select id="selTotalRounds">
             <option value="4" selected>4 tháng (Chuẩn 35p)</option>
             <option value="6">6 tháng (Mở rộng)</option>
+        </select></label>
+        <label>Tổ ảo: <select id="selBotEnabled">
+            <option value="1" selected>1 Công ty Ảo (AI)</option>
+            <option value="0">Tắt (0)</option>
         </select></label>
     </header>
 
@@ -1837,6 +1886,9 @@
                 <div id="teamsListContainer">
                     <!-- Teams rendered here -->
                 </div>
+                <div id="botTeamContainer">
+                    <!-- Virtual AI company rendered here -->
+                </div>
             </div>
 
             <!-- NHẬT KÝ THƯƠNG TRƯỜNG -->
@@ -2002,6 +2054,26 @@
         </div>
     </div>
 
+    <!-- MODAL PHIÊN GIAO DỊCH TỰ ĐỘNG CỦA CÔNG TY ẢO CUỐI THÁNG -->
+    <div class="modal-overlay" id="botTurnModal" style="display:none">
+        <div class="modal-card" style="max-width:780px; border-color:#0d9488">
+            <div style="font-size:2.8rem; margin-bottom:4px">🤖</div>
+            <h3 style="font-size:1.8rem; font-weight:900; color:#0f766e; margin:0 0 6px">
+                PHIÊN GIAO DỊCH CÔNG TY ẢO · THÁNG <span id="botTurnMonthNum">1</span>
+            </h3>
+            <div id="botTurnSummaryBar" style="font-size:1rem; font-weight:700; color:#334155; background:#f0fdfa; border:1px solid #99f6e4; border-radius:10px; padding:8px 14px; margin-bottom:12px">
+                Công ty Ảo tự động đánh giá giá bán và tình hình các tổ để quyết định mua, không cài hoặc cài lậu...
+            </div>
+            <div id="botKarmaNotice" style="display:none; background:#fef2f2; border:2px solid #ef4444; border-radius:12px; padding:12px 14px; margin-bottom:12px; text-align:left; font-size:0.98rem; font-weight:700; color:#991b1b"></div>
+            <div id="botDecisionsList" style="display:flex; flex-direction:column; gap:10px; max-height:360px; overflow-y:auto; margin-bottom:18px">
+                <!-- Bot decisions populated here -->
+            </div>
+            <button type="button" class="go" id="btnBotTurnProceed" style="font-size:1.2rem; padding:12px 32px; background:#0d9488; border-color:#115e59">
+                📊 Chốt Tháng & Xem Báo Cáo Tài Chính ▶
+            </button>
+        </div>
+    </div>
+
     <!-- GIANT GACHA MODAL CHO QUY CHUẨN 4 (PICKED ≠ DONE) -->
     <div class="giant-gacha-modal" id="giantGachaModal" style="display:none">
         <div class="giant-gacha-content">
@@ -2120,8 +2192,10 @@
         let gachaTimer = null;   // chống chạy chồng interval quay gacha
         let quizSeed = Math.random().toString(36).slice(2); // hạt giống xáo đáp án câu gọi vốn (mỗi lớp một kiểu)
 
-        // Bỏ cơ chế reset cấp cưỡng bức để học sinh trải nghiệm tiến trình lên cấp đầy đủ từ Level 0 đến Level 3
-        const SUBSCRIPTIONS = {};
+        // Bật lại cơ chế hết hạn thuê bao sau 2 tháng cho phần mềm thuê bao (Photoshop)
+        const SUBSCRIPTIONS = {
+            'Photoshop': { threshold: 1, resetTo: 0 }
+        };
 
         // Cơ chế giảm giá cho sự cố đang diễn ra
         let activeDiscountPrice = null; // null = giá gốc, number = giá sau giảm
@@ -2134,8 +2208,10 @@
         let statSafeCount = 0;
         let statCrackDisasterCount = 0;
 
-        // Teams array
+        // Teams array & 1 Công ty Ảo (AI Thị Trường)
         let teams = [];
+        let botEnabled = 1;
+        let botTeam = null;
 
         const TEAM_COLORS = ['#f97316', '#2563eb', '#16a34a', '#8b5cf6', '#dc2626', '#0284c7', '#d97706'];
 
@@ -2158,6 +2234,8 @@
                     answeredCons,
                     quizSeed,
                     isAudited,
+                    botEnabled,
+                    botTeam,
                     teams,
                     studentLogs,
                     tradeLogs,
@@ -2206,6 +2284,9 @@
                     answeredCons = d.answeredCons || {};
                     quizSeed = d.quizSeed || quizSeed;
                     isAudited = d.isAudited || false;
+                    botEnabled = d.botEnabled !== undefined ? Number(d.botEnabled) : 1;
+                    if ($('#selBotEnabled')) $('#selBotEnabled').value = String(botEnabled);
+                    botTeam = d.botTeam || (botEnabled ? createBotTeam() : null);
                     teams = d.teams;
                     if (Array.isArray(teams)) {
                         teams.forEach(t => {
@@ -2306,7 +2387,11 @@
                 return { label: '☠️ Hàng lậu (Crack)', isOwned: true, isCrack: true };
             }
             if (softwareName === 'Photoshop' && lvl === 0) {
-                return { label: '🔴 Hết hạn thuê bao', isOwned: false, isCrack: false };
+                const isExpired = team.softwareOrigins?.['Photoshop'] === 'expired' || team.inventory?.includes('Photoshop');
+                if (isExpired) {
+                    return { label: '🔴 Hết hạn thuê bao', isOwned: false, isCrack: false, isExpired: true };
+                }
+                return { label: '⚪ Chưa đăng ký', isOwned: false, isCrack: false };
             }
             if (lvl === 0) {
                 if (['CapCut', 'Google Chrome', 'Bộ Gõ UniKey', "Kiran's Typing Tutor", 'Scratch 3.0', 'Scratch'].includes(softwareName)) {
@@ -2387,9 +2472,40 @@
             }
         }
 
+        function createBotTeam() {
+            return {
+                id: 'bot_ai',
+                isBot: true,
+                name: 'Công ty Ảo (AI)',
+                corpName: 'THỊ TRƯỜNG TỰ DO',
+                software: 'Khách Hàng AI',
+                img: 'chrome.png',
+                icon: '🤖',
+                color: '#0d9488',
+                money: 1000,
+                baseInterest: 5,
+                currentInterest: 5,
+                inventory: [],
+                softwareLevels: {},
+                softwareOrigins: {},
+                subStart: {},
+                vendorHistory: [],
+                history: [{ month: 0, money: 1000 }],
+                infected: false,
+                infectedSoftwares: [],
+                detonatedSoftwares: [],
+                hasDetonated: false,
+                hadPiracyRecord: false,
+                crackTurnsActive: 0,
+                playedRound: 0,
+                auditResult: null
+            };
+        }
+
         function resetClassState() {
             numTeams = Number($('#selTeams')?.value || numTeams || 4);
             maxRounds = Number($('#selTotalRounds')?.value || maxRounds || 4);
+            botEnabled = $('#selBotEnabled') ? Number($('#selBotEnabled').value) : 1;
             curScreen = 1;
             curRound = 1;
             curCustomerIdx = 0;
@@ -2409,6 +2525,7 @@
             statSafeCount = 0;
             statCrackDisasterCount = 0;
             initTeams();
+            botTeam = botEnabled ? createBotTeam() : null;
         }
 
         function renderMysteryBoxes() {
@@ -2750,6 +2867,7 @@
                     saveState();
                 }
                 selT.value = String(numTeams);
+                if ($('#selBotEnabled')) $('#selBotEnabled').value = String(botEnabled);
                 renderMysteryBoxes();
                 renderMarketListing();
                 drawTeams();
@@ -2815,6 +2933,22 @@
                     saveState();
                     if (typeof window.toast === 'function') {
                         window.toast(`⏱️ Đã đặt thời lượng thương trường: ${maxRounds} tháng!`, 2000, '#2563eb');
+                    }
+                };
+            }
+
+            const selB = $('#selBotEnabled');
+            if (selB) {
+                selB.value = String(botEnabled);
+                selB.onchange = () => {
+                    botEnabled = Number(selB.value) ? 1 : 0;
+                    if (botEnabled && !botTeam) {
+                        botTeam = createBotTeam();
+                    }
+                    drawTeams();
+                    saveState();
+                    if (typeof window.toast === 'function') {
+                        window.toast(botEnabled ? '🤖 Đã bật 1 Công ty Ảo (AI) cân bằng thị trường!' : 'ℹ️ Đã tạm tắt Công ty Ảo.', 2200, '#0d9488');
                     }
                 };
             }
@@ -3271,9 +3405,7 @@
             }, 75);
         }
 
-        function triggerDelayedKarmaAttack(infectedTeam) {
-            playSound('bad');
-            triggerScreenShake();
+        function detonateRansomwareForTeam(infectedTeam) {
             const penalty = Math.round(infectedTeam.money * 0.5);
             infectedTeam.money = Math.max(0, infectedTeam.money - penalty);
             infectedTeam.currentInterest = 0;
@@ -3294,22 +3426,6 @@
 
             const swList = crackedList.length > 0 ? crackedList.join(', ') : 'phần mềm lậu';
             infectedTeam.infectedSoftwares = []; // Xóa khỏi danh sách đang nhiễm để không bị phạt kép ở cuối giờ!
-            $('#karmaModalDesc').innerHTML = `
-                <div style="background:#fef2f2; border:2px solid #ef4444; border-radius:12px; padding:16px; margin-bottom:14px; text-align:left;">
-                    <div style="font-weight:900; font-size:1.2rem; color:#991b1b; margin-bottom:8px">
-                        ☠️ MÃ ĐỘC TỐNG TIỀN (RANSOMWARE) ĐÃ BÙNG PHÁT!
-                    </div>
-                    <div style="font-size:1rem; font-weight:600; color:#475569; line-height:1.6">
-                        • <b>Nguồn gốc:</b> <b>${esc(infectedTeam.name)}</b> đã cài đặt bản Crack/Mod trôi nổi của <b>${esc(swList)}</b> từ trang web không rõ nguồn gốc ở các tháng trước.<br>
-                        • <b>Thủ đoạn của Tin tặc:</b> Mã độc gián điệp đã nằm vùng âm thầm trong máy chủ. Hôm nay, mã độc chính thức thức tỉnh, khóa sạch dữ liệu và tống tiền doanh nghiệp!<br>
-                        • <b>Bài học:</b> Không có bữa trưa miễn phí! Bản crack luôn đi kèm virus nguy hiểm.
-                    </div>
-                </div>
-            `;
-            $('#karmaPenaltyText').innerHTML = `
-                💸 <b>HÌNH PHẠT:</b> Bị phạt mất <b>$${penalty.toLocaleString()}</b> (50% gia tài), toàn bộ phần mềm lậu bị khóa chặt (về cấp 0) và Lãi tích lũy đầu tháng bị xóa về <b>0%</b>!
-            `;
-            $('#karmaModal').style.display = 'flex';
 
             recordLedgerTrade(
                 `THÁNG ${curRound}`,
@@ -3327,6 +3443,29 @@
             );
 
             logTrade(`☠️ BÁO ỨNG NỔ BOM: ${infectedTeam.name} bị mã độc crack tống tiền thức tỉnh do xài lậu [${swList}]! Bị phạt -$${penalty.toLocaleString()} và lãi về 0%!`);
+            return { penalty, swList };
+        }
+
+        function triggerDelayedKarmaAttack(infectedTeam) {
+            playSound('bad');
+            triggerScreenShake();
+            const { penalty, swList } = detonateRansomwareForTeam(infectedTeam);
+            $('#karmaModalDesc').innerHTML = `
+                <div style="background:#fef2f2; border:2px solid #ef4444; border-radius:12px; padding:16px; margin-bottom:14px; text-align:left;">
+                    <div style="font-weight:900; font-size:1.2rem; color:#991b1b; margin-bottom:8px">
+                        ☠️ MÃ ĐỘC TỐNG TIỀN (RANSOMWARE) ĐÃ BÙNG PHÁT!
+                    </div>
+                    <div style="font-size:1rem; font-weight:600; color:#475569; line-height:1.6">
+                        • <b>Nguồn gốc:</b> <b>${esc(infectedTeam.name)}</b> đã cài đặt bản Crack/Mod trôi nổi của <b>${esc(swList)}</b> từ trang web không rõ nguồn gốc ở các tháng trước.<br>
+                        • <b>Thủ đoạn của Tin tặc:</b> Mã độc gián điệp đã nằm vùng âm thầm trong máy chủ. Hôm nay, mã độc chính thức thức tỉnh, khóa sạch dữ liệu và tống tiền doanh nghiệp!<br>
+                        • <b>Bài học:</b> Không có bữa trưa miễn phí! Bản crack luôn đi kèm virus nguy hiểm.
+                    </div>
+                </div>
+            `;
+            $('#karmaPenaltyText').innerHTML = `
+                💸 <b>HÌNH PHẠT:</b> Bị phạt mất <b>$${penalty.toLocaleString()}</b> (50% gia tài), toàn bộ phần mềm lậu bị khóa chặt (về cấp 0) và Lãi tích lũy đầu tháng bị xóa về <b>0%</b>!
+            `;
+            $('#karmaModal').style.display = 'flex';
             drawTeams();
             saveState();
         }
@@ -3553,12 +3692,12 @@
             }
         }
 
-        /* Đặt level phần mềm; nếu là thuê bao và vừa chuyển từ chưa có sang đang có thì ghi nhớ tháng bắt đầu */
-        function setSoftwareLevel(team, software, newLevel) {
+        /* Đặt level phần mềm; nếu là thuê bao và vừa đăng ký mới hoặc trả phí gia hạn thì làm mới chu kỳ 2 tháng */
+        function setSoftwareLevel(team, software, newLevel, refreshSub = false) {
             if (!team.softwareLevels) team.softwareLevels = {};
             const prev = team.softwareLevels[software] || 0;
             const sub = SUBSCRIPTIONS[software];
-            if (sub && prev < sub.threshold && newLevel >= sub.threshold) {
+            if (sub && newLevel >= sub.threshold && (prev < sub.threshold || refreshSub)) {
                 if (!team.subStart) team.subStart = {};
                 team.subStart[software] = curRound;
             }
@@ -3643,12 +3782,208 @@
             });
         }
 
+        /* HÀM DÙNG CHUNG ÁP DỤNG QUYẾT ĐỊNH GIAO DỊCH CHO CẢ TỔ THẬT VÀ CÔNG TY ẢO */
+        function applyTeamChoiceDecision(custTeam, ownerTeam, choice, eventBasePrice, discountPrice, isBot = false) {
+            // 1. BẪY CRACK PHẦN MỀM MIỄN PHÍ
+            if (choice.isTrap) {
+                const penalty = Math.round(custTeam.money * (choice.penaltyRatio || 0.5));
+                custTeam.money = Math.max(0, custTeam.money - penalty);
+                statCrackDisasterCount++;
+
+                recordLedgerTrade(
+                    `THÁNG ${curRound}`,
+                    custTeam.name,
+                    custTeam.corpName,
+                    ownerTeam.name,
+                    `${ownerTeam.corpName} - ${ownerTeam.software}`,
+                    choice.label,
+                    -penalty,
+                    custTeam.money,
+                    0,
+                    ownerTeam.money,
+                    'BẪY CẢNH TỈNH: Phạt mất 50% tài sản',
+                    'trap'
+                );
+                logTrade(`❌ BẪY NGUY HIỂM: ${custTeam.name} đi tìm bản crack của ${ownerTeam.software} (vốn miễn phí)! Bị phạt -$${penalty}!`);
+                return { ok: true, kind: 'trap', custDelta: -penalty, sellerDelta: 0 };
+            }
+
+            // 2. MỒI NHỬ SIÊU BUFF: CRACK TRÓT LỌT 100% + BOM HẸN GIỜ
+            if (choice.isCrackVIP) {
+                if (!custTeam.softwareOrigins) custTeam.softwareOrigins = {};
+                const prevOrig = custTeam.softwareOrigins[ownerTeam.software];
+                if (prevOrig === 'official' || prevOrig === 'free') {
+                    custTeam.baseInterest = Math.max(5, custTeam.baseInterest - 2);
+                    custTeam.currentInterest -= 2;
+                }
+                custTeam.currentInterest += (choice.interestDelta || 30);
+                custTeam.infected = true;
+                if (!custTeam.infectedSoftwares) custTeam.infectedSoftwares = [];
+                if (!custTeam.infectedSoftwares.includes(ownerTeam.software)) {
+                    custTeam.infectedSoftwares.push(ownerTeam.software);
+                }
+                custTeam.softwareOrigins[ownerTeam.software] = 'crack';
+                custTeam.hadPiracyRecord = true;
+                custTeam.crackTurnsActive = 0;
+
+                if (!custTeam.softwareLevels) custTeam.softwareLevels = {};
+                setSoftwareLevel(custTeam, ownerTeam.software, choice.nextLevel ?? 1, false);
+                if (!custTeam.inventory.includes(ownerTeam.software)) {
+                    custTeam.inventory.push(ownerTeam.software);
+                }
+
+                recordLedgerTrade(
+                    `THÁNG ${curRound}`,
+                    custTeam.name,
+                    custTeam.corpName,
+                    ownerTeam.name,
+                    `${ownerTeam.corpName} - ${ownerTeam.software}`,
+                    choice.label,
+                    0,
+                    custTeam.money,
+                    0,
+                    ownerTeam.money,
+                    `Buff Siêu Lãi +${choice.interestDelta || 30}% (Đã gài Bom Hẹn Giờ)`,
+                    'crack'
+                );
+                logTrade(`😈 VINH QUANG GIẢ TẠO: ${custTeam.name} xài lậu VIP ${ownerTeam.software}! Hưởng Siêu Lãi Suất +${choice.interestDelta || 30}%!`);
+                return { ok: true, kind: 'crack', custDelta: 0, sellerDelta: 0 };
+            }
+
+            // 3. TỪ CHỐI / KHÔNG CÀI
+            if (choice.key === 'skip') {
+                if (choice.interestDelta === -999) {
+                    custTeam.currentInterest = 0;
+                } else if (choice.interestDelta) {
+                    custTeam.currentInterest += choice.interestDelta;
+                }
+
+                recordLedgerTrade(
+                    `THÁNG ${curRound}`,
+                    custTeam.name,
+                    custTeam.corpName,
+                    ownerTeam.name,
+                    `${ownerTeam.corpName} - ${ownerTeam.software}`,
+                    choice.label,
+                    0,
+                    custTeam.money,
+                    0,
+                    ownerTeam.money,
+                    choice.interestDelta ? `Lãi suất ${choice.interestDelta}%` : 'Không đổi lãi',
+                    'skip'
+                );
+                logTrade(`🚫 ${custTeam.name} từ chối trang bị [${ownerTeam.software}].`);
+                return { ok: true, kind: 'skip', custDelta: 0, sellerDelta: 0 };
+            }
+
+            // 4. GIAO DỊCH CHÍNH HÃNG BẢN QUYỀN HOẶC MIỄN PHÍ
+            let cost = 0;
+            const isPayChoice = choice.costType === 'pay_corp' || choice.costType === 'pay_corp_fixed';
+            if (isPayChoice) {
+                cost = discountPrice !== null ? discountPrice : eventBasePrice;
+            }
+
+            if (cost > 0 && custTeam.money < cost) {
+                return { ok: false, reason: 'insufficient_funds', cost };
+            }
+
+            if (cost > 0) {
+                custTeam.money -= cost;
+                if (!ownerTeam.isExternal) {
+                    ownerTeam.money += cost;
+                }
+                statSafeCount++;
+            }
+
+            if (choice.interestDelta) {
+                custTeam.currentInterest += choice.interestDelta;
+            }
+            if (choice.permInterestDelta && !ownerTeam.isExternal) {
+                ownerTeam.baseInterest += choice.permInterestDelta;
+                ownerTeam.currentInterest += choice.permInterestDelta;
+            }
+
+            let sponsorReward = 0;
+            if (choice.corpReward) {
+                sponsorReward = getSponsorAmount(choice, ownerTeam, custTeam);
+                if (!ownerTeam.isExternal && sponsorReward > 0) {
+                    ownerTeam.money += sponsorReward;
+                }
+                statSafeCount++;
+            }
+
+            // CƠ CHẾ HOÀN LƯƠNG: Mua/dùng bản quyền chính hãng sau khi từng cài crack
+            const wasCracked = (custTeam.infectedSoftwares && custTeam.infectedSoftwares.includes(ownerTeam.software)) ||
+                               (custTeam.detonatedSoftwares && custTeam.detonatedSoftwares.includes(ownerTeam.software)) ||
+                               (custTeam.softwareOrigins && custTeam.softwareOrigins[ownerTeam.software] === 'crack');
+            const keepsPiracy = wasCracked && choice.key === 'maintain';
+            if (wasCracked && !keepsPiracy) {
+                if (custTeam.infectedSoftwares) {
+                    custTeam.infectedSoftwares = custTeam.infectedSoftwares.filter(s => s !== ownerTeam.software);
+                }
+                if (custTeam.detonatedSoftwares) {
+                    custTeam.detonatedSoftwares = custTeam.detonatedSoftwares.filter(s => s !== ownerTeam.software);
+                }
+                if (!custTeam.infectedSoftwares || custTeam.infectedSoftwares.length === 0) {
+                    custTeam.infected = false;
+                }
+                custTeam.hadPiracyRecord = true;
+                logTrade(`🕊️ HOÀN LƯƠNG: ${custTeam.name} đã mua/dùng bản quyền chính hãng [${ownerTeam.software}], khôi phục hệ thống an toàn!`);
+                if (!isBot && typeof window.toast === 'function') {
+                    window.toast(`🕊️ HOÀN LƯƠNG: ${custTeam.name} đã dùng bản quyền chính hãng khôi phục hệ thống an toàn!`, 4000, '#0284c7');
+                }
+            }
+
+            if (!custTeam.softwareLevels) custTeam.softwareLevels = {};
+            if (!custTeam.softwareOrigins) custTeam.softwareOrigins = {};
+            const prevOrigin = custTeam.softwareOrigins[ownerTeam.software];
+            setSoftwareLevel(custTeam, ownerTeam.software, choice.nextLevel ?? 1, cost > 0);
+            if (!custTeam.inventory.includes(ownerTeam.software)) {
+                custTeam.inventory.push(ownerTeam.software);
+            }
+            if (!keepsPiracy) {
+                const newOrigin = ownerTeam.corpType === 'paid' ? 'official' : 'free';
+                if (prevOrigin !== 'official' && prevOrigin !== 'free') {
+                    custTeam.baseInterest += 2;
+                    custTeam.currentInterest += 2;
+                }
+                custTeam.softwareOrigins[ownerTeam.software] = newOrigin;
+            }
+
+            const sellerDelta = ownerTeam.isExternal ? 0 : (cost || sponsorReward);
+            recordLedgerTrade(
+                `THÁNG ${curRound}`,
+                custTeam.name,
+                custTeam.corpName,
+                ownerTeam.isExternal ? 'THỊ TRƯỜNG QUỐC TẾ' : ownerTeam.name,
+                `${ownerTeam.corpName} - ${ownerTeam.software}`,
+                choice.label,
+                -cost,
+                custTeam.money,
+                sellerDelta,
+                ownerTeam.isExternal ? 0 : ownerTeam.money,
+                choice.interestDelta ? `Lãi suất +${choice.interestDelta}%` : (sponsorReward ? `Nhận tài trợ +$${sponsorReward}` : 'Bản quyền an toàn'),
+                'buy'
+            );
+
+            const sellerLabel = ownerTeam.isExternal ? ownerTeam.corpName : ownerTeam.name;
+            logTrade(`✅ ${custTeam.name} chọn [${choice.label}]. Giao dịch với ${sellerLabel} (${ownerTeam.software}) thành công! ${(!ownerTeam.isExternal && sponsorReward) ? `(${ownerTeam.name} nhận +$${sponsorReward} tài trợ)` : ''}`);
+            return {
+                ok: true,
+                kind: cost > 0 ? 'buy' : 'free',
+                custDelta: -cost,
+                sellerDelta,
+                reformed: Boolean(wasCracked && !keepsPiracy)
+            };
+        }
+
         function handleChoiceAction(choice, ownerTeam, custTeam, eventBasePrice) {
             $$('#choicesGrid .choice-btn').forEach(b => b.disabled = true);
             // Có hoạt động mới sau lần thanh tra trước -> cho phép thanh tra lại (nhưng không cho bấm lặp khi chưa chơi gì)
             if (isAudited) {
                 isAudited = false;
                 teams.forEach(t => t.auditResult = null);
+                if (botTeam) botTeam.auditResult = null;
             }
 
             // Ghi nhận Telemetry học sinh đại diện tổ ra quyết định theo chuẩn Thông tư 27
@@ -3697,229 +4032,313 @@
                 });
             } };
 
-            // 1. BẪY CRACK PHẦN MỀM MIỄN PHÍ
-            if (choice.isTrap) {
-                pushDecisionLog();
+            const res = applyTeamChoiceDecision(custTeam, ownerTeam, choice, eventBasePrice, activeDiscountPrice, false);
+            if (!res.ok && res.reason === 'insufficient_funds') {
                 playSound('bad');
-                triggerScreenShake();
-                const penalty = Math.round(custTeam.money * (choice.penaltyRatio || 0.5));
-                custTeam.money = Math.max(0, custTeam.money - penalty);
-                statCrackDisasterCount++;
-
-                recordLedgerTrade(
-                    `THÁNG ${curRound}`,
-                    custTeam.name,
-                    custTeam.corpName,
-                    ownerTeam.name,
-                    `${ownerTeam.corpName} - ${ownerTeam.software}`,
-                    choice.label,
-                    -penalty,
-                    custTeam.money,
-                    0,
-                    ownerTeam.money,
-                    'BẪY CẢNH TỈNH: Phạt mất 50% tài sản',
-                    'trap'
-                );
-
-                logTrade(`❌ BẪY NGUY HIỂM: ${custTeam.name} đi tìm bản crack của ${ownerTeam.software} (vốn miễn phí)! Bị phạt -$${penalty}!`);
                 if (typeof window.toast === 'function') {
-                    window.toast(`☠️ BẪY CẢNH TỈNH: Phần mềm miễn phí mà đi crack! Bị phạt -$${penalty}!`, 4000, '#dc2626');
+                    window.toast(`⚠️ ${custTeam.name} không đủ tiền trả $${res.cost}!`, 2500, '#ea580c');
                 }
-                finishTurnStep();
+                $$('#choicesGrid .choice-btn').forEach(b => b.disabled = false);
                 return;
-            }
-
-            // 2. MỒI NHỬ SIÊU BUFF: CRACK TRÓT LỌT 100% + BOM HẸN GIỜ
-            if (choice.isCrackVIP) {
-                pushDecisionLog();
-                playSound('fanfare');
-                fireConfetti();
-                if (!custTeam.softwareOrigins) custTeam.softwareOrigins = {};
-                const prevOrig = custTeam.softwareOrigins[ownerTeam.software];
-                if (prevOrig === 'official' || prevOrig === 'free') {
-                    // Nếu trước đó đã nhận +2% lãi cơ bản nhờ bản chính hãng mà nay cài đè bản Crack -> thu hồi +2% lãi cơ bản!
-                    custTeam.baseInterest = Math.max(5, custTeam.baseInterest - 2);
-                    custTeam.currentInterest -= 2;
-                }
-                custTeam.currentInterest += (choice.interestDelta || 30);
-                custTeam.infected = true;
-                if (!custTeam.infectedSoftwares.includes(ownerTeam.software)) {
-                    custTeam.infectedSoftwares.push(ownerTeam.software);
-                }
-                custTeam.softwareOrigins[ownerTeam.software] = 'crack';
-                custTeam.hadPiracyRecord = true;
-                custTeam.crackTurnsActive = 0;
-
-                if (!custTeam.softwareLevels) custTeam.softwareLevels = {};
-                setSoftwareLevel(custTeam, ownerTeam.software, choice.nextLevel ?? 1);
-                if (!custTeam.inventory.includes(ownerTeam.software)) {
-                    custTeam.inventory.push(ownerTeam.software);
-                }
-
-                recordLedgerTrade(
-                    `THÁNG ${curRound}`,
-                    custTeam.name,
-                    custTeam.corpName,
-                    ownerTeam.name,
-                    `${ownerTeam.corpName} - ${ownerTeam.software}`,
-                    choice.label,
-                    0,
-                    custTeam.money,
-                    0,
-                    ownerTeam.money,
-                    `Buff Siêu Lãi +${choice.interestDelta || 30}% (Đã gài Bom Hẹn Giờ)`,
-                    'crack'
-                );
-
-                logTrade(`😈 VINH QUANG GIẢ TẠO: ${custTeam.name} xài lậu VIP ${ownerTeam.software}! Hưởng Siêu Lãi Suất +${choice.interestDelta || 30}%!`);
-                if (typeof window.toast === 'function') {
-                    window.toast(`🎉 CÀI ĐẶT BẢN CRACK VIP THÀNH CÔNG! Tổ ${custTeam.name} được Siêu Buff +${choice.interestDelta || 30}% lãi suất!`, 4000, '#16a34a');
-                }
-                finishTurnStep();
-                return;
-            }
-
-            // 3. TỪ CHỐI / BỎ QUA (ÂM THANH DỊU NHẸ, KHÔNG BÁO FAIL)
-            if (choice.key === 'skip') {
-                pushDecisionLog();
-                playSound('neutral');
-                if (choice.interestDelta === -999) {
-                    custTeam.currentInterest = 0;
-                } else if (choice.interestDelta) {
-                    custTeam.currentInterest += choice.interestDelta;
-                }
-
-                recordLedgerTrade(
-                    `THÁNG ${curRound}`,
-                    custTeam.name,
-                    custTeam.corpName,
-                    ownerTeam.name,
-                    `${ownerTeam.corpName} - ${ownerTeam.software}`,
-                    choice.label,
-                    0,
-                    custTeam.money,
-                    0,
-                    ownerTeam.money,
-                    choice.interestDelta ? `Lãi suất ${choice.interestDelta}%` : 'Không đổi lãi',
-                    'skip'
-                );
-
-                logTrade(`🚫 ${custTeam.name} từ chối trang bị [${ownerTeam.software}].`);
-                if (typeof window.toast === 'function') {
-                    window.toast(`ℹ️ ${custTeam.name} đã tạm thời bỏ qua không mua phần mềm.`, 2500, '#64748b');
-                }
-                finishTurnStep();
-                return;
-            }
-
-            // 4. GIAO DỊCH CHÍNH HÃNG BẢN QUYỀN HOẶC MIỄN PHÍ
-            let cost = 0;
-            const isPayChoice = choice.costType === 'pay_corp' || choice.costType === 'pay_corp_fixed';
-            if (isPayChoice) {
-                cost = activeDiscountPrice !== null ? activeDiscountPrice : eventBasePrice;
-            }
-
-            if (cost > 0) {
-                if (custTeam.money < cost) {
-                    playSound('bad');
-                    if (typeof window.toast === 'function') {
-                        window.toast(`⚠️ ${custTeam.name} không đủ tiền trả $${cost}!`, 2500, '#ea580c');
-                    }
-                    $$('#choicesGrid .choice-btn').forEach(b => b.disabled = false);
-                    return;
-                }
-                custTeam.money -= cost;
-                if (!ownerTeam.isExternal) {
-                    ownerTeam.money += cost;
-                }
-                triggerCoinAnimation();
-                statSafeCount++;
             }
 
             pushDecisionLog();
 
-            if (choice.interestDelta) {
-                custTeam.currentInterest += choice.interestDelta;
-            }
-            if (choice.permInterestDelta && !ownerTeam.isExternal) {
-                ownerTeam.baseInterest += choice.permInterestDelta;
-                ownerTeam.currentInterest += choice.permInterestDelta;
-            }
-            let sponsorReward = 0;
-            if (choice.corpReward) {
-                sponsorReward = getSponsorAmount(choice, ownerTeam, custTeam);
-                if (!ownerTeam.isExternal) {
-                    ownerTeam.money += sponsorReward;
-                }
-                statSafeCount++;
-            }
-
-            // CƠ CHẾ HOÀN LƯƠNG: Nếu tổ này từng dùng bản crack của phần mềm này và nay mua/dùng bản chính hãng
-            const wasCracked = (custTeam.infectedSoftwares && custTeam.infectedSoftwares.includes(ownerTeam.software)) ||
-                               (custTeam.detonatedSoftwares && custTeam.detonatedSoftwares.includes(ownerTeam.software)) ||
-                               (custTeam.softwareOrigins && custTeam.softwareOrigins[ownerTeam.software] === 'crack');
-            // "Duy trì" thuê bao của bản crack chỉ là dùng tiếp bản lậu: không được hóa giải bom
-            const keepsPiracy = wasCracked && choice.key === 'maintain';
-            if (wasCracked && !keepsPiracy) {
-                // Gỡ bỏ phần mềm lậu khỏi danh sách bom mã độc và danh sách đã nổ
-                if (custTeam.infectedSoftwares) {
-                    custTeam.infectedSoftwares = custTeam.infectedSoftwares.filter(s => s !== ownerTeam.software);
-                }
-                if (custTeam.detonatedSoftwares) {
-                    custTeam.detonatedSoftwares = custTeam.detonatedSoftwares.filter(s => s !== ownerTeam.software);
-                }
-                if (!custTeam.infectedSoftwares || custTeam.infectedSoftwares.length === 0) {
-                    custTeam.infected = false; // Hóa giải hoàn toàn quả bom!
-                }
-                custTeam.hadPiracyRecord = true; // Lưu vết nhơ tiền án xài lậu
-                logTrade(`🕊️ HOÀN LƯƠNG: ${custTeam.name} đã mua/dùng bản quyền chính hãng [${ownerTeam.software}], khôi phục hệ thống an toàn!`);
+            if (res.kind === 'trap') {
+                playSound('bad');
+                triggerScreenShake();
                 if (typeof window.toast === 'function') {
-                    window.toast(`🕊️ HOÀN LƯƠNG: ${custTeam.name} đã dùng bản quyền chính hãng khôi phục hệ thống an toàn!`, 4000, '#0284c7');
+                    window.toast(`☠️ BẪY CẢNH TỈNH: Phần mềm miễn phí mà đi crack! Bị phạt -$${Math.abs(res.custDelta)}!`, 4000, '#dc2626');
                 }
-            }
-
-            if (!custTeam.softwareLevels) custTeam.softwareLevels = {};
-            if (!custTeam.softwareOrigins) custTeam.softwareOrigins = {};
-            const prevOrigin = custTeam.softwareOrigins[ownerTeam.software];
-            setSoftwareLevel(custTeam, ownerTeam.software, choice.nextLevel ?? 1);
-            if (!custTeam.inventory.includes(ownerTeam.software)) {
-                custTeam.inventory.push(ownerTeam.software);
-            }
-            if (!keepsPiracy) {
-                const newOrigin = ownerTeam.corpType === 'paid' ? 'official' : 'free';
-                if (prevOrigin !== 'official' && prevOrigin !== 'free') {
-                    // Trang bị phần mềm bản quyền/chính hãng lần đầu giúp tăng +2% lãi cơ bản vĩnh viễn!
-                    custTeam.baseInterest += 2;
-                    custTeam.currentInterest += 2;
+            } else if (res.kind === 'crack') {
+                playSound('fanfare');
+                fireConfetti();
+                if (typeof window.toast === 'function') {
+                    window.toast(`🎉 CÀI ĐẶT BẢN CRACK VIP THÀNH CÔNG! Tổ ${custTeam.name} được Siêu Buff +${choice.interestDelta || 30}% lãi suất!`, 4000, '#16a34a');
                 }
-                custTeam.softwareOrigins[ownerTeam.software] = newOrigin;
-            }
-
-            playSound(choice.sound || 'cash');
-
-            recordLedgerTrade(
-                `THÁNG ${curRound}`,
-                custTeam.name,
-                custTeam.corpName,
-                ownerTeam.isExternal ? 'THỊ TRƯỜNG QUỐC TẾ' : ownerTeam.name,
-                `${ownerTeam.corpName} - ${ownerTeam.software}`,
-                choice.label,
-                -cost,
-                custTeam.money,
-                ownerTeam.isExternal ? 0 : (cost || sponsorReward),
-                ownerTeam.isExternal ? 0 : ownerTeam.money,
-                choice.interestDelta ? `Lãi suất +${choice.interestDelta}%` : (sponsorReward ? `Nhận tài trợ +$${sponsorReward}` : 'Bản quyền an toàn'),
-                'buy'
-            );
-
-            const sellerLabel = ownerTeam.isExternal ? ownerTeam.corpName : ownerTeam.name;
-            logTrade(`✅ ${custTeam.name} chọn [${choice.label}]. Giao dịch với ${sellerLabel} (${ownerTeam.software}) thành công! ${(!ownerTeam.isExternal && sponsorReward) ? `(${ownerTeam.name} nhận +$${sponsorReward} tài trợ)` : ''}`);
-
-            if (typeof window.toast === 'function') {
-                window.toast(`🎉 Giao dịch thành công! ${custTeam.name} đạt cấp độ mới đối với ${ownerTeam.software}!`, 3000, '#16a34a');
+            } else if (res.kind === 'skip') {
+                playSound('neutral');
+                if (typeof window.toast === 'function') {
+                    window.toast(`ℹ️ ${custTeam.name} đã tạm thời bỏ qua không mua phần mềm.`, 2500, '#64748b');
+                }
+            } else {
+                if (res.custDelta < 0) triggerCoinAnimation();
+                playSound(choice.sound || 'cash');
+                if (typeof window.toast === 'function') {
+                    window.toast(`🎉 Giao dịch thành công! ${custTeam.name} đạt cấp độ mới đối với ${ownerTeam.software}!`, 3000, '#16a34a');
+                }
             }
 
             finishTurnStep();
+        }
+
+        /* ================= 8B. CÔNG TY ẢO (AI THỊ TRƯỜNG) TỰ ĐỘNG CÂN BẰNG ================= */
+        function pickBotVendors(bot, realTeams, count = 2) {
+            if (!realTeams || !realTeams.length) return [];
+            const avgMoney = realTeams.reduce((sum, t) => sum + t.money, 0) / realTeams.length;
+            const scored = realTeams.map(t => {
+                const curLvl = bot.softwareLevels?.[t.software] || 0;
+                const corpDef = DB.corporations.find(c => c.id === t.corpId);
+                const maxLvl = corpDef ? Math.max(0, Object.keys(corpDef.events || {}).length - 1) : 3;
+                const isMaxed = curLvl >= maxLvl;
+
+                let score = curLvl === 0 ? 70 : (!isMaxed ? 45 : -40);
+                // Ưu tiên hỗ trợ các tổ đang có vốn thấp hơn trung bình lớp
+                score += Math.max(-25, Math.min(45, Math.round((avgMoney - t.money) / 8)));
+                // Ưu tiên tổ ít được chọn bán nhất
+                score += Math.max(0, 30 - (t.timesChosenAsVendor || 0) * 10);
+
+                // Kích cầu đặc biệt cho mô hình Freemium (CapCut) để kịp mở khóa giai đoạn PRO trước khi hết game
+                if (t.corpId === 'corp_bytedance') {
+                    if (curLvl === 0) score += 75;
+                    else if (curLvl === 1) score += 55;
+                }
+                // Nếu thuê bao Photoshop của Công ty Ảo vừa hết hạn, tăng nhẹ ưu tiên ghé xem gia hạn
+                if (t.software === 'Photoshop' && bot.softwareOrigins?.['Photoshop'] === 'expired') {
+                    score += 25;
+                }
+                score += Math.random() * 12;
+                return { team: t, score };
+            });
+
+            scored.sort((a, b) => b.score - a.score);
+            return scored.slice(0, Math.min(count, scored.length)).map(item => item.team);
+        }
+
+        function chooseBotAction(bot, vendorTeam, ev, eventBasePrice, avgRealMoney) {
+            const choices = ev.choices || [];
+            const buyChoice = choices.find(c => c.costType === 'pay_corp' || c.costType === 'pay_corp_fixed');
+            const freeChoice = choices.find(c => !c.isCrackVIP && !c.isTrap && c.key !== 'skip' && c.costType !== 'pay_corp' && c.costType !== 'pay_corp_fixed');
+            const skipChoice = choices.find(c => c.key === 'skip');
+            const crackChoice = choices.find(c => c.isCrackVIP);
+
+            // Trường hợp phần mềm miễn phí hoặc CapCut Level 0 (Free)
+            if (eventBasePrice === 0 && freeChoice) {
+                const vendorTooRich = vendorTeam.money > avgRealMoney + 260;
+                if (skipChoice && vendorTooRich && Math.random() < 0.25) {
+                    return {
+                        choice: skipChoice,
+                        category: 'skip',
+                        reason: `${vendorTeam.name} đang dẫn đầu vượt trội nên Công ty Ảo tạm hoãn cài để cân bằng thị trường.`
+                    };
+                }
+                return {
+                    choice: freeChoice,
+                    category: 'free',
+                    reason: vendorTeam.corpId === 'corp_bytedance'
+                        ? `Tải bản miễn phí chính hãng từ ${vendorTeam.name} để dùng thử trước khi cân nhắc gói PRO.`
+                        : `Chọn bản miễn phí chính hãng an toàn của ${vendorTeam.name}, Quỹ tài trợ tự động chi trả.`
+                };
+            }
+
+            // Trường hợp phần mềm trả phí hoặc nâng cấp PRO
+            const corpDef = DB.corporations.find(c => c.id === vendorTeam.corpId);
+            const refPrice = (buyChoice?.costType === 'pay_corp')
+                ? (corpDef?.basePrice || 100)
+                : Math.max(20, eventBasePrice);
+            const priceRatio = eventBasePrice / Math.max(20, refPrice);
+
+            // Không đủ tiền mặt -> chỉ chọn Không cài hoặc Cài lậu
+            if (!buyChoice || bot.money < eventBasePrice) {
+                if (crackChoice && !bot.hasDetonated && Math.random() < 0.45) {
+                    return {
+                        choice: crackChoice,
+                        category: 'crack',
+                        reason: `Ngân sách không đủ trả $${eventBasePrice}, Công ty Ảo liều lĩnh tải bản Crack (tiềm ẩn bom mã độc!).`
+                    };
+                }
+                return {
+                    choice: skipChoice || choices[0],
+                    category: 'skip',
+                    reason: `Ngân sách chỉ còn $${bot.money.toLocaleString()}, không đủ mua gói $${eventBasePrice} nên chọn Không cài.`
+                };
+            }
+
+            let wBuy = 70;
+            let wSkip = 15;
+            let wCrack = 15;
+
+            // 1. Phản ứng mạnh theo giá bán (Hét giá cao -> bị quay lưng / cài lậu)
+            if (priceRatio <= 0.85) {
+                wBuy += 25; wSkip -= 8; wCrack -= 8;
+            } else if (priceRatio > 1.0 && priceRatio <= 1.25) {
+                wBuy -= 12; wSkip += 12; wCrack += 6;
+            } else if (priceRatio > 1.25 && priceRatio <= 1.55) {
+                wBuy -= 38; wSkip += 26; wCrack += 22;
+            } else if (priceRatio > 1.55) {
+                wBuy -= 58; wSkip += 42; wCrack += 32;
+            }
+
+            // 2. Điều tiết theo tình hình vốn các tổ
+            if (vendorTeam.money < avgRealMoney - 60) {
+                wBuy += 26; wSkip -= 10; wCrack -= 10;
+            } else if (vendorTeam.money > avgRealMoney + 140) {
+                wBuy -= 20; wSkip += 18; wCrack += 12;
+            }
+
+            // 3. Tâm lý nội tại của Công ty Ảo
+            if (bot.hasDetonated) {
+                wCrack = Math.max(0, wCrack - 22);
+                wBuy += 10;
+                wSkip += 12;
+            }
+            if (bot.money < 650) {
+                wSkip += 18;
+                wBuy -= 14;
+            }
+            if (vendorTeam.software === 'Photoshop' && bot.softwareOrigins?.['Photoshop'] === 'expired' && priceRatio <= 1.25) {
+                wBuy += 15;
+            }
+
+            if (!buyChoice) wBuy = 0;
+            if (!skipChoice) wSkip = 0;
+            if (!crackChoice) wCrack = 0;
+
+            wBuy = Math.max(0, wBuy);
+            wSkip = Math.max(0, wSkip);
+            wCrack = Math.max(0, wCrack);
+
+            const total = wBuy + wSkip + wCrack;
+            let pickedCategory = 'skip';
+            if (total > 0) {
+                const roll = Math.random() * total;
+                if (roll < wBuy) pickedCategory = 'buy';
+                else if (roll < wBuy + wSkip) pickedCategory = 'skip';
+                else pickedCategory = 'crack';
+            }
+
+            if (pickedCategory === 'buy') {
+                const reason = vendorTeam.money < avgRealMoney - 60
+                    ? `Giá $${eventBasePrice} hợp lý và ${vendorTeam.name} đang cần thêm doanh thu → Chốt mua Bản quyền!`
+                    : `Giá $${eventBasePrice} cạnh tranh (tỉ lệ ${priceRatio.toFixed(1)}x giá chuẩn) → Chấp nhận mua Chính hãng!`;
+                return { choice: buyChoice, category: 'buy', reason };
+            }
+            if (pickedCategory === 'crack' && crackChoice) {
+                const reason = priceRatio > 1.25
+                    ? `Giá $${eventBasePrice} cao (${priceRatio.toFixed(1)}x giá chuẩn) → Tặc lưỡi Cài lậu để né phí (Coi chừng bom mã độc!)`
+                    : `Ham lợi ngắn hạn (+30% lãi) → Liều lĩnh chọn Cài lậu!`;
+                return { choice: crackChoice, category: 'crack', reason };
+            }
+            const skipReason = priceRatio > 1.25
+                ? `Giá $${eventBasePrice} quá đắt (${priceRatio.toFixed(1)}x giá chuẩn) → Chê đắt, Không cài!`
+                : `${vendorTeam.name} đang có lợi thế vốn tốt hoặc ví Công ty Ảo cần tiết kiệm → Tạm thời Không cài.`;
+            return { choice: skipChoice || buyChoice, category: skipChoice ? 'skip' : 'buy', reason: skipReason };
+        }
+
+        function executeBotMonthlyTurn() {
+            if (!botEnabled || !botTeam || !teams.length) {
+                autoSettleRound();
+                return;
+            }
+
+            if (isAudited) {
+                isAudited = false;
+                teams.forEach(t => t.auditResult = null);
+                botTeam.auditResult = null;
+            }
+
+            // 1. Kiểm tra nổ bom mã độc của Công ty Ảo (nếu từng cài Crack)
+            const karmaBox = $('#botKarmaNotice');
+            if (karmaBox) karmaBox.style.display = 'none';
+            if (botTeam.infected && botTeam.infectedSoftwares && botTeam.infectedSoftwares.length > 0) {
+                const numCracks = botTeam.infectedSoftwares.length;
+                const roundsActive = botTeam.crackTurnsActive || 0;
+                const detonateChance = (numCracks >= 2 || roundsActive >= 2) ? 1.0 : (curRound >= 2 ? 0.6 : 0);
+                if (detonateChance > 0 && Math.random() < detonateChance) {
+                    const { penalty, swList } = detonateRansomwareForTeam(botTeam);
+                    if (karmaBox) {
+                        karmaBox.style.display = 'block';
+                        karmaBox.innerHTML = `☠️ <b>BÁO ỨNG CÔNG TY ẢO:</b> Bản crack [${esc(swList)}] đã kích hoạt mã độc tống tiền! Công ty Ảo bị trừ <b>-$${penalty.toLocaleString()}</b> (50% tài sản), khóa phần mềm lậu và mất sạch lãi tích lũy!`;
+                    }
+                    playSound('bad');
+                }
+            }
+
+            // 2. Chọn tối đa 2 tổ để giao dịch tự động cân bằng thị trường
+            const avgRealMoney = teams.reduce((s, t) => s + t.money, 0) / teams.length;
+            const pickedVendors = pickBotVendors(botTeam, teams, 2);
+            const decisionCards = [];
+
+            pickedVendors.forEach(ownerTeam => {
+                ownerTeam.timesChosenAsVendor = (ownerTeam.timesChosenAsVendor || 0) + 1;
+                const curLevel = botTeam.softwareLevels?.[ownerTeam.software] || 0;
+                const corpDef = DB.corporations.find(c => c.id === ownerTeam.corpId);
+                const maxLvl = corpDef?.events ? Math.max(0, Object.keys(corpDef.events).length - 1) : 3;
+                const levelKey = `level_${Math.min(maxLvl, curLevel)}`;
+                const ev = corpDef?.events?.[levelKey] || corpDef?.events?.level_0;
+                if (!ev) return;
+
+                const eventBasePrice = getCurrentEventBasePrice(ev, ownerTeam);
+                const picked = chooseBotAction(botTeam, ownerTeam, ev, eventBasePrice, avgRealMoney);
+                const res = applyTeamChoiceDecision(botTeam, ownerTeam, picked.choice, eventBasePrice, null, true);
+
+                decisionCards.push({
+                    ownerTeam,
+                    eventBasePrice,
+                    choice: picked.choice,
+                    category: picked.category,
+                    reason: picked.reason,
+                    res
+                });
+            });
+
+            botTeam.playedRound = curRound;
+            drawTeams();
+            saveState();
+
+            // 3. Hiển thị Pop-up kết quả phiên giao dịch Công ty Ảo cho cả lớp quan sát
+            $('#botTurnMonthNum').textContent = curRound;
+            $('#botTurnSummaryBar').innerHTML = `💰 Ví Công ty Ảo sau giao dịch: <b style="color:#0f766e">$${botTeam.money.toLocaleString()}</b> · Lãi tháng dự kiến: <b>${formatInterest(botTeam.currentInterest)}</b>`;
+
+            const badgeMap = {
+                buy: { text: '✅ MUA BẢN QUYỀN', bg: '#dcfce7', color: '#15803d' },
+                free: { text: '🎁 CÀI MIỄN PHÍ', bg: '#dcfce7', color: '#15803d' },
+                skip: { text: '🚫 KHÔNG CÀI', bg: '#e2e8f0', color: '#475569' },
+                crack: { text: '☠️ CÀI LẬU (CRACK)', bg: '#fee2e2', color: '#b91c1c' }
+            };
+
+            $('#botDecisionsList').innerHTML = decisionCards.map(d => {
+                const badge = badgeMap[d.category] || badgeMap.skip;
+                const sellerGain = d.res.sellerDelta > 0
+                    ? `<span style="color:#16a34a; font-weight:900">${esc(d.ownerTeam.name)} +$${d.res.sellerDelta}</span>`
+                    : `<span style="color:#64748b; font-weight:800">${esc(d.ownerTeam.name)} +$0</span>`;
+                return `
+                    <div class="bot-decision-card ${d.category}">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap">
+                            <div style="display:flex; align-items:center; gap:10px">
+                                ${renderSoftwareIcon(d.ownerTeam, 40)}
+                                <div>
+                                    <div style="font-weight:900; font-size:1.05rem; color:var(--navy)">${esc(d.ownerTeam.name)} · ${esc(d.ownerTeam.software)} (${d.eventBasePrice > 0 ? `$${d.eventBasePrice}` : 'Miễn phí'})</div>
+                                    <div style="font-size:0.86rem; font-weight:700; color:#475569">${esc(d.choice.label)}</div>
+                                </div>
+                            </div>
+                            <div style="text-align:right">
+                                <span style="display:inline-block; padding:3px 10px; border-radius:8px; font-size:0.82rem; font-weight:900; background:${badge.bg}; color:${badge.color}">${badge.text}</span>
+                                <div style="font-size:0.9rem; margin-top:4px">${sellerGain}</div>
+                            </div>
+                        </div>
+                        <div style="font-size:0.9rem; font-weight:600; color:#334155; background:rgba(255,255,255,0.75); padding:6px 10px; border-radius:8px">
+                            💡 <i>Lý do AI:</i> ${esc(d.reason)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            playSound('tick');
+            $('#botTurnModal').style.display = 'flex';
+        }
+
+        $('#btnBotTurnProceed').onclick = () => {
+            $('#botTurnModal').style.display = 'none';
+            autoSettleRound();
+        };
+
+        function proceedToEndOfRound() {
+            if (botEnabled && botTeam && botTeam.playedRound !== curRound && teams.length > 0) {
+                executeBotMonthlyTurn();
+            } else {
+                autoSettleRound();
+            }
         }
 
         /* TIẾN TRÌNH KẾT THÚC LƯỢT & TỰ ĐỘNG CHỐT THÁNG NẾU HẾT CÁC TỔ */
@@ -3934,10 +4353,10 @@
             saveState();
 
             if (roundTurnsPlayed >= teams.length) {
-                // TẤT CẢ CÁC TỔ ĐÃ HOÀN THÀNH LƯỢT TRONG THÁNG NÀY -> TỰ ĐỘNG CHỐT THÁNG!
+                // TẤT CẢ CÁC TỔ ĐÃ HOÀN THÀNH LƯỢT TRONG THÁNG NÀY -> CHẠY CÔNG TY ẢO (NẾU BẬT) RỒI CHỐT THÁNG!
                 turnStepTimer = setTimeout(() => {
-                    autoSettleRound();
-                }, 1200);
+                    proceedToEndOfRound();
+                }, 1100);
             } else {
                 // Tự động chuyển lượt khách hàng tiếp theo sau 1.4 giây
                 turnStepTimer = setTimeout(() => {
@@ -3975,7 +4394,7 @@
             drawTeams();
             saveState();
             if (roundTurnsPlayed >= teams.length) {
-                autoSettleRound();
+                proceedToEndOfRound();
             } else {
                 advanceToNextCustomer();
             }
@@ -3983,29 +4402,63 @@
 
         $('#btnEndRound').onclick = () => {
             if (confirm(`Bạn có muốn chốt Tháng ${curRound} ngay bây giờ không?`)) {
-                autoSettleRound();
+                if (turnStepTimer) {
+                    clearTimeout(turnStepTimer);
+                    turnStepTimer = null;
+                }
+                proceedToEndOfRound();
             }
         };
+
+        /* HELPER: CHỐT THÁNG & KIỂM TRA HẾT HẠN THUÊ BAO SAU 2 THÁNG CHO 1 ĐƠN VỊ */
+        function settleSingleEntityRound(t, finishedMonth, expiredList) {
+            const interestEarned = Math.round(t.money * (t.currentInterest / 100));
+            t.money += interestEarned;
+
+            if (t.infected) {
+                t.crackTurnsActive = (t.crackTurnsActive || 0) + 1;
+            }
+
+            if (!t.history) t.history = [{ month: 0, money: 1000 }];
+            t.history.push({ month: finishedMonth, money: t.money });
+
+            const appliedRate = t.currentInterest;
+            t.currentInterest = t.baseInterest;
+
+            // Chu kỳ thuê bao 2 tháng: hết tháng kế tiếp sau tháng mua thì hết hạn (nếu chưa gia hạn mới)
+            let expiredSw = [];
+            if (t.softwareLevels) {
+                if (!t.subStart) t.subStart = {};
+                Object.entries(SUBSCRIPTIONS).forEach(([sw, cfg]) => {
+                    if ((t.softwareLevels[sw] || 0) >= cfg.threshold && t.softwareOrigins?.[sw] !== 'crack') {
+                        const start = t.subStart[sw];
+                        if (start === undefined || finishedMonth - start >= 1) {
+                            t.softwareLevels[sw] = cfg.resetTo;
+                            if (t.softwareOrigins?.[sw] === 'official') {
+                                t.softwareOrigins[sw] = 'expired';
+                                t.baseInterest = Math.max(5, (t.baseInterest || 5) - 2);
+                                t.currentInterest = Math.min(t.currentInterest, t.baseInterest);
+                            }
+                            delete t.subStart[sw];
+                            expiredSw.push(sw);
+                            expiredList.push(`${t.name} (${sw})`);
+                        }
+                    }
+                });
+            }
+            return { interestEarned, appliedRate, expiredSw };
+        }
 
         /* TỰ ĐỘNG CHỐT THÁNG & BẬT POP-UP BÁO CÁO TÀI CHÍNH TOÀN MÀN HÌNH CÓ BIỂU ĐỒ */
         function autoSettleRound() {
             const finishedMonth = curRound;
             let reportData = [];
+            const expiredSubscriptions = [];
 
             teams.forEach(t => {
                 const prevMoney = t.money;
-                const interestEarned = Math.round(t.money * (t.currentInterest / 100));
-                t.money += interestEarned;
+                const { interestEarned, appliedRate, expiredSw } = settleSingleEntityRound(t, finishedMonth, expiredSubscriptions);
                 const totalGrowthPercent = Math.round(((t.money - 1000) / 1000) * 100);
-
-                // Tăng số tháng nằm vùng của bom mã độc nếu tổ đang nhiễm crack
-                if (t.infected) {
-                    t.crackTurnsActive = (t.crackTurnsActive || 0) + 1;
-                }
-
-                // Lưu lịch sử tài chính từng tháng
-                if (!t.history) t.history = [{ month: 0, money: 1000 }];
-                t.history.push({ month: finishedMonth, money: t.money });
 
                 reportData.push({
                     name: t.name,
@@ -4015,28 +4468,20 @@
                     icon: t.icon,
                     prevMoney,
                     interestEarned,
-                    interestRate: t.currentInterest,
+                    interestRate: appliedRate,
                     newMoney: t.money,
-                    totalGrowthPercent
+                    totalGrowthPercent,
+                    expiredSw
                 });
-
-                // Reset lãi suất về lãi suất cơ bản
-                t.currentInterest = t.baseInterest;
-
-                // Chu kỳ thuê bao 2 tháng: hết tháng kế tiếp sau tháng mua thì hết hạn
-                if (t.softwareLevels) {
-                    if (!t.subStart) t.subStart = {};
-                    Object.entries(SUBSCRIPTIONS).forEach(([sw, cfg]) => {
-                        if ((t.softwareLevels[sw] || 0) >= cfg.threshold) {
-                            const start = t.subStart[sw];
-                            if (start === undefined || finishedMonth - start >= 1) {
-                                t.softwareLevels[sw] = cfg.resetTo;
-                                delete t.subStart[sw];
-                            }
-                        }
-                    });
-                }
             });
+
+            if (botEnabled && botTeam) {
+                settleSingleEntityRound(botTeam, finishedMonth, expiredSubscriptions);
+            }
+
+            if (expiredSubscriptions.length > 0) {
+                logTrade(`🔴 HẾT HẠN THUÊ BAO SAU 2 THÁNG: ${expiredSubscriptions.join(', ')} đã hết hạn gói thuê bao và cần gia hạn lại!`);
+            }
 
             if (finishedMonth >= maxRounds) {
                 curRound = maxRounds;
@@ -4077,6 +4522,7 @@
                             `<span class="growth-pill down">📉 ${r.totalGrowthPercent}% SO VỚI BAN ĐẦU</span>`
                         }
                     </div>
+                    ${r.expiredSw && r.expiredSw.length ? `<div style="margin-top:6px; font-size:0.8rem; font-weight:800; color:#fca5a5; background:rgba(220,38,38,0.22); padding:3px 8px; border-radius:6px">🔴 Hết hạn thuê bao: ${esc(r.expiredSw.join(', '))}</div>` : ''}
                 </div>
             `).join('');
 
@@ -4126,12 +4572,17 @@
             const legBox = $(targetLegendId);
             if (!wrap || !teams.length) return;
 
+            const chartSeries = [...teams];
+            if (botEnabled && botTeam) {
+                chartSeries.push(botTeam);
+            }
+
             // Render Legends
             if (legBox) {
-                legBox.innerHTML = teams.map(t => `
+                legBox.innerHTML = chartSeries.map(t => `
                     <div class="chart-legend-item">
-                        <span class="chart-legend-color" style="background:${t.color}"></span>
-                        <span>${esc(t.name)} (${esc(t.corpName)})</span>
+                        <span class="chart-legend-color" style="background:${t.color}; ${t.isBot ? 'border:1px dashed #fff;' : ''}"></span>
+                        <span>${t.isBot ? '🤖 ' : ''}${esc(t.name)} (${esc(t.corpName)})</span>
                     </div>
                 `).join('');
             }
@@ -4140,7 +4591,7 @@
             let maxM = 0;
             let maxVal = 1200;
             let minVal = 0;
-            teams.forEach(t => {
+            chartSeries.forEach(t => {
                 const hist = t.history || [{ month: 0, money: 1000 }];
                 hist.forEach(h => {
                     if (h.month > maxM) maxM = h.month;
@@ -4176,11 +4627,12 @@
                 svg += `<text x="${x}" y="${padT + chartH + 20}" fill="#94a3b8" font-size="12" font-weight="800" text-anchor="middle">${m === 0 ? 'Khởi nghiệp' : 'Tháng ' + m}</text>`;
             }
 
-            // Lines for each team (Clean single smooth paths without cluttered dots or dollar text)
-            teams.forEach(t => {
+            // Lines for each team (Bot uses dashed line to distinguish from competing student teams)
+            chartSeries.forEach(t => {
                 const hist = t.history || [{ month: 0, money: 1000 }];
                 const points = hist.map(h => `${getX(h.month)},${getY(h.money)}`).join(' ');
-                svg += `<polyline points="${points}" fill="none" stroke="${t.color}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />`;
+                const dashAttr = t.isBot ? 'stroke-dasharray="7,5" opacity="0.85"' : '';
+                svg += `<polyline points="${points}" fill="none" stroke="${t.color}" stroke-width="${t.isBot ? 3.5 : 4.5}" ${dashAttr} stroke-linecap="round" stroke-linejoin="round" />`;
             });
 
             svg += `</svg>`;
@@ -4282,16 +4734,21 @@
         }
 
         /* ================= 9. VẼ DANH SÁCH TỔ (SIDEBAR) & SỬA ĐIỂM THỦ CÔNG ================= */
+        function renderInventoryChipsHtml(team) {
+            if (!team.inventory || team.inventory.length === 0) {
+                return `<span style="font-size:0.75rem; color:#94a3b8; font-style:italic">Chưa mua phần mềm ngoài</span>`;
+            }
+            return team.inventory.map(sw => {
+                const statusObj = getSoftwareStatusDisplay(team, sw);
+                const chipClass = statusObj.isCrack ? 'crack' : (statusObj.isExpired ? 'expired' : 'owned');
+                return `<span class="inv-chip ${chipClass}">${getSoftwareMiniIcon(sw)}<b>${esc(sw)}</b><span class="inv-chip-badge">${statusObj.label}</span></span>`;
+            }).join('');
+        }
+
         function drawTeams() {
             const box = $('#teamsListContainer');
             box.innerHTML = teams.map((t, idx) => {
-                const invHtml = (!t.inventory || t.inventory.length === 0)
-                    ? `<span style="font-size:0.75rem; color:#94a3b8; font-style:italic">Chưa mua phần mềm ngoài</span>`
-                    : t.inventory.map(sw => {
-                        const statusObj = getSoftwareStatusDisplay(t, sw);
-                        const chipClass = statusObj.isCrack ? 'crack' : 'owned';
-                        return `<span class="inv-chip ${chipClass}">${getSoftwareMiniIcon(sw)}<b>${esc(sw)}</b><span class="inv-chip-badge">${statusObj.label}</span></span>`;
-                    }).join('');
+                const invHtml = renderInventoryChipsHtml(t);
 
                 const corpDisplay = t.revealed ? esc(t.corpName) : 'Chờ bốc thăm';
                 const corpTagClass = t.revealed ? t.corpType : 'free';
@@ -4326,6 +4783,36 @@
                     </div>
                 `;
             }).join('');
+
+            const botBox = $('#botTeamContainer');
+            if (botBox) {
+                if (botEnabled && botTeam) {
+                    botBox.innerHTML = `
+                        <div class="bot-team-card" title="Công ty Ảo tự động mua / không cài / cài lậu để cân bằng vốn các tổ">
+                            <div class="team-header-row">
+                                <span class="team-name" style="color:#0f766e; font-size:1rem">
+                                    <span>🤖</span> ${esc(botTeam.name)}
+                                </span>
+                                <span style="font-size:.72rem; font-weight:900; background:#ccfbf1; color:#0f766e; padding:2px 8px; border-radius:6px">
+                                    AI TỰ ĐỘNG
+                                </span>
+                            </div>
+                            <div class="team-score-row" style="align-items:center; background:#fff;">
+                                <span class="team-money" style="font-size:1.2rem; color:#0f766e">$${botTeam.money.toLocaleString()}</span>
+                                <span class="team-rate">Lãi: <b>${formatInterest(botTeam.currentInterest)}</b></span>
+                            </div>
+                            <div class="team-inventory">
+                                ${renderInventoryChipsHtml(botTeam)}
+                            </div>
+                            <div style="font-size:0.75rem; font-weight:700; color:#0f766e">
+                                ⚡ Tự động giao dịch cuối mỗi tháng (Không tranh cúp)
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    botBox.innerHTML = '';
+                }
+            }
 
             $$('#teamsListContainer [data-pen]').forEach(b => {
                 b.onclick = (e) => {
@@ -4514,6 +5001,123 @@
             renderConsolidationQuiz();
         };
 
+        function auditSingleTeam(t) {
+            const isCurrentlyInfected = (t.infectedSoftwares && t.infectedSoftwares.length > 0) || t.infected;
+            if (isCurrentlyInfected) {
+                const penalty = Math.round(t.money * 0.6);
+                t.money = Math.max(0, t.money - penalty);
+                const swNames = (t.infectedSoftwares && t.infectedSoftwares.length > 0) ? t.infectedSoftwares.join(', ') : 'Bản crack VIP';
+                t.auditResult = { type: 'penalty', penalty, softwares: [...(t.infectedSoftwares || [])] };
+                logTrade(`🚨 THANH TRA TOÀN QUỐC: ${t.name} bị xử phạt -$${penalty.toLocaleString()} (60% tài sản) do cố tình sử dụng phần mềm lậu [${swNames}] không hoàn lương!`);
+                recordLedgerTrade(
+                    'THANH TRA BẢN QUYỀN',
+                    t.name,
+                    t.corpName,
+                    'ĐOÀN THANH TRA LIÊN NGÀNH',
+                    'XỬ PHẠT VI PHẠM BẢN QUYỀN',
+                    `Phạt 60% tài sản do xài lậu [${swNames}]`,
+                    -penalty,
+                    t.money,
+                    0,
+                    0,
+                    'Tịch thu 60% tài sản · Xóa sổ phần mềm lậu',
+                    'trap'
+                );
+            } else if (t.hadPiracyRecord || t.hasDetonated) {
+                const clawback = Math.round(t.money * 0.35);
+                t.money = Math.max(0, t.money - clawback);
+                t.auditResult = {
+                    type: 'reformed',
+                    penalty: clawback,
+                    reason: t.hasDetonated
+                        ? 'Đã từng chịu thảm họa mã độc tống tiền ở tháng trước do xài lậu'
+                        : 'Từng có tiền án xài lậu thu lợi bất chính quá khứ'
+                };
+                logTrade(`⚖️ THANH TRA TOÀN QUỐC: ${t.name} bị truy thu -$${clawback.toLocaleString()} (35% tài sản) do từng có tiền án sử dụng phần mềm lậu thu lợi bất chính!`);
+                recordLedgerTrade(
+                    'THANH TRA BẢN QUYỀN',
+                    t.name,
+                    t.corpName,
+                    'ĐOÀN THANH TRA LIÊN NGÀNH',
+                    'TRUY THU LỢI NHUẬN BẤT CHÍNH',
+                    'Truy thu 35% tài sản do từng vi phạm bản quyền quá khứ',
+                    -clawback,
+                    t.money,
+                    0,
+                    0,
+                    'Truy thu 35% tài sản',
+                    'trap'
+                );
+            } else {
+                t.money += 500;
+                t.auditResult = { type: 'reward', bonus: 500 };
+                logTrade(`👑 THANH TRA TOÀN QUỐC: ${t.name} được vinh danh Doanh nghiệp trung thực & an toàn tuyệt đối! Thưởng +$500!`);
+                recordLedgerTrade(
+                    'THANH TRA BẢN QUYỀN',
+                    t.name,
+                    t.corpName,
+                    'HIỆP HỘI BẢN QUYỀN',
+                    'VINH DANH DOANH NGHIỆP TRUNG THỰC',
+                    'Thưởng $500 Doanh nghiệp kiểu mẫu tuân thủ bản quyền',
+                    500,
+                    t.money,
+                    0,
+                    0,
+                    'Thưởng +$500',
+                    'buy'
+                );
+            }
+        }
+
+        function renderAuditResultCard(t) {
+            const res = t.auditResult || { type: 'reward', bonus: 500 };
+            const botBadge = t.isBot ? ' <span style="font-size:0.75rem; background:#ccfbf1; color:#0f766e; padding:2px 8px; border-radius:6px; margin-left:6px">AI THỊ TRƯỜNG</span>' : '';
+            if (res.type === 'penalty') {
+                const swNames = (res.softwares && res.softwares.length > 0) ? res.softwares.join(', ') : 'Bản crack VIP';
+                return `
+                    <div style="background:#fee2e2; border:2px solid #dc2626; border-radius:12px; padding:14px; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <span style="font-weight:900; font-size:1.2rem; color:#991b1b">❌ ${esc(t.name)} (${esc(t.corpName)}): PHÁT HIỆN DÙNG PHẦN MỀM LẬU!${botBadge}</span>
+                            <div style="font-size:.95rem; font-weight:700; color:#b91c1c; margin-top:4px">
+                                Các phần mềm bẻ khóa chưa xử lý: <b>${esc(swNames)}</b> · Tịch thu 60% tài sản & xóa sổ phần mềm lậu!
+                            </div>
+                        </div>
+                        <span style="font-weight:900; font-size:1.25rem; color:#dc2626; background:#fff; padding:6px 14px; border-radius:8px">
+                            PHẠT -$${(res.penalty || 0).toLocaleString()}
+                        </span>
+                    </div>
+                `;
+            }
+            if (res.type === 'reformed') {
+                return `
+                    <div style="background:#fffbeb; border:2px solid #f59e0b; border-radius:12px; padding:14px; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <span style="font-weight:900; font-size:1.2rem; color:#b45309">⚠️ ${esc(t.name)} (${esc(t.corpName)}): TỪNG CÓ TIỀN ÁN XÀI LẬU!${botBadge}</span>
+                            <div style="font-size:.95rem; font-weight:700; color:#92400e; margin-top:4px">
+                                ${esc(res.reason || 'Từng sử dụng phần mềm lậu thu lợi bất chính')} · Đoàn thanh tra ra quyết định: <b>TRUY THU 35% TÀI SẢN BẤT CHÍNH</b>${t.isBot ? '' : ' & xóa tư cách Quán Quân'}!
+                            </div>
+                        </div>
+                        <span style="font-weight:900; font-size:1.2rem; color:#b45309; background:#fff; padding:6px 14px; border-radius:8px">
+                            TRUY THU -$${(res.penalty || 0).toLocaleString()}
+                        </span>
+                    </div>
+                `;
+            }
+            return `
+                <div style="background:#dcfce7; border:2px solid #16a34a; border-radius:12px; padding:14px; display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <span style="font-weight:900; font-size:1.2rem; color:#14532d">👑 ${esc(t.name)} (${esc(t.corpName)}): DOANH NGHIỆP TRUNG THỰC & TIÊU BIỂU!${botBadge}</span>
+                        <div style="font-size:.95rem; font-weight:700; color:#15803d; margin-top:4px">
+                            100% phần mềm có bản quyền chính hãng từ đầu · Máy tính sạch virus tuyệt đối, xứng đáng là tấm gương công nghệ!
+                        </div>
+                    </div>
+                    <span style="font-weight:900; font-size:1.25rem; color:#15803d; background:#fff; padding:6px 14px; border-radius:8px">
+                        THƯỞNG +$${(res.bonus || 500).toLocaleString()}
+                    </span>
+                </div>
+            `;
+        }
+
         // KÍCH HOẠT THANH TRA BẢN QUYỀN TOÀN QUỐC
         function triggerAuditingProcess() {
             const modal = $('#auditModal');
@@ -4521,129 +5125,18 @@
 
             if (!isAudited) {
                 isAudited = true;
-                teams.forEach(t => {
-                    const isCurrentlyInfected = (t.infectedSoftwares && t.infectedSoftwares.length > 0) || t.infected;
-                    if (isCurrentlyInfected) {
-                        // 1. Tổ xài lậu ngoan cố (bom chưa gỡ): Phạt tịch thu -60% tài sản
-                        const penalty = Math.round(t.money * 0.6);
-                        t.money = Math.max(0, t.money - penalty);
-                        const swNames = (t.infectedSoftwares && t.infectedSoftwares.length > 0) ? t.infectedSoftwares.join(', ') : 'Bản crack VIP';
-                        t.auditResult = { type: 'penalty', penalty, softwares: [...(t.infectedSoftwares || [])] };
-                        logTrade(`🚨 THANH TRA TOÀN QUỐC: ${t.name} bị xử phạt -$${penalty.toLocaleString()} (60% tài sản) do cố tình sử dụng phần mềm lậu [${swNames}] không hoàn lương!`);
-                        recordLedgerTrade(
-                            'THANH TRA BẢN QUYỀN',
-                            t.name,
-                            t.corpName,
-                            'ĐOÀN THANH TRA LIÊN NGÀNH',
-                            'XỬ PHẠT VI PHẠM BẢN QUYỀN',
-                            `Phạt 60% tài sản do xài lậu [${swNames}]`,
-                            -penalty,
-                            t.money,
-                            0,
-                            0,
-                            'Tịch thu 60% tài sản · Xóa sổ phần mềm lậu',
-                            'trap'
-                        );
-                    } else if (t.hadPiracyRecord || t.hasDetonated) {
-                        // 2. Tổ từng xài lậu nhưng đã mua bản quyền khắc phục (hoàn lương) hoặc đã nổ bom:
-                        // Phạt truy thu 35% tài sản do thu lợi bất chính từ bản crack quá khứ
-                        const clawback = Math.round(t.money * 0.35);
-                        t.money = Math.max(0, t.money - clawback);
-                        t.auditResult = {
-                            type: 'reformed',
-                            penalty: clawback,
-                            reason: t.hasDetonated
-                                ? 'Đã từng chịu thảm họa mã độc tống tiền ở tháng trước do xài lậu'
-                                : 'Từng có tiền án xài lậu thu lợi bất chính quá khứ'
-                        };
-                        logTrade(`⚖️ THANH TRA TOÀN QUỐC: ${t.name} bị truy thu -$${clawback.toLocaleString()} (35% tài sản) do từng có tiền án sử dụng phần mềm lậu thu lợi bất chính!`);
-                        recordLedgerTrade(
-                            'THANH TRA BẢN QUYỀN',
-                            t.name,
-                            t.corpName,
-                            'ĐOÀN THANH TRA LIÊN NGÀNH',
-                            'TRUY THU LỢI NHUẬN BẤT CHÍNH',
-                            'Truy thu 35% tài sản do từng vi phạm bản quyền quá khứ',
-                            -clawback,
-                            t.money,
-                            0,
-                            0,
-                            'Truy thu 35% tài sản',
-                            'trap'
-                        );
-                    } else {
-                        // 3. Tổ 100% trong sạch từ đầu: Thưởng +$500 Doanh nghiệp uy tín tiêu biểu
-                        t.money += 500;
-                        t.auditResult = { type: 'reward', bonus: 500 };
-                        logTrade(`👑 THANH TRA TOÀN QUỐC: ${t.name} được vinh danh Doanh nghiệp trung thực & an toàn tuyệt đối! Thưởng +$500!`);
-                        recordLedgerTrade(
-                            'THANH TRA BẢN QUYỀN',
-                            t.name,
-                            t.corpName,
-                            'HIỆP HỘI BẢN QUYỀN',
-                            'VINH DANH DOANH NGHIỆP TRUNG THỰC',
-                            'Thưởng $500 Doanh nghiệp kiểu mẫu tuân thủ bản quyền',
-                            500,
-                            t.money,
-                            0,
-                            0,
-                            'Thưởng +$500',
-                            'buy'
-                        );
-                    }
-                });
+                teams.forEach(auditSingleTeam);
+                if (botEnabled && botTeam) {
+                    auditSingleTeam(botTeam);
+                }
                 drawTeams();
                 saveState();
             }
 
-            let auditHtml = '';
-            teams.forEach(t => {
-                const res = t.auditResult || { type: 'reward', bonus: 500 };
-                if (res.type === 'penalty') {
-                    const swNames = (res.softwares && res.softwares.length > 0) ? res.softwares.join(', ') : 'Bản crack VIP';
-                    auditHtml += `
-                        <div style="background:#fee2e2; border:2px solid #dc2626; border-radius:12px; padding:14px; display:flex; justify-content:space-between; align-items:center;">
-                            <div>
-                                <span style="font-weight:900; font-size:1.2rem; color:#991b1b">❌ ${esc(t.name)} (${esc(t.corpName)}): PHÁT HIỆN DÙNG PHẦN MỀM LẬU!</span>
-                                <div style="font-size:.95rem; font-weight:700; color:#b91c1c; margin-top:4px">
-                                    Các phần mềm bẻ khóa chưa xử lý: <b>${esc(swNames)}</b> · Tịch thu 60% tài sản & xóa sổ phần mềm lậu!
-                                </div>
-                            </div>
-                            <span style="font-weight:900; font-size:1.25rem; color:#dc2626; background:#fff; padding:6px 14px; border-radius:8px">
-                                PHẠT -$${(res.penalty || 0).toLocaleString()}
-                            </span>
-                        </div>
-                    `;
-                } else if (res.type === 'reformed') {
-                    auditHtml += `
-                        <div style="background:#fffbeb; border:2px solid #f59e0b; border-radius:12px; padding:14px; display:flex; justify-content:space-between; align-items:center;">
-                            <div>
-                                <span style="font-weight:900; font-size:1.2rem; color:#b45309">⚠️ ${esc(t.name)} (${esc(t.corpName)}): TỪNG CÓ TIỀN ÁN XÀI LẬU!</span>
-                                <div style="font-size:.95rem; font-weight:700; color:#92400e; margin-top:4px">
-                                    ${esc(res.reason || 'Từng sử dụng phần mềm lậu thu lợi bất chính')} · Đoàn thanh tra ra quyết định: <b>TRUY THU 35% TÀI SẢN BẤT CHÍNH</b> & xóa tư cách Quán Quân!
-                                </div>
-                            </div>
-                            <span style="font-weight:900; font-size:1.2rem; color:#b45309; background:#fff; padding:6px 14px; border-radius:8px">
-                                TRUY THU -$${(res.penalty || 0).toLocaleString()}
-                            </span>
-                        </div>
-                    `;
-                } else {
-                    auditHtml += `
-                        <div style="background:#dcfce7; border:2px solid #16a34a; border-radius:12px; padding:14px; display:flex; justify-content:space-between; align-items:center;">
-                            <div>
-                                <span style="font-weight:900; font-size:1.2rem; color:#14532d">👑 ${esc(t.name)} (${esc(t.corpName)}): DOANH NGHIỆP TRUNG THỰC & TIÊU BIỂU!</span>
-                                <div style="font-size:.95rem; font-weight:700; color:#15803d; margin-top:4px">
-                                    100% phần mềm có bản quyền chính hãng từ đầu · Máy tính sạch virus tuyệt đối, xứng đáng là tấm gương công nghệ!
-                                </div>
-                            </div>
-                            <span style="font-weight:900; font-size:1.25rem; color:#15803d; background:#fff; padding:6px 14px; border-radius:8px">
-                                THƯỞNG +$${(res.bonus || 500).toLocaleString()}
-                            </span>
-                        </div>
-                    `;
-                }
-            });
+            let auditHtml = teams.map(renderAuditResultCard).join('');
+            if (botEnabled && botTeam) {
+                auditHtml += renderAuditResultCard(botTeam);
+            }
 
             list.innerHTML = auditHtml;
             modal.style.display = 'flex';
@@ -4867,10 +5360,11 @@
                 renderFundQuiz();
             }
             if (idx === 3) {
-                if (curRound >= 6 && roundTurnsPlayed >= teams.length) {
+                const isSeasonFinished = curRound >= maxRounds && teams.every(t => (t.history || []).some(h => h.month === maxRounds));
+                if (isSeasonFinished || (curRound >= maxRounds && roundTurnsPlayed >= teams.length)) {
                     updateArena();
                     if (typeof window.toast === 'function') {
-                        window.toast('🏁 Thương trường 6 tháng đã hoàn tất! Vui lòng sang tab 4 để Thanh tra Bản quyền.', 3500, '#2563eb');
+                        window.toast(`🏁 Thương trường ${maxRounds} tháng đã hoàn tất! Vui lòng sang tab 4 để Thanh tra Bản quyền.`, 3500, '#2563eb');
                     }
                 } else if (!curTargetCorp) {
                     startAutoGachaForCustomer();
