@@ -20,6 +20,7 @@ Mọi mã nguồn do AI sinh ra hoặc chỉnh sửa BẮT BUỘC phải tuân t
   * Hiệu ứng pháo hoa Confetti: Dùng Canvas HTML5 nội bộ (tham khảo mẫu Khối 2 Tiết 09).
   * Âm thanh (SFX): Dùng 100% Web Audio API synthesizer sinh sóng âm, không dùng file `.mp3` ngoài.
   * Font chữ (Baloo 2, Nunito, Quicksand, Be Vietnam Pro): Lưu trữ 100% offline file `.woff2` tại `assets/fonts/` và nạp qua `shared/css/core.css`. Tuyệt đối không dùng CDN font ngoài và không để thiếu font làm rơi về font mặc định Segoe UI.
+  * Sinh & Chấm tệp Office (`.docx`, `.pptx` offline): BẮT BUỘC kế thừa bộ lõi dùng chung **`shared/js/ooxml-core.js`** (`window.OoxmlCore` — gồm `SimpleZipBuilder`, `SimpleZipReader`, `classifyColorGroup`, `setupOfficeDropzone`) nạp **trước** `shared/js/docx-grader.js` hoặc `shared/js/pptx-grader.js`. Tuyệt đối không copy-paste lại mã nguồn ZIP/Color/Dropzone giữa các module.
 
 ### 2. An toàn & Chống mất dữ liệu (`prevent-reload`) & Ngoại lệ Hard Reload cho Giáo viên
 * Mọi file HTML của tiết học bắt buộc phải nhúng file bảo vệ trong thẻ `<head>`:
@@ -386,6 +387,9 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
 * **6. Nghệ thuật Khẩu lệnh Sư phạm Dứt khoát (Decisive Classroom Directives):**
   * **Mục đích:** Thiết lập kỷ luật tích cực và sự tập trung cao độ trong phòng máy.
   * **Quy chuẩn:** Giáo viên là người làm chủ và điều phối nhịp độ. Khẩu lệnh đưa ra phải ngắn gọn, mang tính định hướng hành động dứt khoát (*"Hành động + Đối tượng + Thời điểm"*). Tuyệt đối tránh các câu hỏi đuôi do dự, hỏi ngược nước đôi ("phải không?"). Nội dung hiển thị trên slide phải là các câu khẳng định chuẩn xác, truyền cảm hứng.
+* **7. Không Đếm Ngược / Trừ Điểm Tốc Độ Khi Vừa Làm Vừa Học Thao Tác:**
+  * **Phạm vi áp dụng:** Các chặng thực hành làm quen thao tác phần mềm mới (Word, PowerPoint, Scratch... đặc biệt ở Khối 3–4).
+  * **Quy chuẩn:** Khi học sinh đang ở giai đoạn **vừa làm vừa học thao tác**, **TUYỆT ĐỐI KHÔNG** đặt đồng hồ đếm ngược hay trừ điểm theo thời gian ở các chặng thực hành (chỉ dùng cơ chế tính điểm tốc độ ở các đấu trường thuần túy khi học sinh đã thành thạo kỹ năng). Điểm thưởng từng chặng nên cố định để học sinh bình tĩnh thực hiện đúng quy trình.
 
 ### 19. Quy Chuẩn Dàn Dựng Bàn Phím Máy Tính Ảo Chuẩn Công Thái Học (Realistic ANSI Keyboard Layout)
 * **Phạm vi áp dụng:** Bất kỳ bài học nào (đặc biệt Khối 1, 2, 3 làm quen bàn phím, gõ 10 ngón, nhận diện các hàng phím) hoặc mini-game luyện gõ phím có giao diện bàn phím mô phỏng trên HTML/CSS.
@@ -505,7 +509,8 @@ Trước khi gửi phản hồi hoàn thành cho Giáo viên, AI phải tự rà
 - [ ] Có câu chuyển tiếp logic, mượt mà giữa các hoạt động/chặng trong bài chưa?
 - [ ] Trang ghi bài vào vở có nền trắng tinh khiết, chữ đủ to cho học sinh cuối lớp và có nút toàn màn hình (`⛶`) không?
 - [ ] Ghi bài đúng 1 lần duy nhất ở đầu giờ (Tiết 1 tóm gọn 1-2 câu ngắn, Tiết 2+ chỉ ghi tựa bài; tuyệt đối KHÔNG bắt chép lắt nhắt nhiều chặng để dành tối đa thời gian thực hành máy tính)?
-- [ ] TUYỆT ĐỐI KHÔNG có đồng hồ đếm ngược (Timer) ở phần chép bài? Nội dung chép có chắt lọc từ khóa tối giản chưa?
+- [ ] TUYỆT ĐỐI KHÔNG có đồng hồ đếm ngược (Timer) ở phần chép bài và ở các chặng thực hành vừa làm vừa học thao tác mới? Nội dung chép có chắt lọc từ khóa tối giản chưa?
+- [ ] Nếu bài có sinh/chấm tệp `.docx` hoặc `.pptx`: Đã nạp `shared/js/ooxml-core.js` trước `docx-grader.js` / `pptx-grader.js` để dùng chung lõi ZIP/Color/Dropzone (DRY) chưa?
 - [ ] Có badge đối chiếu tài liệu Sách giáo khoa (`📖 SGK Trang...`) ở các nội dung chi tiết không?
 - [ ] Khái niệm trừu tượng/kỹ năng có được trực quan hóa gần gũi với lứa tuổi (so sánh đời sống, mã màu, làm mẫu) thay vì số liệu khô khan không?
 - [ ] Nếu có bàn phím ảo: Đã canh đều phẳng 2 bên mép và đúng độ thụt hàng công thái học ANSI (Q thụt so với 1, A thụt so với Q, Z thụt so với A) chưa?

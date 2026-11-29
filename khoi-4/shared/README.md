@@ -35,6 +35,8 @@ khoi-4/
    - `window.toast(message, duration, background)` & `window.showToast(message, type)`.
    - `window.uploadCsvToDrive(data, fileName)` (và alias `window.uploadExcelToDrive`).
    - `window.getClassStudents(classId, '4_1')` & `../../assets/data/students_all_2026_2027.js`.
+3. **Bộ Sinh & Chấm Tệp Office Offline (`../../shared/js/ooxml-core.js` + `../../shared/js/pptx-grader.js`):**
+   - Nạp `ooxml-core.js` trước `pptx-grader.js` để dùng chung lõi ZIP/Color/XML/Dropzone (tránh lặp code với `docx-grader.js`).
 
 ---
 
@@ -64,7 +66,7 @@ khoi-4/
    - Nền trắng tinh khiết (`#ffffff`), chữ siêu to nhìn rõ từ cự ly 8–10m cuối lớp.
    - Chỉ ghi: Thứ ngày Tiếng Việt tự động (`updateVietnameseDate()`) + Môn: *Tin học 4* + *Tên bài*.
    - **Ghi chép tối giản:** Chắt lọc 1–2 công thức hành động cốt lõi, không bắt chép dài làm mất giờ thực hành máy tính.
-   - **TUYỆT ĐỐI CẤM Đồng hồ đếm ngược (Timer) khi chép bài:** Tránh áp lực thời gian khiến học sinh hoảng loạn.
+   - **TUYỆT ĐỐI CẤM Đồng hồ đếm ngược (Timer) khi chép bài và ở các chặng thực hành vừa làm vừa học thao tác:** Tránh áp lực thời gian khiến học sinh lớp 4 hoảng loạn; điểm thưởng từng chặng nên cố định.
    - **Chuẩn Fullscreen Pop-up Modal:** 1 nút Zoom phóng to che kín 100% màn hình TV (`100vw x 100vh`) và chỉ 1 nút tắt `✖ Thu nhỏ (Esc)` ở góc trên bên phải.
 3. **Tương tác 100% Không Đạo Cụ (Zero-Prop):**
    - Biểu quyết tập thể bằng cử chỉ tay (1-2-3-4 ngón tay tương ứng ABCD, hai tay chữ X / vòng tay chữ O, Like / Thả tim).
