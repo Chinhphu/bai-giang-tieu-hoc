@@ -3256,7 +3256,7 @@
             const existingIdx = sessionResults[chosenTier].findIndex(r => r.name === currentRacer);
             if (existingIdx >= 0) sessionResults[chosenTier][existingIdx] = record;
             else sessionResults[chosenTier].push(record);
-            sessionResults[chosenTier].sort((a, b) => parseFloat(a.finalTime) - parseFloat(b.finalTime));
+            sortTierResults(sessionResults[chosenTier]);
 
             updateTierOpponentCounts();
             renderTriLeaderboard();
@@ -3325,7 +3325,7 @@
                     found.penalty = studentPenalties[studentName] || 0;
                     found.finalTime = Math.max(0.5, parseFloat(found.rawTime) + found.penalty).toFixed(2);
                     found.wpm = Math.max(1, Math.round((((found.keysLength || 8) / 5) / found.finalTime) * 60));
-                    sessionResults[tier].sort((a, b) => parseFloat(a.finalTime) - parseFloat(b.finalTime));
+                    sortTierResults(sessionResults[tier]);
                 }
                 (ghostPoolByTier[tier] || []).forEach(g => {
                     if (g.name === studentName && found) {
@@ -3378,6 +3378,17 @@
         }
 
         // ================= BẢNG VINH DANH =================
+        function sortTierResults(list) {
+            if (!Array.isArray(list)) return list;
+            return list.sort((a, b) => {
+                const wpmDiff = (b.wpm || 0) - (a.wpm || 0);
+                if (wpmDiff !== 0) return wpmDiff;
+                const errDiff = (a.errors || 0) - (b.errors || 0);
+                if (errDiff !== 0) return errDiff;
+                return parseFloat(a.finalTime) - parseFloat(b.finalTime);
+            });
+        }
+
         function renderTriLeaderboard() {
             renderTierLead(1, 'leadT1');
             renderTierLead(2, 'leadT2');
@@ -3387,7 +3398,7 @@
         function renderTierLead(tier, elId) {
             const container = document.getElementById(elId);
             if (!container) return;
-            const list = sessionResults[tier] || [];
+            const list = sortTierResults(sessionResults[tier] || []);
 
             if (!list.length) {
                 container.innerHTML = '<div style="color:#94a3b8; font-style:italic; padding:8px 0;">Chưa có kết quả</div>';
