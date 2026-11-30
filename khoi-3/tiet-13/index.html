@@ -2028,7 +2028,7 @@
                             <div class="tcard-top">
                                 <div style="display:flex;align-items:center;gap:10px;min-width:0;">
                                     <div class="team-face-avatar" style="border-color:${vMeta.borderColor};">
-                                        ${renderHeroVisual(vMeta.expr, vMeta.borderColor, vMeta.gender, 'avatar', vMeta.epId)}
+                                        ${vMeta.hasHero ? renderHeroVisual(vMeta.expr, vMeta.borderColor, vMeta.gender, 'avatar', vMeta.epId) : '<span style="font-size:1.5rem;line-height:1;" title="Chưa gọi tên học sinh">❓</span>'}
                                     </div>
                                     <div style="min-width:0;">
                                         <div class="tcard-name">${isTurn ? '🎯' : '🚩'} ${t.name}</div>
@@ -2321,16 +2321,12 @@
                 }
                 const base = sess && typeof sess.baseScore === 'number' ? sess.baseScore : (state.startingScore || 1000);
                 const moodInfo = getMoodStats(team.score, base);
-                let expr = moodInfo.expr;
-                if (sess && sess.phase === 'story' && sess.stagePhase === 'feedback' && sess.lastChoice) {
-                    expr = sess.lastChoice.reaction;
-                } else if (sess && sess.phase === 'ending') {
-                    expr = sess.endingKey === 'e1' ? 'sparkle' : (sess.endingKey === 'e2' ? 'confident' : 'crying');
-                }
-                const gender = (sess && sess.heroName)
+                const expr = moodInfo.expr;
+                const hasHero = Boolean(sess && sess.heroName);
+                const gender = hasHero
                     ? (sess.heroGender || getStudentGender(sess.heroName))
-                    : (teamIdx % 2 === 0 ? 'Nam' : 'Nữ');
-                const heroShort = (sess && sess.heroName)
+                    : null;
+                const heroShort = hasHero
                     ? (sess.heroShortName || getStudentShortName(sess.heroName))
                     : '';
 
@@ -2342,7 +2338,7 @@
                 };
                 const styleMeta = metaMap[expr] || metaMap.confident;
                 const epId = eps[teamIdx] ? eps[teamIdx].id : '';
-                return { expr, gender, heroShort, epId, moodInfo, ...styleMeta };
+                return { expr, hasHero, gender, heroShort, epId, moodInfo, ...styleMeta };
             }
 
             function formatDialogueHtml(rawText, heroName) {
@@ -3148,7 +3144,7 @@
                             <div class="rank-left">
                                 <span class="rank-medal">${r.medal}</span>
                                 <div class="rank-face-avatar" style="border-color:${vMeta.borderColor};">
-                                    ${renderHeroVisual(vMeta.expr, vMeta.borderColor, vMeta.gender, 'avatar', vMeta.epId)}
+                                    ${vMeta.hasHero ? renderHeroVisual(vMeta.expr, vMeta.borderColor, vMeta.gender, 'avatar', vMeta.epId) : '<span style="font-size:1.6rem;line-height:1;" title="Chưa gọi tên học sinh">❓</span>'}
                                 </div>
                                 <span class="rank-badge">${r.badgeText}</span>
                             </div>
