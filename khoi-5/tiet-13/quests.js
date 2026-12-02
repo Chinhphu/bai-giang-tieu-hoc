@@ -726,118 +726,12 @@ ${parasXml}
   }
 
   function downloadSampleEarthImage(filename = 'hinh-tre-em.png') {
-    const canvas = document.createElement('canvas');
-    canvas.width = 560;
-    canvas.height = 560;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Background sky glow
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 560, 560);
-    const halo = ctx.createRadialGradient(280, 280, 120, 280, 280, 260);
-    halo.addColorStop(0, '#e0f2fe');
-    halo.addColorStop(1, '#ffffff');
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(280, 280, 260, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Earth ocean
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(280, 280, 142, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = '#0284c7';
-    ctx.stroke();
-
-    // Continents
-    ctx.fillStyle = '#4ade80';
-    ctx.beginPath();
-    ctx.ellipse(230, 240, 52, 34, -0.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(335, 295, 58, 42, 0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(245, 345, 36, 22, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 8 happy children around the globe
-    const shirtColors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#f97316'];
-    const hairColors = ['#1e293b', '#78350f', '#f59e0b', '#0f172a', '#92400e', '#451a03', '#1e293b', '#7c2d12'];
-    for (let i = 0; i < 8; i++) {
-      const angle = (i * Math.PI * 2) / 8 - Math.PI / 2;
-      ctx.save();
-      ctx.translate(280, 280);
-      ctx.rotate(angle);
-
-      // Legs standing on Earth
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(-8, -142);
-      ctx.lineTo(-10, -166);
-      ctx.moveTo(8, -142);
-      ctx.lineTo(10, -166);
-      ctx.stroke();
-
-      // Body / Shirt
-      ctx.fillStyle = shirtColors[i % shirtColors.length];
-      ctx.beginPath();
-      ctx.roundRect(-16, -200, 32, 36, 10);
-      ctx.fill();
-
-      // Arms raised happily
-      ctx.strokeStyle = '#fdba74';
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-16, -190);
-      ctx.lineTo(-34, -208);
-      ctx.moveTo(16, -190);
-      ctx.lineTo(34, -208);
-      ctx.stroke();
-
-      // Head
-      ctx.fillStyle = '#fed7aa';
-      ctx.beginPath();
-      ctx.arc(0, -218, 20, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Hair arc
-      ctx.fillStyle = hairColors[i % hairColors.length];
-      ctx.beginPath();
-      ctx.arc(0, -222, 20, Math.PI, Math.PI * 2);
-      ctx.fill();
-
-      // Eyes & Smile
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(-6, -218, 2.5, 0, Math.PI * 2);
-      ctx.arc(6, -218, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(0, -214, 7, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    canvas.toBlob(blob => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 2500);
-    }, 'image/png');
+    const a = document.createElement('a');
+    a.href = '../../assets/images/minh-hoa/hinh-tre-em.png';
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   }
 
   window.Bai7Grader = {
