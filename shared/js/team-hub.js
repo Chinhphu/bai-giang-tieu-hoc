@@ -190,6 +190,7 @@
         clientId: getOrCreateClientId(),
         lessonKey: '',
         lessonTitle: '',
+        storagePrefix: '',
         classId: '4_1',
         runtimeCfg: null,
         attempts: 0,
@@ -201,6 +202,7 @@
         liveItems: [],
         liveLoading: false,
         liveError: '',
+        liveFingerprint: '',
         liveFilterOnlyFail: false,
         liveViewMode: 'auto', // 'auto' | 'cards' | 'matrix'
         liveInspectClientId: null,
@@ -886,6 +888,7 @@
         readUrlRoleHints();
         hubState.lessonKey = opts.lessonKey || 'LESSON';
         hubState.lessonTitle = opts.lessonTitle || document.title;
+        if (opts.storagePrefix) hubState.storagePrefix = opts.storagePrefix;
 
         const setupCard = document.querySelector('#setup-screen .setup-card, #setup-screen .setup-box');
         if (!setupCard) return;
@@ -942,6 +945,9 @@
                     <textarea id="th-members-input" class="th-textarea" style="min-height:68px;font-size:0.96rem;" placeholder="Bấm nút xanh ở trên để chọn tên, hoặc tự gõ tên các bạn (cách nhau dấu phẩy)...">${esc(hubState.members.join(', '))}</textarea>
                 </div>
             </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+                <button type="button" id="th-setup-clear-data" style="background:transparent;border:0;color:#94a3b8;font-size:0.74rem;font-weight:700;cursor:pointer;padding:2px 4px;" title="Dành cho Giáo viên (cần mật khẩu): Xóa dữ liệu đã lưu trên trình duyệt máy này">🔒 Dọn dữ liệu máy</button>
+            </div>
         `;
 
         if (startBtn && startBtn.parentNode === setupCard) {
@@ -987,6 +993,7 @@
             }
             openGasConfigModal();
         });
+        document.getElementById('th-setup-clear-data').addEventListener('click', clearStationLocalData);
         syncSetupRoleUi();
         hubState.setupMounted = true;
     }
@@ -1084,6 +1091,31 @@
         modal.classList.add('open');
     }
 
+    function returnToSetupScreen() {
+        if (typeof window.allowPageReload === 'function') window.allowPageReload();
+        window.location.reload();
+    }
+
+    function clearStationLocalData() {
+        requestTeacherPin(() => {
+            if (!window.confirm('Xóa toàn bộ bài làm & thông tin đã lưu tạm của tiết này trên máy?')) return;
+            try {
+                const toRemove = [];
+                const prefix = hubState.storagePrefix;
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (!k || k === LS_GAS_URL_KEY || k === SS_CLIENT_ID_KEY) continue;
+                    if (k === LS_PROFILE_PREFIX + hubState.lessonKey || (prefix && k.startsWith(prefix))) {
+                        toRemove.push(k);
+                    }
+                }
+                toRemove.forEach(k => localStorage.removeItem(k));
+            } catch (_) {}
+            notify('🧹 Đã xóa dữ liệu lưu tạm trên máy này!', 'ok');
+            setTimeout(returnToSetupScreen, 350);
+        });
+    }
+
     /* ================= RUNTIME: CHẾ ĐỘ MÁY TỔ / MÁY HỌC SINH ================= */
     function initTeamRuntimeUI(cfg) {
         const topMeta = document.querySelector('.top-lesson-meta');
@@ -1118,10 +1150,18 @@
                     <button type="button" class="th-btn-csv-backup" id="th-btn-backup-csv">
                         📥 Tải file kết quả dự phòng (.csv)
                     </button>
+                    <button type="button" class="th-btn-csv-backup" id="th-btn-back-setup" style="background:#fff7ed;border-color:#fdba74;color:#9a3412;">
+                        🔄 Quay lại chọn Lớp / Tổ
+                    </button>
+                    <div style="display:flex;justify-content:flex-end;margin-top:2px;">
+                        <button type="button" id="th-btn-hidden-clear" style="background:transparent;border:0;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:pointer;padding:2px 4px;" title="Dành cho Giáo viên (cần mật khẩu): Xóa dữ liệu lưu tạm trên máy này">🔒 Dọn dữ liệu máy</button>
+                    </div>
                 </div>
             `;
             document.getElementById('th-btn-submit-work').addEventListener('click', submitStationWork);
             document.getElementById('th-btn-backup-csv').addEventListener('click', downloadBackupCsv);
+            document.getElementById('th-btn-back-setup').addEventListener('click', returnToSetupScreen);
+            document.getElementById('th-btn-hidden-clear').addEventListener('click', clearStationLocalData);
         }
         refreshStationProgress();
     }
@@ -1153,6 +1193,17 @@
         }).join('');
     }
 
+    function buildStationClientId(baseClientId, stationName) {
+        const clean = String(stationName || 'TEAM')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/gi, 'd')
+            .replace(/[^a-zA-Z0-9]+/g, '')
+            .toUpperCase()
+            .slice(0, 10) || 'TEAM';
+        return `${baseClientId}-${clean}`;
+    }
+
     async function submitStationWork() {
         if (hubState.role !== 'team' || hubState.isSubmitting || !hubState.runtimeCfg) return;
         const gasUrl = getGasUrl();
@@ -1177,15 +1228,16 @@
         }
 
         hubState.attempts += 1;
+        const submissionClientId = buildStationClientId(hubState.clientId, hubState.stationName);
         const salt = (window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.SECRET_SALT) || DEFAULT_CONFIG.SECRET_SALT;
-        const signInput = `${hubState.lessonKey}|${hubState.classId}|${hubState.clientId}|${hubState.stationName}|${totalScore}|${salt}`;
+        const signInput = `${hubState.lessonKey}|${hubState.classId}|${submissionClientId}|${hubState.stationName}|${totalScore}|${salt}`;
         const signature = await computeSha256Hex(signInput);
 
         const payload = {
             lessonKey: hubState.lessonKey,
             sessionDate: getTodayIso(),
             classId: hubState.classId,
-            clientId: hubState.clientId,
+            clientId: submissionClientId,
             stationName: hubState.stationName,
             stationType: hubState.stationType,
             members: hubState.members,
@@ -1197,6 +1249,7 @@
             details: items.map(it => ({
                 id: it.id,
                 label: it.shortLabel || it.label,
+                student: it.student || '',
                 done: !!it.done,
                 pass: !!it.pass,
                 score: Number(it.score) || 0,
@@ -1379,6 +1432,7 @@
     }
 
     async function fetchLiveSubmissions(silent) {
+        if (silent && hubState.liveLoading) return;
         const gasUrl = getGasUrl();
         if (!gasUrl) {
             hubState.liveError = 'Chưa dán link Web App (TeamHub.gs). Bấm "⚙️ Link Sheet" góc trên phải để cấu hình.';
@@ -1393,22 +1447,40 @@
         hubState.liveLoading = true;
         if (!silent) renderTeacherLiveModal();
 
+        let dataChanged = false;
         try {
             const res = await fetch(url);
             const json = await res.json();
             if (json && json.status === 'success') {
-                hubState.liveItems = Array.isArray(json.items) ? json.items : [];
+                const nextItems = Array.isArray(json.items) ? json.items : [];
+                const nextFp = nextItems.map(it => `${it.clientId}:${it.submittedAt}:${it.score}`).join('|');
+                dataChanged = nextFp !== hubState.liveFingerprint;
+                const prevLen = hubState.liveItems.length;
+                hubState.liveItems = nextItems;
+                hubState.liveFingerprint = nextFp;
                 hubState.liveError = '';
+                if (silent && dataChanged && nextItems.length > prevLen && prevLen >= 0 && hubState.runtimeInitialized) {
+                    if (nextItems.length > 0 && prevLen > 0) {
+                        notify(`📡 Có bài nộp mới (${nextItems.length} Tổ/Máy đã nộp)!`, 'info');
+                    }
+                }
             } else {
                 hubState.liveError = (json && json.message) || 'Không đọc được dữ liệu từ Google Sheet.';
+                dataChanged = true;
             }
         } catch (err) {
             hubState.liveError = `Lỗi kết nối: ${err.message}`;
+            dataChanged = true;
         } finally {
             hubState.liveLoading = false;
             const countEl = document.getElementById('th-live-count');
             if (countEl) countEl.textContent = String(hubState.liveItems.length);
-            renderTeacherLiveModal();
+            if (!silent || dataChanged) {
+                renderTeacherLiveModal();
+            }
+            if (dataChanged && hubState.runtimeCfg && typeof hubState.runtimeCfg.onLiveUpdated === 'function') {
+                hubState.runtimeCfg.onLiveUpdated(hubState.liveItems);
+            }
         }
     }
 
@@ -1447,7 +1519,7 @@
                 const rulesHtml = (target.details || []).map(d => `
                     <div style="padding:6px 8px;border-radius:8px;background:${d.pass ? '#f0fdf4' : '#fef2f2'};border:1.5px solid ${d.pass ? '#86efac' : '#fca5a5'};margin-bottom:6px;">
                         <div style="font-weight:900;font-size:0.86rem;color:${d.pass ? '#166534' : '#991b1b'};">
-                            ${d.pass ? '✅' : '❌'} ${esc(d.label)} (${d.score || 0} Xu)${d.fileName ? ` • 📎 ${esc(d.fileName)}` : ''}
+                            ${d.pass ? '✅' : '❌'} ${esc(d.label)} (${d.score || 0} Xu)${d.student ? ` · 👤 ${esc(d.student)}` : ''}${d.fileName ? ` • 📎 ${esc(d.fileName)}` : ''}
                         </div>
                         ${(d.rules || []).map(r => `<div style="font-size:0.8rem;color:#334155;margin-top:2px;">• ${esc(r)}</div>`).join('')}
                     </div>
@@ -1587,6 +1659,7 @@
             hubState.runtimeCfg = cfg || {};
             hubState.lessonKey = cfg.lessonKey || hubState.lessonKey || 'LESSON';
             hubState.classId = cfg.classId || hubState.classId || '4_1';
+            if (cfg.storagePrefix) hubState.storagePrefix = cfg.storagePrefix;
             hubState.runtimeInitialized = true;
 
             if (hubState.role === 'legacy') return;

@@ -121,9 +121,9 @@ function doPost(e) {
     var dateStr = sessionDate || Utilities.formatDate(now, Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd');
     var membersText = members.join(', ');
     var stageRatio = "'" + passedCount + '/' + totalCount;
+    var groupKey = buildGroupKey(stationType, stationName, clientId);
 
-    // Thêm dấu ' trước classId và dateStr để Google Sheets giữ nguyên chuỗi, không tự đổi sang Date
-    sheet.appendRow([
+    var rowData = [
       now,
       "'" + dateStr,
       lessonKey,
@@ -139,7 +139,15 @@ function doPost(e) {
       JSON.stringify(details),
       JSON.stringify(slidesPreview),
       signature
-    ]);
+    ];
+
+    // Nếu Tổ/Máy này đã nộp trước đó trong cùng tiết + ngày + lớp -> cập nhật đè ngay trên dòng đó (tránh rối bảng Sheet)
+    var existingRowIndex = findExistingRowIndex(sheet, dateStr, lessonKey, classId, groupKey);
+    if (existingRowIndex > 1) {
+      sheet.getRange(existingRowIndex, 1, 1, HEADER_COLUMNS.length).setValues([rowData]);
+    } else {
+      sheet.appendRow(rowData);
+    }
 
     return createJsonResponse({
       status: 'success',
@@ -218,10 +226,12 @@ function doGet(e) {
 
       var parsedDetails = safeJsonParse(row[12], []);
       var parsedPreview = safeJsonParse(row[13], []);
-      var prevCount = byClientMap[rowClientId] ? byClientMap[rowClientId].submitCount : 0;
+      var rowStationType = String(row[6] || 'team').trim();
+      var groupKey = buildGroupKey(rowStationType, rowStation, rowClientId);
+      var prevCount = byClientMap[groupKey] ? byClientMap[groupKey].submitCount : 0;
 
-      // Duyệt từ trên xuống dưới -> bản ghi sau luôn là bản nộp mới nhất của máy đó
-      byClientMap[rowClientId] = {
+      // Duyệt từ trên xuống dưới -> bản ghi sau luôn là bản nộp mới nhất của Tổ/Máy đó
+      byClientMap[groupKey] = {
         submittedAt: (rowTime instanceof Date) ? rowTime.toISOString() : String(rowTime || ''),
         displayTime: (rowTime instanceof Date)
           ? Utilities.formatDate(rowTime, Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'HH:mm:ss')
@@ -231,7 +241,7 @@ function doGet(e) {
         classId: rowClass,
         clientId: rowClientId,
         stationName: rowStation,
-        stationType: String(row[6] || 'team'),
+        stationType: rowStationType,
         members: membersList,
         score: Number(row[8]) || 0,
         passedCount: Number(ratioParts[0]) || 0,
@@ -283,6 +293,34 @@ function getOrCreateSubmissionsSheet() {
     sheet.setFrozenRows(1);
   }
   return sheet;
+}
+
+function buildGroupKey(stationType, stationName, clientId) {
+  if (String(stationType || '').trim() === 'team') {
+    return 'TEAM|' + String(stationName || '').trim().toLowerCase();
+  }
+  return 'PC|' + String(stationName || '').trim().toLowerCase() + '|' + String(clientId || '').trim();
+}
+
+function findExistingRowIndex(sheet, dateStr, lessonKey, classId, groupKey) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return -1;
+  var metaValues = sheet.getRange(2, 2, lastRow - 1, 6).getValues();
+  for (var i = 0; i < metaValues.length; i++) {
+    var r = metaValues[i];
+    var rDate = stripQuote(r[0]);
+    var rLesson = String(r[1] || '').trim();
+    var rClass = stripQuote(r[2]);
+    var rClient = String(r[3] || '').trim();
+    var rStation = String(r[4] || '').trim();
+    var rType = String(r[5] || 'team').trim();
+    if (rDate === dateStr && rLesson === lessonKey && rClass === classId) {
+      if (buildGroupKey(rType, rStation, rClient) === groupKey) {
+        return i + 2;
+      }
+    }
+  }
+  return -1;
 }
 
 function stripQuote(val) {
