@@ -19,12 +19,14 @@
     const DEFAULT_CONFIG = {
         // Dán URL Web App (/exec) sau khi triển khai backend-gas/TeamHub.gs vào đây:
         GAS_URL: 'https://script.google.com/macros/s/AKfycbzaWtcL-LkBanO6iItwWGia8118hTmiSSTF7iqfQatUAj-9SKC7zi1AHVNNJm24um3JvQ/exec',
-        SECRET_SALT: 'TieuHoc_TeamHub_Secret_2026_2027!@#'
+        SECRET_SALT: 'TieuHoc_TeamHub_Secret_2026_2027!@#',
+        TEACHER_PIN: '2002'
     };
 
     const LS_GAS_URL_KEY = 'bgtieu_hoc_teamhub_gas_url_v1';
     const LS_PROFILE_PREFIX = 'bgtieu_hoc_teamhub_profile_';
     const SS_CLIENT_ID_KEY = 'bgtieu_hoc_teamhub_client_id_v1';
+    const SS_TEACHER_UNLOCKED_KEY = 'bgtieu_hoc_teamhub_teacher_unlocked_v1';
 
     window.TEAM_HUB_CONFIG = Object.assign({}, DEFAULT_CONFIG, window.TEAM_HUB_CONFIG || {});
 
@@ -634,11 +636,87 @@
     }
 
     /* ================= GẮN CẤU HÌNH VÀO MÀN HÌNH SETUP ================= */
+    function isTeacherUnlocked() {
+        try {
+            return sessionStorage.getItem(SS_TEACHER_UNLOCKED_KEY) === '1';
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function requestTeacherPin(onSuccess) {
+        if (isTeacherUnlocked()) {
+            if (typeof onSuccess === 'function') onSuccess();
+            return;
+        }
+        const expectedPin = String((window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.TEACHER_PIN) || DEFAULT_CONFIG.TEACHER_PIN);
+        let modal = document.getElementById('th-pin-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'th-pin-modal';
+            modal.className = 'th-modal-backdrop';
+            modal.innerHTML = `
+                <div class="th-modal-box" style="max-width:420px;">
+                    <div class="th-modal-header">
+                        <strong style="font-size:1.05rem;">🔒 Xác nhận Giáo viên</strong>
+                        <button type="button" class="th-btn-sm" id="th-pin-close">✖ Đóng</button>
+                    </div>
+                    <div class="th-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+                        <div style="font-size:0.92rem;font-weight:800;color:#1e293b;">
+                            Nhập mật khẩu Giáo viên để mở chế độ Thu bài Live (tránh học sinh bấm nhầm):
+                        </div>
+                        <input id="th-pin-input" class="th-input" type="password" inputmode="numeric" autocomplete="off" placeholder="Nhập mật khẩu..." style="width:100%;font-size:1.15rem;text-align:center;letter-spacing:4px;">
+                        <div id="th-pin-err" style="font-size:0.86rem;font-weight:800;color:#dc2626;min-height:18px;text-align:center;"></div>
+                    </div>
+                    <div class="th-modal-footer" style="justify-content:flex-end;">
+                        <button type="button" class="th-btn-sm" id="th-pin-cancel">Hủy</button>
+                        <button type="button" class="th-btn-sm green" id="th-pin-submit" style="padding:9px 18px;">🔓 Mở khóa</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            const closePin = () => modal.classList.remove('open');
+            modal.addEventListener('click', e => { if (e.target === modal) closePin(); });
+            document.getElementById('th-pin-close').addEventListener('click', closePin);
+            document.getElementById('th-pin-cancel').addEventListener('click', closePin);
+        }
+
+        const inp = document.getElementById('th-pin-input');
+        const errEl = document.getElementById('th-pin-err');
+        const submitBtn = document.getElementById('th-pin-submit');
+
+        const verify = () => {
+            const val = String(inp.value || '').trim();
+            if (val === expectedPin) {
+                try { sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1'); } catch (_) {}
+                modal.classList.remove('open');
+                notify('🔓 Đã mở khóa chế độ Giáo viên!', 'ok');
+                if (typeof onSuccess === 'function') onSuccess();
+            } else {
+                errEl.textContent = '❌ Sai mật khẩu! Chỉ Giáo viên mới được chọn chế độ này.';
+                inp.select();
+                inp.focus();
+                if (window.SFX && window.SFX.wrong) window.SFX.wrong();
+            }
+        };
+
+        submitBtn.onclick = verify;
+        inp.onkeydown = e => {
+            if (e.key === 'Enter') { e.preventDefault(); verify(); }
+            else if (e.key === 'Escape') { modal.classList.remove('open'); }
+        };
+
+        inp.value = '';
+        errEl.textContent = '';
+        modal.classList.add('open');
+        setTimeout(() => inp.focus(), 50);
+    }
+
     function readUrlRoleHints() {
         try {
             const params = new URLSearchParams(window.location.search || '');
             const r = (params.get('role') || '').toLowerCase();
-            if (r === 'teacher') hubState.role = 'teacher';
+            if (r === 'teacher' && isTeacherUnlocked()) hubState.role = 'teacher';
             else if (r === 'team' || r === 'machine' || r === 'student') hubState.role = 'team';
 
             const teamParam = params.get('team');
@@ -874,7 +952,15 @@
 
         box.querySelectorAll('.th-role-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                hubState.role = btn.dataset.role;
+                const nextRole = btn.dataset.role;
+                if (nextRole === 'teacher') {
+                    requestTeacherPin(() => {
+                        hubState.role = 'teacher';
+                        syncSetupRoleUi();
+                    });
+                    return;
+                }
+                hubState.role = nextRole;
                 syncSetupRoleUi();
             });
         });
@@ -894,12 +980,22 @@
 
         document.getElementById('th-btn-toggle-pick').addEventListener('click', openStudentPickerModal);
 
-        document.getElementById('th-gas-badge').addEventListener('click', openGasConfigModal);
+        document.getElementById('th-gas-badge').addEventListener('click', () => {
+            if (getGasUrl() && !isTeacherUnlocked()) {
+                requestTeacherPin(openGasConfigModal);
+                return;
+            }
+            openGasConfigModal();
+        });
         syncSetupRoleUi();
         hubState.setupMounted = true;
     }
 
     function readSetupProfile() {
+        if (hubState.role === 'teacher' && !isTeacherUnlocked()) {
+            requestTeacherPin(() => syncSetupRoleUi());
+            return { valid: false };
+        }
         if (hubState.role !== 'team') return { valid: true };
         const stSel = document.getElementById('th-station-sel');
         const customInp = document.getElementById('th-station-custom');
