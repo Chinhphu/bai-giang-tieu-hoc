@@ -127,13 +127,6 @@
                     ctx.closePath();
                     ctx.fill();
 
-                    ctx.fillStyle = 'rgba(20, 33, 61, 0.8)';
-                    ctx.fillRect(0, 376, 640, 44);
-                    ctx.fillStyle = '#fde047';
-                    ctx.font = 'bold 21px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('CẢNH ĐẸP QUÊ HƯƠNG VIỆT NAM', 320, 405);
-
                     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
                     if (blob) {
                         const buf = await blob.arrayBuffer();
