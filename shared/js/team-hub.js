@@ -646,7 +646,7 @@
         }
     }
 
-    function requestTeacherPin(onSuccess) {
+    function requestTeacherPin(onSuccess, opts = {}) {
         if (isTeacherUnlocked()) {
             if (typeof onSuccess === 'function') onSuccess();
             return;
@@ -690,9 +690,11 @@
         const verify = () => {
             const val = String(inp.value || '').trim();
             if (val === expectedPin) {
-                try { sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1'); } catch (_) {}
+                if (!opts.ephemeral) {
+                    try { sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1'); } catch (_) {}
+                }
                 modal.classList.remove('open');
-                notify('🔓 Đã mở khóa chế độ Giáo viên!', 'ok');
+                notify('🔓 Đã xác nhận mật khẩu Giáo viên!', 'ok');
                 if (typeof onSuccess === 'function') onSuccess();
             } else {
                 errEl.textContent = '❌ Sai mật khẩu! Chỉ Giáo viên mới được chọn chế độ này.';
@@ -1110,10 +1112,11 @@
                     }
                 }
                 toRemove.forEach(k => localStorage.removeItem(k));
+                sessionStorage.removeItem(SS_TEACHER_UNLOCKED_KEY);
             } catch (_) {}
             notify('🧹 Đã xóa dữ liệu lưu tạm trên máy này!', 'ok');
             setTimeout(returnToSetupScreen, 350);
-        });
+        }, { ephemeral: true });
     }
 
     /* ================= RUNTIME: CHẾ ĐỘ MÁY TỔ / MÁY HỌC SINH ================= */
