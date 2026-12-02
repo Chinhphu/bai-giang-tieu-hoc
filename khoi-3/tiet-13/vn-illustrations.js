@@ -253,10 +253,11 @@
         let scenery = '';
 
         if (epId === 'ep1') {
-            const stormy = (!isEnding && (stg === 1 || stg === 3 || stg === 4)) || (isEnding && endingKey === 'e3');
+            const cloudy = !isEnding && stg === 1;
+            const stormy = (!isEnding && (stg === 3 || stg === 4)) || (isEnding && endingKey === 'e3');
             const rainbow = (!isEnding && stg === 5) || (isEnding && endingKey === 'e1');
-            sky1 = stormy ? '#0f172a' : (rainbow ? '#0369a1' : '#0c4a6e');
-            sky2 = stormy ? '#334155' : (rainbow ? '#38bdf8' : '#0284c7');
+            sky1 = stormy ? '#0f172a' : (cloudy ? '#1e293b' : (rainbow ? '#0369a1' : '#0c4a6e'));
+            sky2 = stormy ? '#334155' : (cloudy ? '#475569' : (rainbow ? '#38bdf8' : '#0284c7'));
             accent = rainbow ? '#fde047' : '#7dd3fc';
 
             const rainbowSvg = rainbow ? `
@@ -270,7 +271,7 @@
                 <circle cx="640" cy="145" r="56" fill="#fef08a" opacity="0.88"/>
                 <circle cx="640" cy="145" r="88" fill="#fde047" opacity="0.22"/>` : '';
 
-            const stormSvg = stormy ? `
+            const cloudSvg = stormy ? `
                 <g opacity="0.88">
                     <ellipse cx="490" cy="128" rx="145" ry="48" fill="#334155"/>
                     <ellipse cx="640" cy="108" rx="138" ry="50" fill="#475569"/>
@@ -281,17 +282,22 @@
                     <line x1="440" y1="190" x2="415" y2="265"/><line x1="540" y1="215" x2="515" y2="290"/>
                     <line x1="690" y1="185" x2="665" y2="260"/><line x1="790" y1="210" x2="765" y2="285"/>
                     <line x1="870" y1="195" x2="845" y2="270"/>
+                </g>` : (cloudy ? `
+                <g opacity="0.85">
+                    <ellipse cx="500" cy="124" rx="135" ry="42" fill="#475569"/>
+                    <ellipse cx="640" cy="108" rx="130" ry="45" fill="#64748b"/>
+                    <ellipse cx="780" cy="128" rx="125" ry="40" fill="#475569"/>
                 </g>` : `
                 <g opacity="0.26" fill="#ffffff">
                     <ellipse cx="500" cy="120" rx="92" ry="26"/>
                     <ellipse cx="570" cy="112" rx="72" ry="24"/>
                     <ellipse cx="780" cy="142" rx="80" ry="22"/>
-                </g>`;
+                </g>`);
 
             if (!isEnding && stg === 1) {
                 // Chặng 1: Chuẩn bị xuất phát trước hiên nhà khi mây đen kéo tới
                 scenery = `
-                    ${stormSvg}
+                    ${cloudSvg}
                     <rect x="0" y="510" width="1280" height="210" fill="#1e293b" opacity="0.9"/>
                     <rect x="455" y="190" width="370" height="250" rx="20" fill="#0f172a" fill-opacity="0.55" stroke="#fde047" stroke-width="4"/>
                     <line x1="640" y1="190" x2="640" y2="440" stroke="#fde047" stroke-width="3" opacity="0.65"/>
@@ -299,10 +305,34 @@
                     <rect x="545" y="455" width="190" height="82" rx="18" fill="#f59e0b" stroke="#fde047" stroke-width="3"/>
                     <path d="M600 455 C600 430 680 430 680 455" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round"/>
                     <rect x="580" y="482" width="120" height="32" rx="8" fill="#78350f" opacity="0.65"/>`;
+            } else if (!isEnding && stg === 2) {
+                // Chặng 2: Ngã ba đường nhựa tới khu du lịch & biển chỉ đường
+                scenery = `
+                    ${cloudSvg}
+                    <path d="M0 490 Q320 445 640 480 T1280 470 L1280 720 L0 720 Z" fill="#15803d" opacity="0.72"/>
+                    <polygon points="480,720 580,455 700,455 800,720" fill="#334155"/>
+                    <polygon points="620,545 860,485 960,520 675,605" fill="#475569"/>
+                    <line x1="640" y1="475" x2="640" y2="700" stroke="#fde047" stroke-width="5" stroke-dasharray="18 14"/>
+                    <rect x="632" y="300" width="16" height="215" rx="5" fill="#78350f"/>
+                    <polygon points="556,326 716,326 742,350 716,374 556,374" fill="#facc15" stroke="#78350f" stroke-width="3.5"/>
+                    <line x1="582" y1="350" x2="698" y2="350" stroke="#78350f" stroke-width="4.5" stroke-linecap="round" opacity="0.65"/>
+                    <polygon points="538,392 694,392 694,438 538,438 512,415" fill="#38bdf8" stroke="#0c4a6e" stroke-width="3.5"/>
+                    <line x1="558" y1="415" x2="672" y2="415" stroke="#0c4a6e" stroke-width="4.5" stroke-linecap="round" opacity="0.65"/>`;
+            } else if (!isEnding && stg === 3) {
+                // Chặng 3: Chòi gỗ trú mưa trên bãi cỏ khu du lịch
+                scenery = `
+                    ${cloudSvg}
+                    <path d="M0 495 Q320 465 640 490 T1280 485 L1280 720 L0 720 Z" fill="#065f46" opacity="0.88"/>
+                    <rect x="0" y="545" width="1280" height="175" fill="#064e3b" opacity="0.9"/>
+                    <polygon points="430,326 640,228 850,326" fill="#92400e" stroke="#fde047" stroke-width="4" stroke-linejoin="round"/>
+                    <polygon points="465,326 640,245 815,326" fill="#b45309"/>
+                    <rect x="490" y="326" width="18" height="235" fill="#78350f"/>
+                    <rect x="772" y="326" width="18" height="235" fill="#78350f"/>
+                    <rect x="476" y="514" width="328" height="18" rx="7" fill="#d97706" stroke="#fde047" stroke-width="2"/>`;
             } else if (!isEnding && stg === 4) {
                 // Chặng 4: Lối về bị ngập nước & rào chắn cảnh báo
                 scenery = `
-                    ${stormSvg}
+                    ${cloudSvg}
                     <path d="M180 470 L460 320 L820 320 L1100 470 Z" fill="#334155" opacity="0.7"/>
                     <rect x="0" y="470" width="1280" height="250" fill="#0369a1" opacity="0.88"/>
                     <path d="M0 510 Q180 492 360 510 T720 510 T1080 510 T1280 510" fill="none" stroke="#bae6fd" stroke-width="4" opacity="0.65"/>
@@ -314,33 +344,15 @@
                     <rect x="530" y="422" width="14" height="72" fill="#94a3b8"/>
                     <rect x="736" y="422" width="14" height="72" fill="#94a3b8"/>`;
             } else {
-                const stageProp = (!isEnding && stg === 2) ? `
-                    <rect x="632" y="310" width="16" height="245" rx="5" fill="#78350f"/>
-                    <polygon points="556,336 716,336 742,360 716,384 556,384" fill="#facc15" stroke="#78350f" stroke-width="3.5"/>
-                    <line x1="582" y1="360" x2="698" y2="360" stroke="#78350f" stroke-width="4.5" stroke-linecap="round" opacity="0.65"/>
-                    <polygon points="538,402 694,402 694,448 538,448 512,425" fill="#38bdf8" stroke="#0c4a6e" stroke-width="3.5"/>
-                    <line x1="558" y1="425" x2="672" y2="425" stroke="#0c4a6e" stroke-width="4.5" stroke-linecap="round" opacity="0.65"/>`
-                    : ((!isEnding && stg === 3) ? `
-                    <polygon points="430,326 640,228 850,326" fill="#92400e" stroke="#fde047" stroke-width="4" stroke-linejoin="round"/>
-                    <polygon points="465,326 640,245 815,326" fill="#b45309"/>
-                    <rect x="490" y="326" width="18" height="235" fill="#78350f"/>
-                    <rect x="772" y="326" width="18" height="235" fill="#78350f"/>
-                    <rect x="476" y="514" width="328" height="18" rx="7" fill="#d97706" stroke="#fde047" stroke-width="2"/>` : `
-                    <ellipse cx="640" cy="518" rx="165" ry="28" fill="#d97706" opacity="0.72"/>
-                    <path d="M620 512 Q602 385 566 292" stroke="#78350f" stroke-width="18" fill="none" stroke-linecap="round"/>
-                    <path d="M566 292 Q498 270 462 318 M566 292 Q518 228 458 242 M566 292 Q634 238 682 280 M566 292 Q630 294 662 346" stroke="#22c55e" stroke-width="13" fill="none" stroke-linecap="round"/>`);
-
+                // Chặng 5 & Ending: Đồi cỏ xanh / Sân nhà đón cầu vồng sau cơn mưa
                 scenery = `
                     ${rainbowSvg}
-                    ${stormSvg}
-                    <!-- Đảo xa -->
-                    <path d="M180 495 Q290 435 410 495 Z" fill="#0f766e" opacity="0.45"/>
-                    <path d="M870 495 Q995 425 1120 495 Z" fill="#0f766e" opacity="0.45"/>
-                    <!-- Sóng biển 2 lớp + bọt trắng -->
-                    <path d="M0 495 Q320 470 640 495 T1280 495 L1280 720 L0 720 Z" fill="#0369a1" opacity="0.82"/>
-                    <path d="M0 532 Q320 512 640 532 T1280 532" fill="none" stroke="#bae6fd" stroke-width="3" opacity="0.45"/>
-                    <path d="M0 568 Q360 545 720 572 T1280 558 L1280 720 L0 720 Z" fill="#d97706" opacity="0.78"/>
-                    ${stageProp}`;
+                    ${cloudSvg}
+                    <path d="M0 495 Q320 445 640 485 T1280 470 L1280 720 L0 720 Z" fill="#15803d" opacity="0.82"/>
+                    <path d="M0 555 Q360 520 720 555 T1280 540 L1280 720 L0 720 Z" fill="#166534" opacity="0.9"/>
+                    <path d="M510 515 L510 420 L640 355 L770 420 L770 515 Z" fill="#fef3c7" stroke="#f59e0b" stroke-width="3" opacity="0.85"/>
+                    <polygon points="490,425 640,340 790,425" fill="#dc2626" stroke="#fde047" stroke-width="3"/>
+                    <rect x="615" y="450" width="50" height="65" rx="6" fill="#78350f"/>`;
             }
         } else if (epId === 'ep2') {
             const smoky = isEnding && endingKey === 'e3';
@@ -378,20 +390,24 @@
                     <circle cx="610" cy="405" r="58" fill="#cbd5e1" opacity="0.34"/>
                     <circle cx="675" cy="350" r="74" fill="#e2e8f0" opacity="0.28"/>` : ''}`;
         } else if (epId === 'ep3') {
-            const atHome = (!isEnding && stg === 5) || isEnding;
+            const atHome = (!isEnding && (stg === 1 || stg === 2 || stg === 5)) || isEnding;
             sky1 = atHome ? '#0f766e' : '#065f46';
             sky2 = atHome ? '#042f2e' : '#022c22';
             accent = '#34d399';
             scenery = atHome ? `
-                <!-- Bàn học ở nhà (Chặng 5: Về tới nhà xử lý khóa kéo) -->
-                <rect x="440" y="135" width="400" height="230" rx="18" fill="#0f172a" fill-opacity="0.48" stroke="#34d399" stroke-width="3"/>
-                <rect x="480" y="175" width="130" height="145" rx="8" fill="#134e4a" stroke="#fde047" stroke-width="2"/>
-                <rect x="650" y="175" width="150" height="16" rx="5" fill="#facc15" opacity="0.75"/>
-                <rect x="665" y="215" width="120" height="14" rx="5" fill="#a7f3d0" opacity="0.5"/>
+                <!-- Bàn học & Máy tính ở nhà (Chặng 1-2: Tìm hiểu trước khi mua; Chặng 5: Về tới nhà) -->
+                <rect x="440" y="135" width="400" height="230" rx="18" fill="#0f172a" fill-opacity="0.58" stroke="#34d399" stroke-width="3"/>
+                <rect x="475" y="165" width="150" height="135" rx="10" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2.5"/>
+                <rect x="520" y="195" width="60" height="72" rx="14" fill="#10b981" stroke="#fde047" stroke-width="2"/>
+                <rect x="655" y="180" width="145" height="16" rx="5" fill="#facc15" opacity="0.8"/>
+                <rect x="655" y="218" width="120" height="14" rx="5" fill="#a7f3d0" opacity="0.55"/>
+                <rect x="655" y="252" width="135" height="14" rx="5" fill="#a7f3d0" opacity="0.4"/>
                 <rect x="0" y="515" width="1280" height="205" fill="#115e59" opacity="0.92"/>
                 <rect x="0" y="515" width="1280" height="16" fill="#fde047" opacity="0.75"/>
+                ${(!isEnding && stg === 5) || isEnding ? `
                 <rect x="575" y="425" width="130" height="90" rx="22" fill="#10b981" stroke="#fde047" stroke-width="3"/>
-                <rect x="605" y="458" width="70" height="40" rx="8" fill="#047857" stroke="#a7f3d0" stroke-width="2"/>` : `
+                <rect x="605" y="458" width="70" height="40" rx="8" fill="#047857" stroke="#a7f3d0" stroke-width="2"/>` : ''}` : `
+                <!-- Cửa hàng balo (Chặng 3 & 4) -->
                 <rect x="405" y="125" width="470" height="390" rx="24" fill="#0f172a" opacity="0.52" stroke="#fde047" stroke-width="3"/>
                 <polygon points="0,0 1280,0 1280,74 0,74" fill="#059669"/>
                 <g fill="#fde047" opacity="0.88">
@@ -414,13 +430,15 @@
                 </g>
                 <rect x="0" y="535" width="1280" height="185" fill="#064e3b" opacity="0.94"/>`;
         } else if (epId === 'ep4') {
-            const stadium = (!isEnding && stg === 4) || (isEnding && endingKey === 'e1');
+            const stadiumEnding = isEnding && endingKey === 'e1';
             const classroom = !isEnding && stg === 5;
             const buffering = !isEnding && stg === 3;
-            sky1 = stadium ? '#6e142e' : (classroom ? '#1e3a8a' : '#3b1557');
-            sky2 = stadium ? '#2d0614' : (classroom ? '#0f172a' : '#16133a');
+            const cailuongTv = !isEnding && stg === 2;
+            const scheduleScreen = !isEnding && stg === 1;
+            sky1 = stadiumEnding ? '#6e142e' : (classroom ? '#1e3a8a' : '#3b1557');
+            sky2 = stadiumEnding ? '#2d0614' : (classroom ? '#0f172a' : '#16133a');
             accent = classroom ? '#facc15' : '#fb7185';
-            if (stadium) {
+            if (stadiumEnding) {
                 scenery = `
                     <polygon points="360,55 580,520 260,520" fill="#fef08a" opacity="0.14"/>
                     <polygon points="920,55 1020,520 700,520" fill="#fef08a" opacity="0.14"/>
@@ -428,9 +446,7 @@
                     <rect x="875" y="40" width="90" height="32" rx="8" fill="#fef08a" opacity="0.9"/>
                     <rect x="0" y="510" width="1280" height="210" fill="#15803d" opacity="0.92"/>
                     <circle cx="640" cy="610" r="105" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.5"/>
-                    <rect x="490" y="335" width="300" height="175" fill="none" stroke="#f8fafc" stroke-width="6" opacity="0.75"/>
-                    <line x1="490" y1="395" x2="790" y2="395" stroke="#ffffff" stroke-width="2" opacity="0.25"/>
-                    <line x1="490" y1="455" x2="790" y2="455" stroke="#ffffff" stroke-width="2" opacity="0.25"/>`;
+                    <rect x="490" y="335" width="300" height="175" fill="none" stroke="#f8fafc" stroke-width="6" opacity="0.75"/>`;
             } else if (classroom) {
                 scenery = `
                     <!-- Sáng hôm sau tại lớp học: Bảng xanh & Bảng xếp hạng bóng đá -->
@@ -442,15 +458,35 @@
                     <circle cx="775" cy="285" r="44" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>
                     <polygon points="775,263 793,277 786,299 764,299 757,277" fill="#0f172a"/>
                     <rect x="0" y="520" width="1280" height="200" fill="#1e293b" opacity="0.9"/>`;
+            } else if (cailuongTv) {
+                scenery = `
+                    <!-- Chặng 2: TV phòng khách đang chiếu sân khấu cải lương cho ông nội -->
+                    <rect x="445" y="155" width="390" height="235" rx="18" fill="#0f172a" stroke="#facc15" stroke-width="5"/>
+                    <rect x="463" y="173" width="354" height="199" rx="10" fill="#701a75" opacity="0.92"/>
+                    <path d="M463 173 Q535 230 463 320 Z" fill="#be123c" opacity="0.9"/>
+                    <path d="M817 173 Q745 230 817 320 Z" fill="#be123c" opacity="0.9"/>
+                    <circle cx="640" cy="252" r="36" fill="#fde047" opacity="0.25"/>
+                    <circle cx="640" cy="252" r="18" fill="#facc15"/>
+                    <path d="M602 330 C606 286 674 286 678 330 Z" fill="#fb7185" stroke="#fde047" stroke-width="2.5"/>
+                    <rect x="605" y="390" width="70" height="28" fill="#334155"/>
+                    <rect x="555" y="416" width="170" height="14" rx="7" fill="#475569"/>
+                    <rect x="0" y="520" width="1280" height="200" fill="#2e1065" opacity="0.9"/>`;
             } else {
+                const screenColor = buffering ? '#1e293b' : (scheduleScreen ? '#0f172a' : '#16a34a');
+                const screenContent = buffering ? `
+                    <circle cx="640" cy="272" r="38" fill="none" stroke="#475569" stroke-width="8"/>
+                    <path d="M640 234 A38 38 0 0 1 678 272" fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>` : (scheduleScreen ? `
+                    <rect x="495" y="200" width="290" height="32" rx="8" fill="#be123c"/>
+                    <circle cx="565" cy="285" r="26" fill="#facc15" opacity="0.85"/>
+                    <circle cx="715" cy="285" r="26" fill="#38bdf8" opacity="0.85"/>
+                    <rect x="615" y="274" width="50" height="22" rx="6" fill="#ffffff" opacity="0.85"/>` : `
+                    <line x1="640" y1="173" x2="640" y2="372" stroke="#ffffff" stroke-width="3" opacity="0.65"/>
+                    <circle cx="640" cy="272" r="46" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.65"/>
+                    <circle cx="725" cy="245" r="14" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>`);
                 scenery = `
                     <rect x="445" y="155" width="390" height="235" rx="18" fill="#0f172a" stroke="#facc15" stroke-width="5"/>
-                    <rect x="463" y="173" width="354" height="199" rx="10" fill="${buffering ? '#1e293b' : '#16a34a'}" opacity="0.9"/>
-                    ${buffering ? `
-                        <circle cx="640" cy="272" r="38" fill="none" stroke="#475569" stroke-width="8"/>
-                        <path d="M640 234 A38 38 0 0 1 678 272" fill="none" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>` : `
-                        <line x1="640" y1="173" x2="640" y2="372" stroke="#ffffff" stroke-width="3" opacity="0.65"/>
-                        <circle cx="640" cy="272" r="46" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.65"/>`}
+                    <rect x="463" y="173" width="354" height="199" rx="10" fill="${screenColor}" opacity="0.92"/>
+                    ${screenContent}
                     <rect x="605" y="390" width="70" height="28" fill="#334155"/>
                     <rect x="555" y="416" width="170" height="14" rx="7" fill="#475569"/>
                     <rect x="0" y="520" width="1280" height="200" fill="#2e1065" opacity="0.9"/>`;
@@ -494,6 +530,7 @@
                     <polygon points="690,572 724,562 716,590" fill="#22c55e" opacity="0.88"/>
                     <polygon points="760,552 795,546 785,576" fill="#f472b6" opacity="0.88"/>`;
             } else {
+                // Chặng 5 & Ending: Phòng khách rộn ràng nhạc & tấm thiệp hoa 3D tặng mẹ
                 scenery = `
                     <path d="M0 36 Q640 120 1280 36" fill="none" stroke="#fde047" stroke-width="4" opacity="0.88"/>
                     <polygon points="180,55 230,61 202,110" fill="#f43f5e" opacity="0.92"/>
@@ -501,13 +538,12 @@
                     <polygon points="560,80 610,81 585,130" fill="#facc15" opacity="0.95"/>
                     <polygon points="760,77 810,73 786,122" fill="#22c55e" opacity="0.92"/>
                     <polygon points="960,64 1010,58 988,108" fill="#a855f7" opacity="0.92"/>
-                    <ellipse cx="530" cy="240" rx="38" ry="48" fill="#f43f5e" opacity="0.85"/>
-                    <ellipse cx="750" cy="245" rx="38" ry="48" fill="#facc15" opacity="0.85"/>
-                    <line x1="530" y1="288" x2="555" y2="430" stroke="#fde68a" stroke-width="2.5"/>
-                    <line x1="750" y1="293" x2="725" y2="430" stroke="#fde68a" stroke-width="2.5"/>
-                    <rect x="595" y="345" width="90" height="82" rx="12" fill="#ec4899" stroke="#fde047" stroke-width="3"/>
-                    <rect x="633" y="345" width="14" height="82" fill="#fde047"/>
-                    <rect x="595" y="379" width="90" height="14" fill="#fde047"/>
+                    <path d="M510 265 L510 205 L555 194 L555 252" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="500" cy="268" r="13" fill="#fde047"/><circle cx="545" cy="256" r="13" fill="#fde047"/>
+                    <path d="M745 255 L745 198 L785 188 L785 244" fill="none" stroke="#f472b6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="735" cy="258" r="12" fill="#f472b6"/><circle cx="775" cy="248" r="12" fill="#f472b6"/>
+                    <rect x="575" y="305" width="130" height="122" rx="14" fill="#fffbeb" stroke="#f43f5e" stroke-width="4"/>
+                    <path d="M640 355 C640 338 660 335 668 347 C676 335 696 338 696 355 C696 374 668 392 668 392 C668 392 640 374 640 355 Z" transform="translate(-28,0)" fill="#f43f5e"/>
                     <rect x="0" y="525" width="1280" height="195" fill="#500724" opacity="0.92"/>
                     <rect x="495" y="427" width="290" height="110" rx="16" fill="#831843" stroke="#fde047" stroke-width="3" opacity="0.92"/>`;
             }
@@ -733,7 +769,7 @@
         let npcLabel = '';
 
         if (epId === 'ep1') {
-            npcLabel = stageNum === 5 ? 'Ông bà qua Video' : 'Bố • Cả nhà dã ngoại';
+            npcLabel = stageNum === 5 ? 'Ông bà qua Video' : 'Bố • Cùng đi dã ngoại';
             npcArt = stageNum === 5 ? `
                 <rect x="46" y="24" width="148" height="184" rx="18" fill="#0f172a" stroke="#fde047" stroke-width="3.5"/>
                 <rect x="56" y="36" width="128" height="142" rx="10" fill="#0ea5e9" opacity="0.24"/>
@@ -767,28 +803,53 @@
                         <line x1="114" y1="94" x2="126" y2="94" stroke="#0f172a" stroke-width="2"/>`
                 });
         } else if (epId === 'ep2') {
-            npcLabel = 'Mẹ Giám Khảo MasterChef';
-            npcArt = buildNpcPortrait({
-                shirtColor: '#be185d',
-                isFemale: true,
-                irisTop: '#831843',
-                irisBot: '#f43f5e',
-                collarMarkup: `<path d="M90 150 L150 150 L156 212 L84 212 Z" fill="#fdf2f8" opacity="0.95"/>`,
-                hairBack: `
-                    <circle cx="158" cy="54" r="16" fill="#3e2723"/>
-                    <ellipse cx="120" cy="81" rx="46" ry="45" fill="#3e2723"/>`,
-                hairFront: `
-                    <path d="M74 98 C70 54 90 35 120 35 C150 35 170 54 166 98 L158 83 Q144 70 124 76 Q114 70 104 76 Q90 71 82 83 Z" fill="#3e2723"/>
-                    <path d="M96 50 Q120 43 144 50" stroke="#ffffff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0.25"/>`,
-                propMarkup: `
-                    <g transform="translate(178, 128) rotate(14)">
-                        <rect x="-5" y="0" width="10" height="72" rx="5" fill="#facc15" stroke="#b45309" stroke-width="1.8"/>
-                        <ellipse cx="0" cy="-6" rx="13" ry="18" fill="#fde047" stroke="#b45309" stroke-width="1.8"/>
-                    </g>`
-            });
+            if (stageNum <= 4) {
+                npcLabel = 'Bố • Cổ Vũ Trong Bếp';
+                npcArt = buildNpcPortrait({
+                    shirtColor: '#f59e0b',
+                    irisTop: '#78350f',
+                    irisBot: '#d97706',
+                    expr: 'sparkle',
+                    collarMarkup: `<polygon points="100,144 120,168 140,144" fill="#fffbeb"/>`,
+                    hairBack: `<ellipse cx="120" cy="79" rx="45" ry="43" fill="#291d18"/>`,
+                    hairFront: `
+                        <path d="M75 96 C71 54 90 35 120 35 C150 35 169 54 165 96 L158 82 Q146 70 132 76 Q116 68 100 77 Q88 72 82 83 Z" fill="#291d18"/>
+                        <path d="M96 50 Q120 43 144 50" stroke="#ffffff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0.25"/>`,
+                    faceExtra: `
+                        <rect x="92" y="88" width="22" height="13" rx="4" fill="rgba(255,255,255,0.18)" stroke="#0f172a" stroke-width="2"/>
+                        <rect x="126" y="88" width="22" height="13" rx="4" fill="rgba(255,255,255,0.18)" stroke="#0f172a" stroke-width="2"/>
+                        <line x1="114" y1="94" x2="126" y2="94" stroke="#0f172a" stroke-width="2"/>`,
+                    propMarkup: `
+                        <g transform="translate(178, 134) rotate(10)">
+                            <rect x="-4" y="0" width="8" height="66" rx="4" fill="#cbd5e1" stroke="#475569" stroke-width="1.6"/>
+                            <ellipse cx="0" cy="-6" rx="14" ry="18" fill="#e2e8f0" stroke="#475569" stroke-width="1.8"/>
+                        </g>`
+                });
+            } else {
+                npcLabel = 'Mẹ Giám Khảo MasterChef';
+                npcArt = buildNpcPortrait({
+                    shirtColor: '#be185d',
+                    isFemale: true,
+                    irisTop: '#831843',
+                    irisBot: '#f43f5e',
+                    expr: 'sparkle',
+                    collarMarkup: `<path d="M90 150 L150 150 L156 212 L84 212 Z" fill="#fdf2f8" opacity="0.95"/>`,
+                    hairBack: `
+                        <circle cx="158" cy="54" r="16" fill="#3e2723"/>
+                        <ellipse cx="120" cy="81" rx="46" ry="45" fill="#3e2723"/>`,
+                    hairFront: `
+                        <path d="M74 98 C70 54 90 35 120 35 C150 35 170 54 166 98 L158 83 Q144 70 124 76 Q114 70 104 76 Q90 71 82 83 Z" fill="#3e2723"/>
+                        <path d="M96 50 Q120 43 144 50" stroke="#ffffff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0.25"/>`,
+                    propMarkup: `
+                        <g transform="translate(178, 128) rotate(14)">
+                            <rect x="-5" y="0" width="10" height="72" rx="5" fill="#facc15" stroke="#b45309" stroke-width="1.8"/>
+                            <ellipse cx="0" cy="-6" rx="13" ry="18" fill="#fde047" stroke="#b45309" stroke-width="1.8"/>
+                        </g>`
+                });
+            }
         } else if (epId === 'ep3') {
-            if (stageNum === 5) {
-                npcLabel = 'Chị Gái • Mẹo Sửa Khóa';
+            if (stageNum <= 2 || stageNum === 5) {
+                npcLabel = stageNum === 5 ? 'Chị Gái • Mẹo Sửa Khóa' : 'Chị Gái • Tư Vấn Mua Sắm';
                 npcArt = buildNpcPortrait({
                     shirtColor: '#10b981',
                     isFemale: true,
@@ -801,10 +862,14 @@
                     hairFront: `
                         <path d="M74 98 C70 54 90 35 120 35 C150 35 170 54 166 98 L158 83 Q144 72 130 78 Q120 71 110 78 Q96 72 82 83 Z" fill="#3e2723"/>
                         <rect x="82" y="54" width="22" height="8" rx="4" fill="#f43f5e"/>`,
-                    propMarkup: `
+                    propMarkup: stageNum === 5 ? `
                         <g transform="translate(170, 140)">
                             <rect x="0" y="8" width="18" height="44" rx="4" fill="#fef9c3" stroke="#f59e0b" stroke-width="2"/>
                             <path d="M9 -4 C13 2 14 6 9 8 C4 6 5 2 9 -4 Z" fill="#f97316"/>
+                        </g>` : `
+                        <g transform="translate(162, 148)">
+                            <rect x="0" y="0" width="44" height="32" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.2"/>
+                            <rect x="12" y="8" width="20" height="14" rx="3" fill="#10b981"/>
                         </g>`
                 });
             } else {
@@ -906,7 +971,7 @@
                     <path d="M111 109 Q120 116 129 109" stroke="#be123c" stroke-width="2.8" fill="none" stroke-linecap="round"/>
                     <circle cx="120" cy="193" r="6" fill="#22c55e"/>`;
             } else if (stageNum <= 4) {
-                npcLabel = stageNum === 3 ? 'Chị Gái • Bí Mật Chuẩn Bị' : 'Cảnh Báo • Mẹ Sắp Về!';
+                npcLabel = stageNum === 3 ? 'Chị Gái • Cùng Tô Thiệp' : 'Cảnh Báo • Mẹ Sắp Về!';
                 npcArt = buildNpcPortrait({
                     shirtColor: '#ec4899',
                     isFemale: true,
@@ -1120,8 +1185,9 @@
             <path d="M94 68 C94 52 82 46 72 48 L76 58 L68 65 L75 76 C86 78 94 74 94 68 Z" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
             <ellipse cx="67" cy="84" rx="18" ry="7" fill="#facc15" opacity="0.9"/>`,
         ep2_s2_c0: () => `
-            <rect x="42" y="54" width="50" height="28" rx="7" fill="#fde047" stroke="#b45309" stroke-width="2.4"/>
-            <path d="M52 54 L52 44 Q67 36 82 44 L82 54" fill="#fef9c3" stroke="#b45309" stroke-width="2"/>
+            <rect x="52" y="46" width="30" height="44" rx="7" fill="#facc15" stroke="#b45309" stroke-width="2.4"/>
+            <rect x="61" y="34" width="12" height="12" rx="3" fill="#ef4444" stroke="#fde047" stroke-width="1.5"/>
+            <rect x="56" y="60" width="22" height="16" rx="3" fill="#fffbeb"/>
             <circle cx="88" cy="40" r="8" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>`,
         ep2_s2_c1: () => `
             <polygon points="46,34 88,34 88,92 81,87 74,92 67,87 60,92 53,87 46,92" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
@@ -1161,10 +1227,10 @@
             <rect x="86" y="64" width="18" height="8" rx="4" fill="#64748b"/>
             <path d="M50 64 Q62 72 74 64" stroke="#475569" stroke-width="4" fill="none" stroke-linecap="round"/>`,
         ep2_s5_c2: () => `
-            <rect x="44" y="54" width="46" height="34" rx="5" fill="#facc15" stroke="#d97706" stroke-width="2"/>
-            <rect x="49" y="38" width="8" height="16" rx="2" fill="#ef4444"/>
-            <rect x="63" y="38" width="8" height="16" rx="2" fill="#22c55e"/>
-            <rect x="77" y="38" width="8" height="16" rx="2" fill="#38bdf8"/>`,
+            <ellipse cx="68" cy="70" rx="28" ry="18" fill="#ffffff" stroke="#fb7185" stroke-width="2.5"/>
+            <polygon points="48,68 58,58 64,70" fill="#facc15" stroke="#d97706" stroke-width="1.5"/>
+            <polygon points="64,62 75,56 78,72" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
+            <polygon points="75,70 86,60 88,74" fill="#facc15" stroke="#d97706" stroke-width="1.5"/>`,
 
         // --- TẬP 3: PHI VỤ SĂN BALO ĐỘC BẢN ---
         ep3_s1_c0: () => drawBackpack('#10b981', '#047857', false),
@@ -1257,8 +1323,10 @@
             <path d="M44 76 Q64 46 88 54" fill="none" stroke="#22c55e" stroke-width="3.5" stroke-dasharray="4 4"/>
             <circle cx="88" cy="54" r="6" fill="#0f172a"/>`,
         ep4_s4_c2: () => `
-            <rect x="36" y="48" width="64" height="36" rx="14" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2.4"/>
-            <text x="68" y="44" text-anchor="middle" fill="#fde047" font-size="14" font-weight="900">Zzz</text>`,
+            <rect x="42" y="42" width="52" height="36" rx="6" fill="#0f172a" stroke="#ef4444" stroke-width="2.5"/>
+            <line x1="58" y1="52" x2="78" y2="68" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="78" y1="52" x2="58" y2="68" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/>
+            <rect x="58" y="80" width="20" height="8" rx="3" fill="#475569"/>`,
         ep4_s5_c0: () => drawTrophy('#facc15', '#fef08a'),
         ep4_s5_c1: () => drawDocSheet('#e2e8f0', '#64748b', '#475569'),
         ep4_s5_c2: () => `
@@ -1359,21 +1427,19 @@
             <polygon points="54,84 66,76 72,88" fill="#f43f5e"/>
             <polygon points="72,86 84,78 86,90" fill="#fde047"/>`,
         ep6_s5_c0: () => `
-            <rect x="42" y="34" width="52" height="62" rx="7" fill="#fffbeb" stroke="#f59e0b" stroke-width="2.5"/>
-            <path d="M68 56 C68 49 77 47 80 53 C83 47 92 49 92 56 C92 64 80 71 80 71 C80 71 68 64 68 56 Z" transform="translate(-12,-4)" fill="#f43f5e"/>
-            <line x1="51" y1="76" x2="85" y2="76" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
-            <line x1="51" y1="85" x2="77" y2="85" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>`,
+            <rect x="36" y="38" width="48" height="56" rx="7" fill="#fffbeb" stroke="#f59e0b" stroke-width="2.5"/>
+            <path d="M62 58 C62 51 70 49 73 55 C76 49 84 51 84 58 C84 65 73 72 73 72 C73 72 62 65 62 58 Z" transform="translate(-13,-4)" fill="#f43f5e"/>
+            <line x1="45" y1="78" x2="75" y2="78" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+            <path d="M88 64 L88 38 L102 34 L102 58" fill="none" stroke="#fde047" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="84" cy="66" r="5" fill="#fde047"/><circle cx="98" cy="60" r="5" fill="#fde047"/>`,
         ep6_s5_c1: () => `
             <g transform="translate(68,66) rotate(12)">
                 <rect x="-24" y="-16" width="48" height="34" rx="5" fill="#fff1f2" stroke="#f43f5e" stroke-width="2.4"/>
                 <polyline points="-24,-14 0,4 24,-14" fill="none" stroke="#f43f5e" stroke-width="2.2"/>
             </g>`,
         ep6_s5_c2: () => `
-            <path d="M50 74 L54 48 C55 40 81 40 82 48 L86 74 Z" fill="#ef4444" stroke="#fde047" stroke-width="2.4"/>
-            <rect x="44" y="74" width="48" height="10" rx="4" fill="#334155"/>
-            <line x1="40" y1="42" x2="48" y2="48" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
-            <line x1="96" y1="42" x2="88" y2="48" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
-            <line x1="68" y1="30" x2="68" y2="38" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>`
+            ${drawMegaphone('#e2e8f0', '#ef4444')}
+            <path d="M48 44 L88 84 M88 44 L48 84" stroke="#fca5a5" stroke-width="4" stroke-linecap="round"/>`
     };
 
     function renderCustomPropGlyph(epId, stageNum, origChoiceIdx, ch) {

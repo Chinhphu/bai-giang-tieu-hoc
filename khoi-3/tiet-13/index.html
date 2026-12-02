@@ -927,6 +927,7 @@
         }
         .vn-source-pill.internet { background: #0ea5e9; color: #082f49; }
         .vn-source-pill.local { background: #eab308; color: #422006; }
+        .vn-source-pill.action { background: #10b981; color: #022c22; }
         .vn-source-pill.guess { background: #ef4444; color: #ffffff; }
         .vn-prop-name {
             font-size: 1.38rem;
@@ -1407,6 +1408,11 @@
                 <input id="startScoreInput" type="number" min="0" step="50" value="1000">
             </div>
 
+            <div id="setupSavedNotice" style="display:none;margin:10px 0 4px;padding:10px 14px;border-radius:14px;background:#fef3c7;border:2px solid #f59e0b;color:#78350f;font-weight:800;font-size:0.95rem;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;text-align:left;">
+                <span>⚡ Lớp này đang có dữ liệu phiên học trước.</span>
+                <button type="button" onclick="clearSelectedClassSavedData()" style="padding:6px 12px;border-radius:10px;background:#dc2626;color:#ffffff;font-weight:900;font-size:0.88rem;">🗑️ Xóa dữ liệu cũ</button>
+            </div>
+
             <button class="btn-start-lesson" type="button" onclick="startLesson()">VÀO TIẾT HỌC 🚀</button>
         </div>
     </div>
@@ -1809,12 +1815,136 @@
                 }
             }
 
+            function updateSetupSavedNotice() {
+                const sel = document.getElementById('classSel');
+                const notice = document.getElementById('setupSavedNotice');
+                if (!sel || !notice) return;
+                let hasSaved = false;
+                try {
+                    const raw = localStorage.getItem(buildStorageKey(sel.value || '3_2'));
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        hasSaved = Boolean(parsed && parsed.started);
+                    }
+                } catch (_) {
+                    hasSaved = false;
+                }
+                notice.style.display = hasSaved ? 'flex' : 'none';
+            }
+
+            window.clearSelectedClassSavedData = function () {
+                const sel = document.getElementById('classSel');
+                const classId = (sel && sel.value) || '3_2';
+                try {
+                    localStorage.removeItem(buildStorageKey(classId));
+                    updateSetupSavedNotice();
+                    if (window.showToast) window.showToast(`✅ Đã xóa dữ liệu cũ của ${formatClassDisplay(classId)}!`, 'ok');
+                } catch (_) {}
+            };
+
             function initSetupClassPicker() {
                 const sel = document.getElementById('classSel');
                 if (sel && typeof window.renderAllClassOptions === 'function') {
                     sel.innerHTML = window.renderAllClassOptions('3_2');
                     sel.value = '3_2';
                     sel.dataset.allClassesEnhanced = 'true';
+                }
+                if (sel) {
+                    sel.addEventListener('change', updateSetupSavedNotice);
+                }
+                updateSetupSavedNotice();
+            }
+
+            async function sanitizeRestoredState(classId, teamCount, startingScore) {
+                if (!Array.isArray(state.teams) || state.teams.length < 2) {
+                    state.teams = initTeams(teamCount, startingScore);
+                } else {
+                    state.teams = state.teams.map((t, idx) => ({
+                        id: (t && typeof t.id === 'number') ? t.id : (idx + 1),
+                        name: (t && t.name) ? String(t.name) : `Tổ ${idx + 1}`,
+                        score: (t && typeof t.score === 'number' && !Number.isNaN(t.score)) ? t.score : startingScore
+                    }));
+                }
+
+                state.activeTeamIdx = Math.max(0, Math.min(state.teams.length - 1, Number(state.activeTeamIdx) || 0));
+                state.currentSlide = Math.max(1, Math.min(6, Number(state.currentSlide) || 1));
+
+                const quizLen = (QDATA && Array.isArray(QDATA.consolidationQuiz)) ? QDATA.consolidationQuiz.length : 1;
+                state.activeSummaryQuizIdx = Math.max(0, Math.min(quizLen - 1, Number(state.activeSummaryQuizIdx) || 0));
+
+                if (!Array.isArray(state.doneStudents)) {
+                    state.doneStudents = [];
+                } else {
+                    state.doneStudents = state.doneStudents.map(s => typeof s === 'string' ? s : (s && (s.displayName || s.name || s.hoTen)) || '').filter(Boolean);
+                }
+
+                if (!Array.isArray(state.usedGateQuizIds)) state.usedGateQuizIds = [];
+                if (!Array.isArray(state.summaryRevealed) || state.summaryRevealed.length !== 3) {
+                    const prevRev = Array.isArray(state.summaryRevealed) ? state.summaryRevealed : [];
+                    state.summaryRevealed = [Boolean(prevRev[0]), Boolean(prevRev[1]), Boolean(prevRev[2])];
+                }
+                if (!state.summaryQuizResults || typeof state.summaryQuizResults !== 'object' || Array.isArray(state.summaryQuizResults)) {
+                    state.summaryQuizResults = {};
+                }
+                if (!Array.isArray(state.logs)) state.logs = [];
+                if (!state.vnSessions || typeof state.vnSessions !== 'object' || Array.isArray(state.vnSessions)) {
+                    state.vnSessions = {};
+                }
+
+                const validGateIds = new Set((QDATA && Array.isArray(QDATA.gateQuizzes)) ? QDATA.gateQuizzes.map(q => q.id) : []);
+                const validTeamIds = new Set(state.teams.map(t => t.id));
+
+                Object.keys(state.vnSessions).forEach(epId => {
+                    const s = state.vnSessions[epId];
+                    if (!s || typeof s !== 'object') {
+                        delete state.vnSessions[epId];
+                        return;
+                    }
+                    const epObj = (QDATA && Array.isArray(QDATA.vnEpisodes)) ? QDATA.vnEpisodes.find(e => e.id === epId) : null;
+                    if (!['gate', 'story', 'ending'].includes(s.phase)) s.phase = 'gate';
+                    s.stageIdx = Math.max(0, Math.min(4, Number(s.stageIdx) || 0));
+                    if (!['choosing', 'feedback'].includes(s.stagePhase)) s.stagePhase = 'choosing';
+                    if (!Array.isArray(s.trail)) s.trail = [];
+                    if (!Array.isArray(s.unlockedEndings)) s.unlockedEndings = [];
+                    if (!Array.isArray(s.stageChoiceOrders) || s.stageChoiceOrders.length !== 5) {
+                        s.stageChoiceOrders = Array.from({ length: 5 }, () => shuffleChoiceIndices());
+                    }
+                    if (!s.gateQuizId || (validGateIds.size > 0 && !validGateIds.has(s.gateQuizId))) {
+                        s.gateQuizId = pickUnusedGateQuiz();
+                    }
+                    if (s.teamId != null && !validTeamIds.has(s.teamId)) {
+                        const fallbackTeam = (epObj && state.teams[epObj.defaultTeam - 1]) || state.teams[0];
+                        s.teamId = fallbackTeam.id;
+                        s.teamNameWhenPlayed = fallbackTeam.name;
+                    }
+                    if (typeof s.baseScore !== 'number' || Number.isNaN(s.baseScore)) {
+                        const tm = state.teams.find(t => t.id === s.teamId) || state.teams[0];
+                        s.baseScore = tm ? tm.score : startingScore;
+                    }
+                    if (s.stagePhase === 'feedback' && (!s.lastChoice || typeof s.lastChoice !== 'object')) {
+                        const stg = epObj && epObj.stages && epObj.stages[s.stageIdx];
+                        if (stg && stg.choices && typeof s.lastChoiceOrigIdx === 'number' && stg.choices[s.lastChoiceOrigIdx]) {
+                            s.lastChoice = stg.choices[s.lastChoiceOrigIdx];
+                        } else {
+                            s.stagePhase = 'choosing';
+                        }
+                    }
+                });
+
+                const maxEpIdx = Math.max(0, getActiveEpisodes().length - 1);
+                state.activeEpisodeIdx = Math.max(0, Math.min(maxEpIdx, Number(state.activeEpisodeIdx) || 0));
+
+                if (Array.isArray(state.students)) {
+                    state.students = state.students.map(s => typeof s === 'string' ? s : (s && (s.displayName || s.name || s.hoTen)) || '').filter(Boolean);
+                }
+
+                if (!Array.isArray(state.students) || state.students.length === 0 ||
+                    !state.studentGenders || typeof state.studentGenders !== 'object' || Object.keys(state.studentGenders).length === 0 ||
+                    !state.studentShortNames || typeof state.studentShortNames !== 'object' || Object.keys(state.studentShortNames).length === 0) {
+                    const loaded = await loadStudentsForClass(classId);
+                    if (!Array.isArray(state.students) || state.students.length === 0) {
+                        state.students = loaded;
+                    }
                 }
             }
 
@@ -1832,21 +1962,24 @@
                 sessionManager = window.createSessionStateManager({
                     storageKey: buildStorageKey(classId),
                     defaultState: state,
-                    autoRestoreMsg: `⚡ Đã tự động khôi phục dữ liệu phiên trước của ${formatClassDisplay(classId)}!`
+                    autoRestoreMsg: `⚡ Đã tự động khôi phục & đồng bộ dữ liệu phiên trước của ${formatClassDisplay(classId)}!`
                 });
 
-                const restored = sessionManager.restore();
-                if (restored && restored.started) {
-                    state = Object.assign({}, state, restored);
-                    if (!state.vnSessions) state.vnSessions = {};
-                    if (!Array.isArray(state.usedGateQuizIds)) state.usedGateQuizIds = [];
-                    const maxEpIdx = Math.max(0, getActiveEpisodes().length - 1);
-                    state.activeEpisodeIdx = Math.max(0, Math.min(maxEpIdx, Number(state.activeEpisodeIdx) || 0));
-                    if (!state.studentGenders || Object.keys(state.studentGenders).length === 0 || !state.studentShortNames || Object.keys(state.studentShortNames).length === 0) {
-                        await loadStudentsForClass(classId);
+                try {
+                    const restored = sessionManager ? sessionManager.restore() : null;
+                    if (restored && restored.started) {
+                        state = Object.assign({}, state, restored);
+                        state.classId = classId;
+                        await sanitizeRestoredState(classId, teamCount, startingScore);
+                        saveState();
+                    } else {
+                        state.students = await loadStudentsForClass(classId);
+                        state.started = true;
+                        saveState();
                     }
-                } else {
-                    state.students = await loadStudentsForClass(classId);
+                } catch (err) {
+                    console.warn('Lỗi khi migrate dữ liệu phiên trước, giữ lại điểm/nhật ký và sửa cấu trúc:', err);
+                    await sanitizeRestoredState(classId, teamCount, startingScore);
                     state.started = true;
                     saveState();
                 }
@@ -1857,8 +1990,16 @@
                 document.getElementById('activeClassBadge').textContent = formatClassDisplay(state.classId);
 
                 window.updateVietnameseDate();
-                renderAll();
-                goSlide(state.currentSlide || 1, true);
+                try {
+                    renderAll();
+                    goSlide(state.currentSlide || 1, true);
+                } catch (renderErr) {
+                    console.error('Lỗi render sau khi migrate, chuyển về Slide 1 nhưng giữ nguyên dữ liệu:', renderErr);
+                    state.currentSlide = 1;
+                    try { renderTeamsSidebar(); } catch (_) {}
+                    try { populateAllStudentSelects(); } catch (_) {}
+                    goSlide(1, true);
+                }
                 if (window.SFX) window.SFX.click();
             };
 
@@ -2307,7 +2448,7 @@
                     ? window.VN_ART.getSourceIconSvg(ch.sourceType)
                     : '';
                 const cleanLabel = iconSvg
-                    ? String(ch.sourceLabel || '').replace(/^[🌐💻🎲]\s*/u, '')
+                    ? String(ch.sourceLabel || '').replace(/^[🌐💻🎲✅]\s*/u, '')
                     : String(ch.sourceLabel || '');
                 return `${iconSvg}${escapeHtml(cleanLabel)}`;
             }
@@ -2671,7 +2812,7 @@
                     }
                 } else {
                     const ch = sess.lastChoice;
-                    const srcCls = ch.sourceType === 'internet' ? 'internet' : (ch.sourceType === 'local' ? 'local' : 'guess');
+                    const srcCls = ch.sourceType === 'internet' ? 'internet' : (ch.sourceType === 'local' ? 'local' : (ch.sourceType === 'action' ? 'action' : 'guess'));
                     const deltaCls = ch.moodDelta > 0 ? 'pos' : (ch.moodDelta === 0 ? 'zero' : 'neg');
                     const deltaTxt = ch.moodDelta > 0 ? `+${ch.moodDelta} Xu Tâm trạng` : `${ch.moodDelta} Xu Tâm trạng`;
                     const rescueBar = (moodInfo.isLowRescue && !sess.rescuedByTeam) ? buildRescueBarMarkup(ep, sess) : '';
@@ -3124,7 +3265,7 @@
                 saveState();
             };
 
-            /* ================= SLIDE 5: BẢNG VÀNG & XUẤT CSV ================= */
+            /* ================= SLIDE 6: BẢNG VÀNG & XUẤT CSV ================= */
             function renderLeaderboard() {
                 const ranked = window.calculateRankings(state.teams);
                 const topOnes = ranked.filter(r => r.rank === 1);

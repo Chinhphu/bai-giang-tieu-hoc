@@ -155,7 +155,7 @@ window.QUESTS_DATA = {
       id: "ep1",
       episodeNum: 1,
       defaultTeam: 1,
-      title: "Chuyến Dã Ngoại Bão Táp",
+      title: "Chuyến Dã Ngoại Cuối Tuần",
       topic: "Thời tiết • Bản đồ • Hoạt hình • Gọi video",
       theme: {
         accent: "#38bdf8",
@@ -166,7 +166,7 @@ window.QUESTS_DATA = {
         {
           stageNum: 1,
           title: "Mây Đen Trước Giờ Xuất Phát",
-          situation: "Chuẩn bị ra biển, <span class=\"vn-kw\">mây đen</span> bỗng kéo tới! <span class=\"vn-kw\">[Tên HS]</span> làm gì để kiểm tra trời nắng hay mưa?",
+          situation: "Cả nhà chuẩn bị ra biển chơi thì thấy <span class=\"vn-kw\">mây đen</span> kéo tới! <span class=\"vn-kw\">[Tên HS]</span> làm gì để biết hôm nay trời nắng hay mưa?",
           isTeamVote: false,
           choices: [
             {
@@ -180,17 +180,17 @@ window.QUESTS_DATA = {
               comment: "Tuyệt vời! Dự báo thời tiết cập nhật hằng ngày trên Internet giúp cả nhà chuẩn bị áo mưa kịp thời!"
             },
             {
-              text: "Mở Ổ D:\\Anh_Bien_Thang_Truoc xem ảnh nắng đẹp",
+              text: "Mở Ổ D:\\Anh_Bien_Thang_Truoc xem lại ảnh nắng đẹp tháng trước",
               moodDelta: -15,
               sourceType: "local",
               sourceLabel: "💻 Có sẵn trong máy",
-              propName: "Ảnh cũ lưu trong máy",
+              propName: "Ảnh biển tháng trước",
               propIcon: "🖼️",
               reaction: "worried",
-              comment: "Ôi! Ảnh cũ lưu trong máy từ tháng trước không thể cho biết thời tiết hôm nay được đâu!"
+              comment: "Ảnh cũ lưu trong máy từ tháng trước không thể cho biết thời tiết hôm nay nắng hay mưa đâu!"
             },
             {
-              text: "Thò đầu ra cửa sổ hít hà rồi phán \"Nắng đẹp!\"",
+              text: "Nhìn mây rồi đoán đại \"Chắc nắng to!\" và cất hết áo mưa",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -204,11 +204,11 @@ window.QUESTS_DATA = {
         {
           stageNum: 2,
           title: "Ngã Ba Đường Tới Khu Du Lịch",
-          situation: "Xe gặp <span class=\"vn-kw\">ngã ba lớn</span> tới khu du lịch. Cần biết <span class=\"vn-kw\">đường đúng</span> và giờ mở cửa mới nhất!",
+          situation: "Xe đi tới <span class=\"vn-kw\">ngã ba lớn</span>! Cả nhà cần biết <span class=\"vn-kw\">đường đúng</span> và giờ mở cửa hôm nay của khu du lịch.",
           isTeamVote: false,
           choices: [
             {
-              text: "Tra bản đồ trực tuyến và giờ mở cửa mới nhất trên mạng",
+              text: "Tra bản đồ trực tuyến và giờ mở cửa mới nhất trên Internet",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -218,17 +218,17 @@ window.QUESTS_DATA = {
               comment: "Chính xác! Bản đồ trực tuyến trên Internet chỉ đường nhanh và báo đúng giờ mở cửa hôm nay."
             },
             {
-              text: "Mở tệp ghi chú cũ viết từ năm ngoái trong máy tính",
+              text: "Mở tệp ghi chú cũ lưu trong máy từ năm ngoái để xem giờ mở cửa",
               moodDelta: -15,
               sourceType: "local",
               sourceLabel: "💻 Có sẵn trong máy",
-              propName: "Tệp văn bản cũ",
+              propName: "Tệp ghi chú năm ngoái",
               propIcon: "📄",
               reaction: "worried",
-              comment: "Tệp ghi chú năm ngoái trong máy có thể đã lỗi thời nếu khu du lịch đổi giờ mở cửa!"
+              comment: "Tệp ghi chú năm ngoái trong máy có thể đã cũ nếu khu du lịch thay đổi giờ mở cửa!"
             },
             {
-              text: "Nhắm mắt chỉ tay đại vào con đường nhiều hoa cỏ",
+              text: "Nhắm mắt chỉ đại vào con đường có nhiều hoa ven đường",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -242,11 +242,11 @@ window.QUESTS_DATA = {
         {
           stageNum: 3,
           title: "Trú Mưa Trong Chòi Nghỉ Chân",
-          situation: "Cơn <span class=\"vn-kw\">mưa rào</span> trút xuống! Cả nhà vào chòi nghỉ chân, bé em ngồi buồn thiu chán nản.",
+          situation: "Cơn <span class=\"vn-kw\">mưa rào</span> bất chợt đổ xuống! Cả nhà vào chòi nghỉ chân, không khí hơi trầm lắng vì chưa ra sân chơi được.",
           isTeamVote: false,
           choices: [
             {
-              text: "Bật kênh hoạt hình thiếu nhi trên Internet cho cả nhà xem",
+              text: "Xin phép bố bật kênh hoạt hình thiếu nhi trên Internet cho cả nhà xem",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -263,24 +263,24 @@ window.QUESTS_DATA = {
               propName: "Cửa sổ mưa rơi",
               propIcon: "🌧️",
               reaction: "worried",
-              comment: "Đếm giọt mưa một lúc là ngủ gật mất thôi, chẳng vui bằng xem hoạt hình cùng gia đình!"
+              comment: "Đếm giọt mưa một lúc là buồn ngủ mất thôi, chẳng vui bằng cùng xem hoạt hình với gia đình!"
             },
             {
-              text: "Chạy ra sân múa quạt cầu nắng như phim cổ trang",
+              text: "Che lá chuối lên đầu rồi chạy ra sân múa cầu nắng",
               moodDelta: -25,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
               propName: "Lá chuối che đầu",
               propIcon: "🌿",
               reaction: "crying",
-              comment: "Chạy ra ngoài lúc trời mưa vừa ướt hết quần áo lại dễ bị cảm lạnh nữa!"
+              comment: "Chạy ra ngoài lúc trời mưa to vừa ướt hết quần áo lại dễ bị cảm lạnh nữa!"
             }
           ]
         },
         {
           stageNum: 4,
           title: "Khẩn Cấp! Lối Về Bị Ngập",
-          situation: "Cứu nguy! Nước dâng <span class=\"vn-kw\">ngập lối về cũ</span>. <span class=\"vn-kw\">[Tên HS]</span> giúp bố tìm <span class=\"vn-kw\">đường vòng an toàn</span>!",
+          situation: "Tạnh mưa nhưng đường cũ <span class=\"vn-kw\">bị ngập nước</span>! <span class=\"vn-kw\">[Tên HS]</span> giúp bố tìm <span class=\"vn-kw\">đường vòng an toàn</span> về nhà.",
           isTeamVote: true,
           choices: [
             {
@@ -294,35 +294,35 @@ window.QUESTS_DATA = {
               comment: "Xuất sắc! Tin tức giao thông trực tuyến giúp gia đình tránh vùng ngập và về nhà an toàn!"
             },
             {
-              text: "Xem lại bản đồ vẽ bằng Paint lưu trong máy từ hồi lớp 2",
+              text: "Xem lại ảnh chụp bản đồ du lịch cũ lưu sẵn trong máy từ năm trước",
               moodDelta: -15,
               sourceType: "local",
               sourceLabel: "💻 Có sẵn trong máy",
-              propName: "Bức vẽ Paint cũ",
-              propIcon: "🎨",
+              propName: "Ảnh bản đồ cũ",
+              propIcon: "🖼️",
               reaction: "worried",
-              comment: "Tranh vẽ Paint trong máy không thể báo chỗ nào đang ngập nước lúc này đâu!"
+              comment: "Ảnh bản đồ cũ lưu trong máy không thể báo đoạn đường nào đang ngập nước lúc này đâu!"
             },
             {
-              text: "Lội bừa xuống chỗ nước sâu nhất để thử độ nông",
+              text: "Đi bừa xuống chỗ nước ngập sâu để thử xem xe có qua được không",
               moodDelta: -30,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
               propName: "Đôi dép trôi nước",
               propIcon: "🩴",
               reaction: "crying",
-              comment: "Nguy hiểm quá! Tuyệt đối không lội bừa vào vùng nước ngập sâu khi chưa rõ tình hình."
+              comment: "Nguy hiểm quá! Tuyệt đối không đi bừa vào vùng nước ngập sâu khi chưa rõ tình hình."
             }
           ]
         },
         {
           stageNum: 5,
           title: "Cầu Vồng Sau Cơn Mưa",
-          situation: "<span class=\"vn-kw\">Cầu vồng rực rỡ</span> hiện ra sau mưa! <span class=\"vn-kw\">[Tên HS]</span> muốn khoe ngay với <span class=\"vn-kw\">ông bà ở quê</span>.",
+          situation: "Về gần tới nhà, <span class=\"vn-kw\">cầu vồng rực rỡ</span> hiện ra sau mưa! <span class=\"vn-kw\">[Tên HS]</span> muốn khoe ngay với <span class=\"vn-kw\">ông bà ở quê</span>.",
           isTeamVote: true,
           choices: [
             {
-              text: "Gọi video qua Internet khoe ngay cầu vồng với ông bà ở quê",
+              text: "Gọi video qua Internet để ông bà nhìn thấy ngay cầu vồng và cả nhà",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -332,7 +332,7 @@ window.QUESTS_DATA = {
               comment: "Ấm áp quá! Internet giúp [Tên HS] kết nối gọi video nhìn thấy nụ cười của ông bà tức thì!"
             },
             {
-              text: "Lưu vội tấm ảnh vào máy rồi tắt ngúm màn hình đi ngủ",
+              text: "Chụp ảnh lưu vào ổ đĩa trong máy rồi cất đó chưa gửi cho ai",
               moodDelta: 0,
               sourceType: "local",
               sourceLabel: "💻 Có sẵn trong máy",
@@ -342,7 +342,7 @@ window.QUESTS_DATA = {
               comment: "Lưu ảnh vào máy để giữ kỷ niệm cũng tốt, nhưng ông bà ở quê chưa kịp xem cầu vồng cùng mình rồi!"
             },
             {
-              text: "Hét thật to mong ông bà ở cách trăm cây số nghe thấy",
+              text: "Đứng ngoài sân hét thật to mong ông bà ở cách trăm cây số nghe thấy",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -357,15 +357,15 @@ window.QUESTS_DATA = {
       endings: {
         e1: {
           title: "Chuyên Gia Khí Tượng Nhí",
-          desc: "[Tên HS] dùng Internet siêu đỉnh: xem thời tiết, tra bản đồ, bật hoạt hình và gọi video cho ông bà. Chuyến dã ngoại 10 điểm!"
+          desc: "[Tên HS] dùng Internet siêu đỉnh: xem thời tiết, tra bản đồ, bật hoạt hình và gọi video cho ông bà. Chuyến đi 10 điểm!"
         },
         e2: {
           title: "Thám Hiểm Gia Lấm Lem",
-          desc: "[Tên HS] vượt qua vài pha chọn nhầm lấm lem bùn đất, nhưng vẫn kịp nhờ Internet đưa cả nhà về bình an!"
+          desc: "[Tên HS] gặp vài pha chọn nhầm lúng túng dọc đường, nhưng vẫn kịp nhờ Internet đưa cả nhà về bình an!"
         },
         e3: {
-          title: "Ếch Ộp Bãi Biển",
-          desc: "Vì hay đoán mò và mở nhầm tệp cũ trong máy, [Tên HS] ướt như chuột lột! Lần sau nhớ tra Internet đúng lúc nhé!"
+          title: "Chú Vịt Ướt Nhẹp",
+          desc: "Vì hay đoán mò và xem nhầm tệp cũ trong máy, [Tên HS] ướt như chuột lột! Lần sau nhớ tra Internet đúng lúc nhé!"
         }
       }
     },
@@ -375,7 +375,7 @@ window.QUESTS_DATA = {
       episodeNum: 2,
       defaultTeam: 2,
       title: "Thử Thách MasterChef Nhí",
-      topic: "Công thức nấu ăn • Mẹo bếp • Giải trí đúng lúc",
+      topic: "Công thức nấu ăn • Video hướng dẫn • An toàn bếp",
       theme: {
         accent: "#f59e0b",
         glow: "rgba(245, 158, 11, 0.28)",
@@ -385,7 +385,7 @@ window.QUESTS_DATA = {
         {
           stageNum: 1,
           title: "Món Trứng Cuộn Đãi Mẹ",
-          situation: "<span class=\"vn-kw\">[Tên HS]</span> muốn làm món <span class=\"vn-kw\">trứng cuộn</span> đãi mẹ, nhưng chưa biết <span class=\"vn-kw\">công thức</span> chuẩn!",
+          situation: "<span class=\"vn-kw\">[Tên HS]</span> muốn tự tay làm món <span class=\"vn-kw\">trứng cuộn</span> tạo bất ngờ cho mẹ, nhưng chưa biết <span class=\"vn-kw\">công thức</span> chuẩn!",
           isTeamVote: false,
           choices: [
             {
@@ -409,35 +409,35 @@ window.QUESTS_DATA = {
               comment: "Bài văn tả con gà không hề dạy cách đánh trứng hay nêm gia vị đâu nha!"
             },
             {
-              text: "Đập thẳng 5 quả trứng vào chảo lạnh rồi mới nghĩ cách nấu",
+              text: "Đập bừa trứng vào chảo lạnh không cần đánh đều hay nêm gia vị",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
-              propName: "Vỏ trứng vỡ tung tóe",
+              propName: "Chảo trứng lộn xộn",
               propIcon: "🥚",
               reaction: "crying",
-              comment: "Ái chà! Vỏ trứng rơi lẫn vào chảo rồi, làm bếp phải xem công thức trước chứ!"
+              comment: "Ái chà! Chảo chưa nóng và trứng chưa được đánh đều nên bị sượng rồi, nấu ăn phải xem công thức trước chứ!"
             }
           ]
         },
         {
           stageNum: 2,
           title: "Tủ Lạnh Hết Sạch Bơ Lạt",
-          situation: "Nguy rồi! Công thức cần <span class=\"vn-kw\">bơ lạt</span> nhưng tủ lạnh <span class=\"vn-kw\">hết sạch</span>. Tìm cách thay thế nào?",
+          situation: "Nguy rồi! Công thức cần <span class=\"vn-kw\">bơ lạt</span> nhưng tủ lạnh <span class=\"vn-kw\">hết sạch</span>. Tìm nguyên liệu thay thế ở đâu?",
           isTeamVote: false,
           choices: [
             {
-              text: "Tra nhanh trên mạng xem nguyên liệu nào thay thế bơ được",
+              text: "Tra nhanh trên Internet xem nguyên liệu nào thay thế bơ lạt được",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
-              propName: "Mẹo bếp trực tuyến",
-              propIcon: "🧈",
+              propName: "Mẹo bếp dùng dầu ăn",
+              propIcon: "🫗",
               reaction: "sparkle",
               comment: "Thông minh lắm! Tra Internet biết ngay có thể dùng chút dầu ăn sạch để thay bơ lạt."
             },
             {
-              text: "Xem lại hóa đơn đi siêu thị tuần trước lưu trong máy",
+              text: "Xem lại ảnh hóa đơn đi siêu thị tuần trước lưu trong máy",
               moodDelta: -10,
               sourceType: "local",
               sourceLabel: "💻 Có sẵn trong máy",
@@ -461,11 +461,11 @@ window.QUESTS_DATA = {
         {
           stageNum: 3,
           title: "Canh Lửa Cuộn Trứng",
-          situation: "Làm sao để <span class=\"vn-kw\">cuộn trứng</span> vàng đều, <span class=\"vn-kw\">không bị rách</span>? <span class=\"vn-kw\">[Tên HS]</span> chọn cách nào?",
+          situation: "Làm sao để <span class=\"vn-kw\">cuộn trứng</span> vàng đều, <span class=\"vn-kw\">không bị rách</span>? <span class=\"vn-kw\">[Tên HS]</span> học cách làm thế nào?",
           isTeamVote: false,
           choices: [
             {
-              text: "Xem video hướng dẫn kỹ thuật cuộn trứng lửa nhỏ trên mạng",
+              text: "Xem video hướng dẫn kỹ thuật cuộn trứng lửa nhỏ trên Internet",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -475,7 +475,7 @@ window.QUESTS_DATA = {
               comment: "Xuất sắc! Video trên Internet quay rõ từng động tác lật trứng nhẹ nhàng ở lửa nhỏ."
             },
             {
-              text: "Nhìn tấm ảnh món trứng chụp sẵn trong máy rồi đoán cách lật",
+              text: "Nhìn tấm ảnh món trứng chín chụp sẵn trong máy rồi đoán cách lật",
               moodDelta: -15,
               sourceType: "local",
               sourceLabel: "💻 Có sẵn trong máy",
@@ -498,22 +498,22 @@ window.QUESTS_DATA = {
         },
         {
           stageNum: 4,
-          title: "Nhạc Hay Vang Lên Giữa Bếp",
-          situation: "Đang đứng bếp thì <span class=\"vn-kw\">nhạc thiếu nhi</span> hay vang lên! <span class=\"vn-kw\">[Tên HS]</span> xử lý thế nào cho an toàn?",
+          title: "An Toàn Bếp Trước Khi Giải Trí",
+          situation: "Trứng sắp chín nhưng <span class=\"vn-kw\">bếp vẫn đang bật</span>! <span class=\"vn-kw\">[Tên HS]</span> muốn <span class=\"vn-kw\">xem hoạt hình hoặc nghe nhạc</span> thì làm sao cho an toàn?",
           isTeamVote: true,
           choices: [
             {
-              text: "Tắt bếp an toàn xong mới mở chương trình ca nhạc trên mạng",
+              text: "Tắt bếp an toàn, dọn gọn chảo xong mới mở nhạc hoặc hoạt hình trên Internet",
               moodDelta: 25,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
-              propName: "Nút tắt bếp & Nhạc",
+              propName: "Tắt bếp rồi giải trí",
               propIcon: "🎵",
               reaction: "sparkle",
-              comment: "Tuyệt đỉnh an toàn! Xong việc bếp núc, tắt bếp hẳn rồi mới giải trí nghe nhạc trên Internet!"
+              comment: "Tuyệt đỉnh an toàn! Xong việc bếp núc, tắt bếp hẳn rồi mới mở chương trình giải trí trên Internet!"
             },
             {
-              text: "Vừa cầm xẻng đảo trứng vừa nhảy theo clip ca nhạc trên mạng",
+              text: "Vừa cầm xẻng đảo trứng trên bếp nóng vừa nhảy theo clip ca nhạc trên mạng",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -523,21 +523,21 @@ window.QUESTS_DATA = {
               comment: "Mải nhảy bên bếp nóng rất dễ làm đổ chảo dầu hoặc bỏng tay đó!"
             },
             {
-              text: "Bỏ mặc chảo trên bếp, chạy ra phòng khách xem hết hoạt hình",
+              text: "Để mặc chảo trên bếp đang bật, chạy ra phòng khách xem phim hoạt hình",
               moodDelta: -30,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
               propName: "Khói đen nghi ngút",
               propIcon: "💨",
               reaction: "crying",
-              comment: "Báo động cháy! Tuyệt đối không bỏ quên bếp đang bật để chạy đi xem phim!"
+              comment: "Báo động cháy! Tuyệt đối không bỏ quên bếp đang bật để chạy ra phòng khách xem phim!"
             }
           ]
         },
         {
           stageNum: 5,
           title: "Mẹ Sắp Bước Vào Nghiệm Thu",
-          situation: "Còn 1 phút nữa mẹ vào bếp! <span class=\"vn-kw\">[Tên HS]</span> trình bày <span class=\"vn-kw\">đĩa trứng cuộn</span> thế nào cho đẹp?",
+          situation: "Còn 1 phút nữa <span class=\"vn-kw\">mẹ vào bếp</span>! <span class=\"vn-kw\">[Tên HS]</span> trình bày <span class=\"vn-kw\">đĩa trứng cuộn</span> thế nào cho đẹp?",
           isTeamVote: true,
           choices: [
             {
@@ -545,7 +545,7 @@ window.QUESTS_DATA = {
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
-              propName: "Mẫu trang trí đĩa 5 sao",
+              propName: "Đĩa trứng mặt cười",
               propIcon: "🍽️",
               reaction: "sparkle",
               comment: "Đẹp như nhà hàng! Đĩa trứng cuộn xếp hình mặt cười khiến mẹ vui rạng rỡ luôn!"
@@ -561,14 +561,14 @@ window.QUESTS_DATA = {
               comment: "Bưng cả chảo nóng lên bàn vừa kém đẹp mắt lại dễ làm bỏng hoặc xước mặt bàn!"
             },
             {
-              text: "Lấy bút sáp màu vẽ thêm rau củ lên đĩa cho sinh động",
+              text: "Cắt vội trứng thành từng mảnh nát vụn rồi đổ đại ra đĩa",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
-              propName: "Hộp bút sáp màu",
-              propIcon: "🖍️",
+              propName: "Đĩa trứng nát vụn",
+              propIcon: "🥣",
               reaction: "crying",
-              comment: "Úi! Bút sáp màu không ăn được đâu, dính vào thức ăn là hỏng hết món ăn!"
+              comment: "Ôi! Cắt vội không khéo tay làm cuộn trứng đẹp bị nát vụn hết cả rồi!"
             }
           ]
         }
@@ -576,7 +576,7 @@ window.QUESTS_DATA = {
       endings: {
         e1: {
           title: "Đầu Bếp Nhí 5 Sao",
-          desc: "[Tên HS] khéo léo tra công thức, mẹo bếp trên Internet và tắt bếp an toàn trước khi nghe nhạc. Mẹ chấm 100 điểm!"
+          desc: "[Tên HS] khéo léo tra công thức, mẹo bếp trên Internet và tắt bếp an toàn trước khi giải trí. Mẹ chấm 100 điểm!"
         },
         e2: {
           title: "Đầu Bếp Tập Sự",
@@ -603,12 +603,12 @@ window.QUESTS_DATA = {
       stages: [
         {
           stageNum: 1,
-          title: "Khảo Sát Mẫu Balo Mới",
-          situation: "Năm học mới sắp tới! <span class=\"vn-kw\">[Tên HS]</span> tìm hiểu <span class=\"vn-kw\">mẫu balo chống gù</span> trước khi mua bằng cách nào?",
+          title: "Khảo Sát Mẫu Balo Ở Nhà",
+          situation: "Năm học mới sắp tới! Trước khi ra tiệm, <span class=\"vn-kw\">[Tên HS]</span> tìm hiểu <span class=\"vn-kw\">mẫu balo chống gù</span> ở đâu?",
           isTeamVote: false,
           choices: [
             {
-              text: "Vào Internet xem trước các mẫu balo chống gù và kích thước",
+              text: "Vào Internet xem trước các mẫu balo chống gù và kích thước phù hợp",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -618,7 +618,7 @@ window.QUESTS_DATA = {
               comment: "Quá chuẩn! Giống chị bạn Khoa, xem trước thông tin trên Internet giúp chọn đúng kích thước hợp dáng người."
             },
             {
-              text: "Mở thư mục ảnh cũ xem lại chiếc balo rách hồi lớp 1",
+              text: "Mở thư mục ảnh cũ xem lại chiếc balo rách hồi lớp 1 lưu trong máy",
               moodDelta: -15,
               sourceType: "local",
               sourceLabel: "💻 Có sẵn trong máy",
@@ -628,7 +628,7 @@ window.QUESTS_DATA = {
               comment: "Ảnh balo cũ lớp 1 trong máy nhỏ xíu rồi, không có mẫu mã mới của năm nay đâu!"
             },
             {
-              text: "Chạy ngay ra chợ mua đại chiếc balo to bằng cả người",
+              text: "Chưa tìm hiểu gì đã chạy ra chợ mua đại chiếc balo to bằng cả người",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -642,11 +642,11 @@ window.QUESTS_DATA = {
         {
           stageNum: 2,
           title: "Chọn Cửa Hàng Uy Tín",
-          situation: "Có 3 cửa hàng bán balo. Làm sao <span class=\"vn-kw\">[Tên HS]</span> biết tiệm nào <span class=\"vn-kw\">bán hàng uy tín</span>?",
+          situation: "Có 3 cửa hàng bán balo gần nhà. Làm sao <span class=\"vn-kw\">[Tên HS]</span> biết tiệm nào <span class=\"vn-kw\">uy tín và giá hợp lý</span>?",
           isTeamVote: false,
           choices: [
             {
-              text: "Đọc bình luận đánh giá của người mua trước trên mạng",
+              text: "Đọc bình luận đánh giá của người mua trước và so sánh giá trên Internet",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -666,25 +666,25 @@ window.QUESTS_DATA = {
               comment: "Màu sơn bảng hiệu không nói lên chất lượng balo bên trong đâu nhé!"
             },
             {
-              text: "Chọn bừa tiệm đắt gấp đôi vì nghĩ đắt là xịn",
+              text: "Chọn bừa tiệm bán đắt gấp đôi vì nghĩ cứ đắt là xịn",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
               propName: "Túi tiền xẹp lép",
               propIcon: "💸",
               reaction: "crying",
-              comment: "Chưa tìm hiểu giá trên Internet nên mất oan tiền gấp đôi mà chưa chắc bền!"
+              comment: "Chưa so sánh giá trên Internet nên mất oan tiền gấp đôi mà chưa chắc bền!"
             }
           ]
         },
         {
           stageNum: 3,
-          title: "Tin Đồn Tặng Hộp Bút",
-          situation: "Nghe bạn đồn tiệm có <span class=\"vn-kw\">quà tặng hộp bút</span>. <span class=\"vn-kw\">[Tên HS]</span> kiểm tra thông tin chính xác ở đâu?",
+          title: "Kiểm Tra Tin Khuyến Mãi Tặng Hộp Bút",
+          situation: "Tới tiệm balo, bạn kể tiệm đang tặng <span class=\"vn-kw\">hộp bút</span>. <span class=\"vn-kw\">[Tên HS]</span> kiểm tra thông tin chính xác ở đâu?",
           isTeamVote: false,
           choices: [
             {
-              text: "Truy cập trang chính thức của cửa hàng xem giờ khuyến mãi",
+              text: "Mở trang chính thức của cửa hàng trên Internet xem giờ áp dụng khuyến mãi",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -694,7 +694,7 @@ window.QUESTS_DATA = {
               comment: "Chính xác! Xem thông báo chính thức trên Internet giúp biết đúng giờ vàng nhận quà!"
             },
             {
-              text: "Tin lời đồn truyền miệng rằng chương trình đã hết hạn hôm qua",
+              text: "Nghe lời đồn truyền miệng rằng chương trình đã hết hạn hôm qua rồi quay về",
               moodDelta: -15,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -717,8 +717,8 @@ window.QUESTS_DATA = {
         },
         {
           stageNum: 4,
-          title: "Tem Nhãn Hơi Lạ Ở Quầy",
-          situation: "Cứu nguy! Chiếc balo ở quầy có <span class=\"vn-kw\">tem nhãn hơi lạ</span>. <span class=\"vn-kw\">[Tên HS]</span> kiểm tra hàng thật thế nào?",
+          title: "Kiểm Tra Tem Nhãn Chính Hãng",
+          situation: "Cứu nguy! Chiếc balo trên quầy có <span class=\"vn-kw\">tem nhãn hơi lạ</span>. <span class=\"vn-kw\">[Tên HS]</span> kiểm tra hàng thật thế nào?",
           isTeamVote: true,
           choices: [
             {
@@ -739,7 +739,7 @@ window.QUESTS_DATA = {
               propName: "Hóa đơn thanh toán vội",
               propIcon: "🧾",
               reaction: "worried",
-              comment: "Vội vàng trả tiền mà không kiểm tra rất dễ mua phải chiếc balo dễ rách!"
+              comment: "Vội vàng trả tiền mà không kiểm tra rất dễ mua phải chiếc balo kém chất lượng!"
             },
             {
               text: "Ngửi thử mùi vải balo để đoán xem có phải hàng thật không",
@@ -756,7 +756,7 @@ window.QUESTS_DATA = {
         {
           stageNum: 5,
           title: "Khóa Kéo Ngăn Phụ Bị Kẹt",
-          situation: "Về tới nhà, <span class=\"vn-kw\">khóa kéo</span> ngăn phụ bị <span class=\"vn-kw\">kẹt cứng</span>! <span class=\"vn-kw\">[Tên HS]</span> xử lý sao?",
+          situation: "Mua balo về tới nhà, <span class=\"vn-kw\">khóa kéo</span> ngăn phụ hơi <span class=\"vn-kw\">kẹt cứng</span>! <span class=\"vn-kw\">[Tên HS]</span> xử lý sao?",
           isTeamVote: true,
           choices: [
             {
@@ -847,7 +847,7 @@ window.QUESTS_DATA = {
               comment: "Báo tháng trước chỉ có lịch các trận đã đá xong rồi, không có giờ trận tối nay đâu!"
             },
             {
-              text: "Cãi nhau với hàng xóm xem ai hét to hơn thì giờ người đó đúng",
+              text: "Cãi nhau với bạn xem ai đoán to mồm hơn thì giờ người đó đúng",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -860,8 +860,8 @@ window.QUESTS_DATA = {
         },
         {
           stageNum: 2,
-          title: "Ông Nội Đang Xem Tivi",
-          situation: "Ông nội đang xem cải lương trên TV! <span class=\"vn-kw\">[Tên HS]</span> muốn xem <span class=\"vn-kw\">trận bóng</span> thật ngoan thì làm sao?",
+          title: "Ông Nội Đang Xem Cải Lương",
+          situation: "Tới giờ đá rồi nhưng ông nội đang xem <span class=\"vn-kw\">cải lương trên TV</span>! <span class=\"vn-kw\">[Tên HS]</span> muốn xem trận bóng thật ngoan thì làm sao?",
           isTeamVote: false,
           choices: [
             {
@@ -899,7 +899,7 @@ window.QUESTS_DATA = {
         {
           stageNum: 3,
           title: "Màn Hình Bỗng Quay Vòng Tròn",
-          situation: "Đang hiệp 2 gay cấn, màn hình bỗng <span class=\"vn-kw\">quay vòng tròn</span> mất hình! <span class=\"vn-kw\">[Tên HS]</span> xử lý sao?",
+          situation: "Đang hiệp 2 gay cấn, màn hình máy tính bỗng <span class=\"vn-kw\">quay vòng tròn</span> mất hình! <span class=\"vn-kw\">[Tên HS]</span> xử lý sao?",
           isTeamVote: false,
           choices: [
             {
@@ -937,7 +937,7 @@ window.QUESTS_DATA = {
         {
           stageNum: 4,
           title: "Chớp Mắt Bỏ Lỡ Bàn Thắng Vàng",
-          situation: "Cứu nguy! Phút 90+2 ghi bàn nhưng <span class=\"vn-kw\">[Tên HS]</span> lỡ <span class=\"vn-kw\">chớp mắt</span>! Làm sao xem lại?",
+          situation: "Cứu nguy! Phút 90+2 ghi bàn nhưng <span class=\"vn-kw\">[Tên HS]</span> lỡ <span class=\"vn-kw\">chớp mắt</span>! Làm sao xem lại ngay lúc này?",
           isTeamVote: true,
           choices: [
             {
@@ -961,21 +961,21 @@ window.QUESTS_DATA = {
               comment: "Vẽ Paint chỉ là tưởng tượng thôi, không thấy được cú sút thật của cầu thủ đâu!"
             },
             {
-              text: "Tắt máy đi ngủ sớm từ phút 85 nên sáng ra ngơ ngác",
+              text: "Tắt phụt máy tính ngay vì nghĩ bỏ lỡ rồi thì không xem lại được nữa",
               moodDelta: -25,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
-              propName: "Chiếc gối ngủ say",
-              propIcon: "🛌",
+              propName: "Phích cắm rút vội",
+              propIcon: "🔌",
               reaction: "crying",
-              comment: "Ngủ quên ngay phút quyết định nên sáng ra chẳng biết ai thắng luôn!"
+              comment: "Tiếc quá! Trên Internet luôn có video phát lại bàn thắng, tắt máy vội là bỏ lỡ luôn phút trao cúp rồi!"
             }
           ]
         },
         {
           stageNum: 5,
           title: "Cả Lớp Bàn Về Vua Phá Lưới",
-          situation: "Sáng hôm sau, cả lớp hỏi ai là <span class=\"vn-kw\">Vua phá lưới</span> giải này! <span class=\"vn-kw\">[Tên HS]</span> tra ở đâu?",
+          situation: "Sáng hôm sau tại lớp, cả lớp hỏi ai là <span class=\"vn-kw\">Vua phá lưới</span> giải này! <span class=\"vn-kw\">[Tên HS]</span> tra ở đâu?",
           isTeamVote: true,
           choices: [
             {
@@ -1021,8 +1021,8 @@ window.QUESTS_DATA = {
           desc: "Dù mạng có lúc chập chờn và suýt bỏ lỡ bàn thắng, [Tên HS] vẫn kịp cập nhật kết quả trên Internet cùng bạn bè!"
         },
         e3: {
-          title: "Cổ Động Viên Ngủ Gật",
-          desc: "Xem báo cũ, đập màn hình lại còn ngủ quên phút chót! Nhớ tận dụng tin tức thể thao trên Internet nhé!"
+          title: "Cổ Động Viên Ngơ Ngác",
+          desc: "Xem báo cũ, đập màn hình lại còn tắt máy sớm! Nhớ tận dụng tin tức thể thao trên Internet nhé!"
         }
       }
     },
@@ -1042,7 +1042,7 @@ window.QUESTS_DATA = {
         {
           stageNum: 1,
           title: "Kỷ Lục 1 Giây Có Thật Không?",
-          situation: "Tí khoe phá <span class=\"vn-kw\">kỷ lục thế giới</span> xoay <span class=\"vn-kw\">Rubik 3×3×3</span> mất 1 giây! <span class=\"vn-kw\">[Tên HS]</span> kiểm chứng thế nào?",
+          situation: "Giờ ra chơi, Tí khoe phá <span class=\"vn-kw\">kỷ lục thế giới</span> xoay <span class=\"vn-kw\">Rubik 3×3×3</span> mất 1 giây! <span class=\"vn-kw\">[Tên HS]</span> kiểm chứng thế nào?",
           isTeamVote: false,
           choices: [
             {
@@ -1080,11 +1080,11 @@ window.QUESTS_DATA = {
         {
           stageNum: 2,
           title: "Mới Xoay Được Một Mặt",
-          situation: "Giờ ra chơi thi xoay Rubik, <span class=\"vn-kw\">[Tên HS]</span> mới làm được <span class=\"vn-kw\">1 mặt</span>. Học bí kíp ở đâu?",
+          situation: "Về nhà tự luyện tập để mai thi với Tí, <span class=\"vn-kw\">[Tên HS]</span> mới làm được <span class=\"vn-kw\">1 mặt</span>. Học bí kíp ở đâu?",
           isTeamVote: false,
           choices: [
             {
-              text: "Tìm video hướng dẫn công thức xoay Rubik cơ bản trên mạng",
+              text: "Tìm video hướng dẫn công thức xoay Rubik cơ bản trên Internet",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -1118,11 +1118,11 @@ window.QUESTS_DATA = {
         {
           stageNum: 3,
           title: "Viên Góc Rubik Bật Ra Ngoài",
-          situation: "Xoay nhanh quá làm <span class=\"vn-kw\">một viên góc Rubik</span> bị bật ra ngoài! <span class=\"vn-kw\">[Tên HS]</span> lắp lại sao cho đúng?",
+          situation: "Tập xoay nhanh quá làm <span class=\"vn-kw\">một viên góc Rubik</span> bị bật ra ngoài! <span class=\"vn-kw\">[Tên HS]</span> lắp lại sao cho đúng?",
           isTeamVote: false,
           choices: [
             {
-              text: "Xem video hướng dẫn cách lắp khớp Rubik đúng chiều trên mạng",
+              text: "Xem video hướng dẫn cách lắp khớp Rubik đúng chiều trên Internet",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -1132,7 +1132,7 @@ window.QUESTS_DATA = {
               comment: "Khéo tay quá! Xem sơ đồ trên Internet giúp lắp nhẹ nhàng khớp đúng ngàm không gãy nhựa."
             },
             {
-              text: "Dùng sức ấn mạnh viên góc vào khe hẹp làm gãy chốt nhựa",
+              text: "Dùng sức ấn mạnh viên góc vào khe hẹp làm cong chốt nhựa",
               moodDelta: -25,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -1155,12 +1155,12 @@ window.QUESTS_DATA = {
         },
         {
           stageNum: 4,
-          title: "Còn 10 Giây Cuối Tầng 3",
-          situation: "Cứu nguy! Còn 10 giây nhưng quên <span class=\"vn-kw\">công thức tầng 3</span>. <span class=\"vn-kw\">[Tên HS]</span> tìm nhanh bằng cách nào?",
+          title: "Quên Công Thức Tầng Cuối",
+          situation: "Cứu nguy! Đang tập giải tới <span class=\"vn-kw\">tầng 3 cuối cùng</span> thì <span class=\"vn-kw\">[Tên HS]</span> bỗng quên mất bước xoay! Làm sao xem lại nhanh nhất?",
           isTeamVote: true,
           choices: [
             {
-              text: "Tua nhanh tới đúng đoạn công thức tầng cuối trong video hướng dẫn",
+              text: "Tua nhanh tới đúng mốc hướng dẫn tầng 3 trong video trên Internet",
               moodDelta: 25,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -1170,17 +1170,17 @@ window.QUESTS_DATA = {
               comment: "Phản xạ cực nhanh! Tua đúng mốc thời gian trong video trên Internet giúp chốt gọn tầng 3!"
             },
             {
-              text: "Mở ảnh chụp màn hình cũ mờ tịt lưu trong máy ra căng mắt đọc",
+              text: "Mở ảnh chụp màn hình cũ mờ tịt lưu trong máy ra căng mắt đoán",
               moodDelta: -15,
               sourceType: "local",
               sourceLabel: "💻 Có sẵn trong máy",
               propName: "Tấm ảnh mờ nhòe",
               propIcon: "🖼️",
               reaction: "worried",
-              comment: "Ảnh mờ tịt chẳng đọc nổi ký hiệu xoay trái hay xoay phải nữa, hết giờ mất!"
+              comment: "Ảnh mờ tịt chẳng đọc nổi ký hiệu xoay trái hay xoay phải nữa, loay hoay mãi không xong!"
             },
             {
-              text: "Nhắm mắt xoay bừa theo tiếng gọi của vũ trụ",
+              text: "Nhắm mắt xoay bừa theo cảm giác mong các màu tự khớp",
               moodDelta: -25,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -1194,11 +1194,11 @@ window.QUESTS_DATA = {
         {
           stageNum: 5,
           title: "Hoàn Thành 6 Mặt Rubik Chuẩn Xác",
-          situation: "Tuyệt vời! <span class=\"vn-kw\">[Tên HS]</span> giải xong <span class=\"vn-kw\">6 mặt Rubik</span>! Bạn làm gì tiếp theo?",
+          situation: "Tuyệt vời! Hôm sau vào lớp, <span class=\"vn-kw\">[Tên HS]</span> giải xong <span class=\"vn-kw\">6 mặt Rubik</span> trước Tí! Bạn làm gì tiếp theo?",
           isTeamVote: true,
           choices: [
             {
-              text: "Chia sẻ thành tích và gửi video hướng dẫn hay cho bạn qua mạng",
+              text: "Khoe thành tích và gửi video hướng dẫn hay cho Tí cùng tập qua mạng",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -1208,10 +1208,10 @@ window.QUESTS_DATA = {
               comment: "Tinh thần đồng đội tuyệt vời! Chia sẻ video học tập hay qua Internet giúp cả nhóm cùng giỏi!"
             },
             {
-              text: "Cất khối Rubik vào cặp rồi ngồi im không nói với ai",
+              text: "Cất khối Rubik vào cặp rồi ngồi im không nói bí kíp với ai",
               moodDelta: 5,
-              sourceType: "guess",
-              sourceLabel: "🎲 Đoán mò / Sai cách",
+              sourceType: "action",
+              sourceLabel: "✅ Hành động cá nhân",
               propName: "Chiếc cặp kéo khóa",
               propIcon: "💼",
               reaction: "confident",
@@ -1237,7 +1237,7 @@ window.QUESTS_DATA = {
         },
         e2: {
           title: "Người Chơi Hệ Kiên Trì",
-          desc: "Dù có lúc xoay nhầm hay kẹt khóa, [Tên HS] vẫn kiên trì tra video hướng dẫn trên mạng để hoàn thành 6 mặt!"
+          desc: "Dù có lúc xoay nhầm hay làm bật viên góc Rubik, [Tên HS] vẫn kiên trì xem video hướng dẫn trên mạng để hoàn thành 6 mặt!"
         },
         e3: {
           title: "Thợ Sửa Rubik Bất Đắc Dĩ",
@@ -1336,12 +1336,12 @@ window.QUESTS_DATA = {
         },
         {
           stageNum: 3,
-          title: "Tô Màu Thiệp & Nhạc Vui Tươi",
-          situation: "Đang <span class=\"vn-kw\">tô màu thiệp</span>, <span class=\"vn-kw\">[Tên HS]</span> muốn có chút <span class=\"vn-kw\">không khí vui tươi</span> nhưng phải kịp giờ!",
+          title: "Cùng Chị Tô Màu Thiệp & Nghe Nhạc",
+          situation: "Đang cùng <span class=\"vn-kw\">chị gái tô màu thiệp</span>, <span class=\"vn-kw\">[Tên HS]</span> muốn bật chút <span class=\"vn-kw\">âm nhạc rộn ràng</span> mà vẫn kịp giờ!",
           isTeamVote: false,
           choices: [
             {
-              text: "Mở danh sách nhạc chúc mừng sinh nhật thiếu nhi trên Internet",
+              text: "Mở danh sách nhạc chúc mừng sinh nhật thiếu nhi trên Internet để nghe nền",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
@@ -1351,7 +1351,7 @@ window.QUESTS_DATA = {
               comment: "Chuẩn luôn! Nghe nhạc thiếu nhi trên Internet vừa tạo không khí vui tươi vừa tập trung tô thiệp đẹp!"
             },
             {
-              text: "Mải bật phim hoạt hình dài tập xem say sưa quên cả tô màu",
+              text: "Bỏ bút xuống để mở phim hoạt hình dài tập xem say sưa quên cả tô màu",
               moodDelta: -25,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -1361,7 +1361,7 @@ window.QUESTS_DATA = {
               comment: "Ối! Mải xem phim hoạt hình quên mất giờ rồi, tấm thiệp vẫn còn trắng tinh kìa!"
             },
             {
-              text: "Ngồi gõ thìa vào cốc nước tự hát một mình",
+              text: "Cầm hai chiếc thìa gõ vào cốc nước tự đệm nhạc nên bận cả hai tay",
               moodDelta: -10,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
@@ -1379,14 +1379,14 @@ window.QUESTS_DATA = {
           isTeamVote: true,
           choices: [
             {
-              text: "Lập tức tắt máy, tự tay cầm chổi quét dọn sàn nhà sạch bóng",
+              text: "Tạm dừng máy tính, tự tay cầm chổi quét dọn sàn nhà sạch bóng",
               moodDelta: 25,
-              sourceType: "internet",
-              sourceLabel: "🌐 Internet & Tự lập",
+              sourceType: "action",
+              sourceLabel: "✅ Tự tay hành động",
               propName: "Cây chổi quét nhà",
               propIcon: "🧹",
               reaction: "sparkle",
-              comment: "10 điểm ngoan ngoãn! Máy tính & Internet giúp tra cứu nhưng việc nhà thì chính tay ta tự dọn sạch sẽ!"
+              comment: "10 điểm ngoan ngoãn! Internet giúp tra cứu cách làm thiệp, còn việc nhà thì chính tay ta tự dọn sạch sẽ!"
             },
             {
               text: "Ngồi gõ bàn phím ra lệnh cho máy tính tự quét nhà giùm",
@@ -1413,38 +1413,38 @@ window.QUESTS_DATA = {
         {
           stageNum: 5,
           title: "Mẹ Mở Cửa Bước Vào Phòng",
-          situation: "Khoảnh khắc vàng! Mẹ vừa <span class=\"vn-kw\">mở cửa bước vào</span> phòng khách. <span class=\"vn-kw\">[Tên HS]</span> tặng quà thế nào?",
+          situation: "Khoảnh khắc vàng! Mẹ vừa <span class=\"vn-kw\">mở cửa bước vào</span> phòng khách. <span class=\"vn-kw\">[Tên HS]</span> tặng thiệp thế nào?",
           isTeamVote: true,
           choices: [
             {
-              text: "Bật đúng bản nhạc chúc mừng sinh nhật đã chuẩn bị sẵn và tặng thiệp",
+              text: "Bật đúng bản nhạc chúc mừng sinh nhật trên mạng và hai tay tặng thiệp 3D",
               moodDelta: 20,
               sourceType: "internet",
               sourceLabel: "🌐 Nguồn Internet",
-              propName: "Tấm thiệp 3D rực rỡ",
-              propIcon: "🎂",
+              propName: "Thiệp 3D & Nhạc chúc mừng",
+              propIcon: "💌",
               reaction: "sparkle",
               comment: "Bất ngờ hoàn hảo! Nhạc rộn ràng, nhà sạch bóng, tấm thiệp hoa 3D khiến mẹ rưng rưng hạnh phúc!"
             },
             {
-              text: "Luống cuống làm rơi thiệp xuống đất nhưng vẫn kịp chúc mừng mẹ",
+              text: "Hồi hộp quá nên lỡ làm rơi thiệp xuống sàn, vội nhặt lên chúc mừng mẹ",
               moodDelta: 0,
-              sourceType: "guess",
-              sourceLabel: "🎲 Đoán mò / Sai cách",
+              sourceType: "action",
+              sourceLabel: "✅ Hành động chân thành",
               propName: "Thiệp rơi trên sàn",
               propIcon: "💌",
               reaction: "confident",
               comment: "Hơi hồi hộp làm rơi thiệp một chút, nhưng lời chúc chân thành của con vẫn làm mẹ mỉm cười!"
             },
             {
-              text: "Bấm nhầm sang tiếng còi báo động inh ỏi làm mẹ giật mình",
+              text: "Cuống tay bấm nhầm nút chuyển sang đoạn quảng cáo ồn ào inh ỏi",
               moodDelta: -20,
               sourceType: "guess",
               sourceLabel: "🎲 Đoán mò / Sai cách",
-              propName: "Chiếc còi báo động",
-              propIcon: "🚨",
+              propName: "Loa phát nhầm quảng cáo",
+              propIcon: "📢",
               reaction: "crying",
-              comment: "Í ò í ò! Tiếng còi báo động kêu inh ỏi làm mẹ giật mình đánh rơi cả túi đồ rồi!"
+              comment: "Úi giời! Tiếng quảng cáo ầm ĩ làm mẹ hết hồn, mất cả không khí bất ngờ rồi!"
             }
           ]
         }
@@ -1456,11 +1456,11 @@ window.QUESTS_DATA = {
         },
         e2: {
           title: "Chiến Binh Chạy Nước Rút",
-          desc: "Dù hơi cuống lúc gần giờ G, [Tên HS] vẫn kịp hoàn thành món quà sinh nhật dễ thương tặng mẹ!"
+          desc: "Dù hơi cuống lúc gần giờ G, [Tên HS] vẫn kịp hoàn thành tấm thiệp sinh nhật dễ thương tặng mẹ!"
         },
         e3: {
           title: "Bãi Chiến Trường Phòng Khách",
-          desc: "Giấy vụn ngập nhà, còi hú inh ỏi! Lần sau nhớ dùng Internet đúng lúc và dọn dẹp gọn gàng hơn nhé!"
+          desc: "Giấy vụn ngập nhà, mở nhầm quảng cáo ầm ĩ! Lần sau nhớ dùng Internet đúng lúc và dọn dẹp gọn gàng hơn nhé!"
         }
       }
     }
