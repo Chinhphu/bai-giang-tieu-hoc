@@ -881,14 +881,21 @@ ${slideRelsEntries}
                 const passedCount = details.filter(d => d.passed).length;
                 const totalCount = details.length;
                 const pass = totalCount > 0 ? (passedCount === totalCount) : true;
-                return { pass, passedCount, totalCount, slideCount: doc.slideCount, details };
+                const slidesPreview = (doc.slides || []).map((sl, idx) => ({
+                    page: idx + 1,
+                    text: String(sl.allText || '').replace(/\s+/g, ' ').trim().slice(0, 180),
+                    lines: sl.nonEmptyLineCount || 0,
+                    images: (sl.pictures || []).length
+                }));
+                return { pass, passedCount, totalCount, slideCount: doc.slideCount, details, slidesPreview };
             } catch (err) {
                 return {
                     pass: false,
                     passedCount: 0,
                     totalCount: rules.length,
                     slideCount: 0,
-                    details: [{ passed: false, message: `Lỗi đọc tệp .pptx: ${err.message || 'Tệp không hợp lệ'}` }]
+                    details: [{ passed: false, message: `Lỗi đọc tệp .pptx: ${err.message || 'Tệp không hợp lệ'}` }],
+                    slidesPreview: []
                 };
             }
         }

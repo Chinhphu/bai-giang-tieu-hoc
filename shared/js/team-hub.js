@@ -1,0 +1,1399 @@
+/**
+ * =========================================================================
+ * TEAM-HUB.JS - TRẠM THU BÀI LIVE THEO TỔ / MÁY (DÙNG CHUNG TOÀN HỆ THỐNG)
+ * =========================================================================
+ * Kiến trúc:
+ *  - Hỗ trợ 3 chế độ ở màn hình Setup (không ảnh hưởng luồng cũ):
+ *    1) 'legacy'  : Dạy 1 máy TV như cũ (Mặc định - tắt hoàn toàn TeamHub)
+ *    2) 'teacher' : Máy Giáo viên (Chiếu Demo y chang HS + Bảng Thu Bài Live)
+ *    3) 'team'    : Máy Tổ / Nhóm (Chấm local tại máy, nộp 1 lần về Google Sheet)
+ *  - Hỗ trợ cả 4-5 Tổ lẫn 20-30 Máy (2-3 HS/máy) với clientId chống ghi đè.
+ *  - 100% Self-contained, có SHA-256 thuần JS chạy được cả trên file:/// lẫn HTTPS.
+ * =========================================================================
+ */
+(function (window, document) {
+    'use strict';
+
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    const DEFAULT_CONFIG = {
+        // Dán URL Web App (/exec) sau khi triển khai backend-gas/TeamHub.gs vào đây:
+        GAS_URL: 'https://script.google.com/macros/s/AKfycbzaWtcL-LkBanO6iItwWGia8118hTmiSSTF7iqfQatUAj-9SKC7zi1AHVNNJm24um3JvQ/exec',
+        SECRET_SALT: 'TieuHoc_TeamHub_Secret_2026_2027!@#'
+    };
+
+    const LS_GAS_URL_KEY = 'bgtieu_hoc_teamhub_gas_url_v1';
+    const LS_PROFILE_PREFIX = 'bgtieu_hoc_teamhub_profile_';
+    const SS_CLIENT_ID_KEY = 'bgtieu_hoc_teamhub_client_id_v1';
+
+    window.TEAM_HUB_CONFIG = Object.assign({}, DEFAULT_CONFIG, window.TEAM_HUB_CONFIG || {});
+
+    /* ================= TIỆN ÍCH CƠ BẢN & SHA-256 THUẦN JS ================= */
+    function esc(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getTodayIso() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function notify(msg, type = 'info') {
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, type);
+        } else if (typeof window.toast === 'function') {
+            window.toast(msg);
+        } else {
+            console.log('[TeamHub]', msg);
+        }
+    }
+
+    function getOrCreateClientId() {
+        try {
+            let cid = sessionStorage.getItem(SS_CLIENT_ID_KEY);
+            if (!cid) {
+                const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+                const timePart = Date.now().toString(36).slice(-3).toUpperCase();
+                cid = `M-${rand}${timePart}`;
+                sessionStorage.setItem(SS_CLIENT_ID_KEY, cid);
+            }
+            return cid;
+        } catch (_) {
+            return `M-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+        }
+    }
+
+    // SHA-256 thuần JS (UTF-8) để chạy chuẩn xác cả trên file:/// và HTTP LAN không có crypto.subtle
+    function sha256PureJs(asciiStr) {
+        const utf8 = unescape(encodeURIComponent(asciiStr));
+        const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
+        const maxWord = Math.pow(2, 32);
+        const words = [];
+        const asciiBitLength = utf8.length * 8;
+        let hash = [];
+        const k = [];
+        let primeCounter = 0;
+        const isComposite = {};
+
+        for (let candidate = 2; primeCounter < 64; candidate++) {
+            if (!isComposite[candidate]) {
+                for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+                hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+                k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+            }
+        }
+
+        let padded = utf8 + '\x80';
+        while ((padded.length % 64) - 56) padded += '\x00';
+        for (let i = 0; i < padded.length; i++) {
+            const j = padded.charCodeAt(i);
+            if (j >> 8) return '';
+            words[i >> 2] |= j << (((3 - i) % 4) * 8);
+        }
+        words[words.length] = (asciiBitLength / maxWord) | 0;
+        words[words.length] = asciiBitLength;
+
+        for (let j = 0; j < words.length;) {
+            const w = words.slice(j, (j += 16));
+            const oldHash = hash.slice(0);
+
+            for (let i = 0; i < 64; i++) {
+                const w15 = w[i - 15];
+                const w2 = w[i - 2];
+                const a = hash[0];
+                const e = hash[4];
+                const temp1 = hash[7]
+                    + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+                    + ((e & hash[5]) ^ (~e & hash[6]))
+                    + k[i]
+                    + (w[i] = (i < 16) ? w[i] : (
+                        w[i - 16]
+                        + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+                        + w[i - 7]
+                        + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+                    ) | 0);
+                const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+                    + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+
+                hash = [(temp1 + temp2) | 0].concat(hash);
+                hash[4] = (hash[4] + temp1) | 0;
+                hash.pop();
+            }
+
+            for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+        }
+
+        let out = '';
+        for (let i = 0; i < 8; i++) {
+            for (let j = 3; j >= 0; j--) {
+                const b = (hash[i] >> (j * 8)) & 255;
+                out += (b < 16 ? '0' : '') + b.toString(16);
+            }
+        }
+        return out;
+    }
+
+    async function computeSha256Hex(message) {
+        try {
+            if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+                const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(message));
+                return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+        } catch (_) {}
+        return sha256PureJs(message);
+    }
+
+    function getGasUrl() {
+        try {
+            const saved = localStorage.getItem(LS_GAS_URL_KEY);
+            if (saved && /^https:\/\/script\.google\.com\/macros\/s\//i.test(saved.trim())) {
+                return saved.trim();
+            }
+        } catch (_) {}
+        return String((window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.GAS_URL) || '').trim();
+    }
+
+    function saveGasUrl(url) {
+        const clean = String(url || '').trim();
+        try {
+            if (clean) localStorage.setItem(LS_GAS_URL_KEY, clean);
+            else localStorage.removeItem(LS_GAS_URL_KEY);
+        } catch (_) {}
+        window.TEAM_HUB_CONFIG.GAS_URL = clean;
+    }
+
+    function parseMembersInput(rawText) {
+        const parts = String(rawText || '')
+            .split(/[\n,;]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+        return Array.from(new Set(parts));
+    }
+
+    /* ================= TRẠNG THÁI NỘI BỘ TEAMHUB ================= */
+    const hubState = {
+        setupMounted: false,
+        runtimeInitialized: false,
+        role: 'legacy', // 'legacy' | 'teacher' | 'team'
+        stationType: 'team', // 'team' | 'machine' | 'custom'
+        stationName: 'Tổ 1',
+        members: [],
+        clientId: getOrCreateClientId(),
+        lessonKey: '',
+        lessonTitle: '',
+        classId: '4_1',
+        runtimeCfg: null,
+        attempts: 0,
+        lastSubmittedAt: '',
+        lastSubmitOk: false,
+        pendingRetry: false,
+        isSubmitting: false,
+        // Phía Giáo viên
+        liveItems: [],
+        liveLoading: false,
+        liveError: '',
+        liveFilterOnlyFail: false,
+        liveViewMode: 'auto', // 'auto' | 'cards' | 'matrix'
+        liveInspectClientId: null,
+        pollTimer: null
+    };
+
+    /* ================= INJECT CSS RIÊNG BIỆT (#th-*) ================= */
+    function injectStyles() {
+        if (document.getElementById('th-hub-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'th-hub-styles';
+        style.textContent = `
+            .th-setup-box {
+                background: #eff6ff;
+                border: 2.5px solid #3b82f6;
+                border-radius: 16px;
+                padding: 12px 14px;
+                margin-bottom: 12px;
+                text-align: left;
+            }
+            .th-setup-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 8px;
+                flex-wrap: wrap;
+            }
+            .th-setup-title {
+                font-weight: 900;
+                font-size: 0.98rem;
+                color: #1e3a8a;
+            }
+            .th-gas-btn {
+                background: #ffffff;
+                border: 1.5px solid #93c5fd;
+                color: #1d4ed8;
+                border-radius: 999px;
+                padding: 4px 10px;
+                font-size: 0.78rem;
+                font-weight: 800;
+                cursor: pointer;
+            }
+            .th-gas-btn:hover { background: #dbeafe; }
+            .th-role-grid {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 8px;
+            }
+            .th-role-btn {
+                background: #ffffff;
+                border: 2px solid #cbd5e1;
+                border-radius: 12px;
+                padding: 9px 8px;
+                text-align: center;
+                cursor: pointer;
+                transition: all 0.15s ease;
+                color: #1e293b;
+            }
+            .th-role-btn:hover { border-color: #60a5fa; transform: translateY(-1px); }
+            .th-role-btn.active {
+                background: #14213d;
+                border-color: #14213d;
+                color: #ffd84d;
+                box-shadow: 0 4px 10px rgba(20, 33, 61, 0.2);
+            }
+            .th-role-ico { font-size: 1.25rem; display: block; margin-bottom: 2px; }
+            .th-role-name { font-size: 0.85rem; font-weight: 900; display: block; line-height: 1.2; }
+            .th-role-sub { font-size: 0.72rem; font-weight: 700; opacity: 0.82; display: block; margin-top: 2px; }
+
+            .th-team-fields {
+                margin-top: 10px;
+                padding-top: 10px;
+                border-top: 1.5px dashed #93c5fd;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .th-field-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                flex-wrap: wrap;
+            }
+            .th-field-row label {
+                font-weight: 800;
+                font-size: 0.9rem;
+                color: #1e293b;
+            }
+            .th-input, .th-select, .th-textarea {
+                user-select: text !important;
+                -webkit-user-select: text !important;
+                padding: 8px 12px;
+                border-radius: 10px;
+                border: 2px solid #94a3b8;
+                font-weight: 700;
+                font-size: 0.92rem;
+                color: #0f172a;
+                background: #ffffff;
+                font-family: inherit;
+            }
+            .th-textarea { width: 100%; resize: vertical; min-height: 58px; line-height: 1.4; }
+            .th-quick-chips {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 5px;
+                max-height: 112px;
+                overflow-y: auto;
+                background: #ffffff;
+                border: 1.5px solid #cbd5e1;
+                border-radius: 10px;
+                padding: 6px;
+            }
+            .th-chip {
+                font-size: 0.76rem;
+                font-weight: 800;
+                padding: 3px 8px;
+                border-radius: 999px;
+                border: 1.5px solid #cbd5e1;
+                background: #f8fafc;
+                color: #334155;
+                cursor: pointer;
+            }
+            .th-chip.picked {
+                background: #dcfce7;
+                border-color: #16a34a;
+                color: #14532d;
+            }
+
+            /* Topbar badges & Live button */
+            .th-top-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 5px 12px;
+                border-radius: 999px;
+                font-size: 0.85rem;
+                font-weight: 900;
+                background: #fef3c7;
+                color: #92400e;
+                border: 2px solid #f59e0b;
+            }
+            .th-top-badge.demo {
+                background: #e0f2fe;
+                color: #075985;
+                border-color: #38bdf8;
+            }
+            .th-btn-live {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 6px 14px;
+                border-radius: 999px;
+                background: linear-gradient(135deg, #10b981, #059669);
+                color: #ffffff;
+                font-weight: 900;
+                font-size: 0.86rem;
+                border: 2px solid #a7f3d0;
+                box-shadow: 0 3px 10px rgba(16, 185, 129, 0.35);
+                cursor: pointer;
+            }
+            .th-btn-live:hover { transform: translateY(-1px); }
+
+            /* Sidebar máy Tổ */
+            .th-station-card {
+                background: #ffffff;
+                border: 3px solid #14213d;
+                border-radius: 18px;
+                padding: 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .th-station-head {
+                background: #14213d;
+                color: #ffd84d;
+                border-radius: 12px;
+                padding: 10px 12px;
+                text-align: center;
+            }
+            .th-station-name { font-size: 1.25rem; font-weight: 900; }
+            .th-station-members { font-size: 0.82rem; font-weight: 700; color: #e2e8f0; margin-top: 3px; line-height: 1.35; }
+            .th-progress-list { display: flex; flex-direction: column; gap: 6px; }
+            .th-prog-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 8px 10px;
+                border-radius: 10px;
+                border: 2px solid #e2e8f0;
+                background: #f8fafc;
+                font-size: 0.86rem;
+                font-weight: 800;
+            }
+            .th-prog-row.pass { background: #f0fdf4; border-color: #22c55e; color: #14532d; }
+            .th-prog-row.fail { background: #fef2f2; border-color: #ef4444; color: #991b1b; }
+            .th-btn-submit {
+                width: 100%;
+                padding: 13px 14px;
+                border-radius: 14px;
+                background: linear-gradient(135deg, #16a34a, #15803d);
+                color: #ffffff;
+                font-size: 1.02rem;
+                font-weight: 900;
+                box-shadow: 0 4px 0 #14532d;
+                cursor: pointer;
+            }
+            .th-btn-submit:hover { transform: translateY(-1px); }
+            .th-btn-csv-backup {
+                width: 100%;
+                padding: 9px 12px;
+                border-radius: 11px;
+                background: #f1f5f9;
+                color: #1e293b;
+                border: 2px solid #cbd5e1;
+                font-size: 0.85rem;
+                font-weight: 800;
+                cursor: pointer;
+            }
+            .th-submit-status {
+                font-size: 0.82rem;
+                font-weight: 800;
+                padding: 8px 10px;
+                border-radius: 10px;
+                text-align: center;
+                line-height: 1.4;
+            }
+            .th-submit-status.ok { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
+            .th-submit-status.warn { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
+            .th-submit-status.idle { background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1; }
+
+            /* Modal Thu Bài Live cho GV & Modal Cài đặt GAS URL */
+            .th-modal-backdrop {
+                position: fixed;
+                inset: 0;
+                background: rgba(15, 23, 42, 0.72);
+                display: none;
+                align-items: center;
+                justify-content: center;
+                padding: 16px;
+                z-index: 99998;
+            }
+            .th-modal-backdrop.open { display: flex; }
+            .th-modal-box {
+                background: #ffffff;
+                border: 4px solid #14213d;
+                border-radius: 22px;
+                width: 100%;
+                max-width: 1120px;
+                max-height: 90vh;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+            }
+            .th-modal-header {
+                background: #14213d;
+                color: #ffffff;
+                padding: 14px 18px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                flex-wrap: wrap;
+            }
+            .th-modal-body {
+                padding: 16px 18px;
+                overflow-y: auto;
+                flex: 1;
+                background: #f8fafc;
+            }
+            .th-modal-footer {
+                padding: 12px 18px;
+                background: #ffffff;
+                border-top: 2px solid #e2e8f0;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                flex-wrap: wrap;
+            }
+            .th-toolbar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                flex-wrap: wrap;
+                margin-bottom: 12px;
+            }
+            .th-stat-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+            .th-stat-pill {
+                padding: 5px 12px;
+                border-radius: 999px;
+                font-size: 0.84rem;
+                font-weight: 900;
+                background: #e2e8f0;
+                color: #0f172a;
+            }
+            .th-cards-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+                gap: 12px;
+            }
+            .th-live-card {
+                background: #ffffff;
+                border: 2.5px solid #cbd5e1;
+                border-radius: 16px;
+                padding: 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .th-live-card.pass { border-color: #22c55e; }
+            .th-live-card.fail { border-color: #f59e0b; }
+            .th-stage-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+            .th-sp {
+                font-size: 0.76rem;
+                font-weight: 900;
+                padding: 3px 8px;
+                border-radius: 8px;
+                background: #e2e8f0;
+                color: #334155;
+            }
+            .th-sp.pass { background: #dcfce7; color: #166534; }
+            .th-sp.fail { background: #fee2e2; color: #991b1b; }
+
+            .th-matrix-table {
+                width: 100%;
+                border-collapse: collapse;
+                background: #ffffff;
+                border-radius: 12px;
+                overflow: hidden;
+                border: 2px solid #cbd5e1;
+                font-size: 0.88rem;
+            }
+            .th-matrix-table th {
+                background: #1e293b;
+                color: #ffd84d;
+                padding: 9px 10px;
+                text-align: left;
+                font-weight: 900;
+            }
+            .th-matrix-table td {
+                padding: 8px 10px;
+                border-bottom: 1px solid #e2e8f0;
+                font-weight: 700;
+                vertical-align: middle;
+            }
+            .th-matrix-table tr:hover td { background: #f1f5f9; }
+            .th-btn-sm {
+                padding: 5px 10px;
+                border-radius: 8px;
+                font-size: 0.8rem;
+                font-weight: 900;
+                cursor: pointer;
+                border: 1.5px solid #cbd5e1;
+                background: #ffffff;
+                color: #0f172a;
+            }
+            .th-btn-sm.primary { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+            .th-btn-sm.green { background: #16a34a; color: #ffffff; border-color: #16a34a; }
+            .th-btn-sm.active { background: #14213d; color: #ffd84d; border-color: #14213d; }
+
+            .th-inspect-box {
+                background: #ffffff;
+                border: 2.5px solid #2563eb;
+                border-radius: 16px;
+                padding: 14px;
+                margin-bottom: 14px;
+            }
+            .th-preview-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+                gap: 8px;
+                margin-top: 8px;
+            }
+            .th-preview-slide {
+                background: #f8fafc;
+                border: 1.5px solid #cbd5e1;
+                border-radius: 10px;
+                padding: 8px 10px;
+                font-size: 0.82rem;
+                line-height: 1.4;
+            }
+            @media (max-width: 640px) {
+                .th-role-grid { grid-template-columns: 1fr; }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    /* ================= GẮN CẤU HÌNH VÀO MÀN HÌNH SETUP ================= */
+    function readUrlRoleHints() {
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const r = (params.get('role') || '').toLowerCase();
+            if (r === 'teacher') hubState.role = 'teacher';
+            else if (r === 'team' || r === 'machine' || r === 'student') hubState.role = 'team';
+
+            const teamParam = params.get('team');
+            const stationParam = params.get('station');
+            if (stationParam) {
+                hubState.stationType = 'custom';
+                hubState.stationName = stationParam.trim();
+            } else if (teamParam && /^\d+$/.test(teamParam)) {
+                hubState.stationType = 'team';
+                hubState.stationName = `Tổ ${teamParam}`;
+            }
+        } catch (_) {}
+    }
+
+    function buildStationOptionsHtml(selectedName) {
+        const groups = [];
+        const teams = Array.from({ length: 6 }, (_, i) => `Tổ ${i + 1}`);
+        const machines = Array.from({ length: 35 }, (_, i) => `Máy ${String(i + 1).padStart(2, '0')}`);
+        groups.push(`<optgroup label="Theo Tổ (4-6 tổ)">${teams.map(t => `<option value="${t}" ${selectedName === t ? 'selected' : ''}>${t}</option>`).join('')}</optgroup>`);
+        groups.push(`<optgroup label="Theo Số Máy (Nhóm 2-3 em)">${machines.map(m => `<option value="${m}" ${selectedName === m ? 'selected' : ''}>${m}</option>`).join('')}</optgroup>`);
+        const isPreset = teams.includes(selectedName) || machines.includes(selectedName);
+        groups.push(`<option value="__CUSTOM__" ${!isPreset ? 'selected' : ''}>✏️ Tự nhập tên Tổ / Nhóm...</option>`);
+        return groups.join('');
+    }
+
+    async function refreshQuickClassPicker() {
+        const wrap = document.getElementById('th-quick-students');
+        const classSel = document.getElementById('classSel');
+        if (!wrap || !classSel) return;
+        const classId = classSel.value || '4_1';
+        let list = [];
+        try {
+            if (typeof window.loadLessonStudents === 'function') {
+                const loaded = await window.loadLessonStudents(classId, '../../assets/data/');
+                if (Array.isArray(loaded)) list = loaded.map(s => s.displayName || s.name);
+            }
+        } catch (_) {}
+        if (!list.length && typeof window.getClassStudents === 'function') {
+            list = window.getClassStudents(classId, classId) || [];
+        }
+        if (!list.length) {
+            wrap.style.display = 'none';
+            return;
+        }
+        wrap.style.display = 'flex';
+        const pickedSet = new Set(parseMembersInput(document.getElementById('th-members-input')?.value || ''));
+        wrap.innerHTML = list.map(name => `
+            <button type="button" class="th-chip ${pickedSet.has(name) ? 'picked' : ''}" data-name="${esc(name)}">${esc(name)}</button>
+        `).join('');
+        wrap.querySelectorAll('.th-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const name = btn.dataset.name;
+                const ta = document.getElementById('th-members-input');
+                if (!ta) return;
+                const current = parseMembersInput(ta.value);
+                const idx = current.indexOf(name);
+                if (idx >= 0) current.splice(idx, 1);
+                else current.push(name);
+                ta.value = current.join(', ');
+                btn.classList.toggle('picked', idx < 0);
+            });
+        });
+    }
+
+    function syncSetupRoleUi() {
+        document.querySelectorAll('.th-role-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.role === hubState.role);
+        });
+        const teamFields = document.getElementById('th-team-fields');
+        if (teamFields) teamFields.style.display = (hubState.role === 'team') ? 'flex' : 'none';
+
+        // Ẩn số tổ & điểm khởi đầu khi đang ở máy Tổ/Nhóm để giao diện gọn cho HS
+        const hideForTeam = (hubState.role === 'team');
+        ['teamCountSel', 'teamCount', 'startScoreInput', 's-score'].forEach(id => {
+            const el = document.getElementById(id);
+            const row = el ? el.closest('.setup-row') : null;
+            if (row) row.style.display = hideForTeam ? 'none' : '';
+        });
+
+        const gasStatus = document.getElementById('th-gas-badge');
+        if (gasStatus) {
+            const url = getGasUrl();
+            gasStatus.textContent = url ? '⚙️ Đã nối Link Sheet' : '⚙️ Cài Link Thu Bài';
+            gasStatus.style.borderColor = url ? '#16a34a' : '#f59e0b';
+            gasStatus.style.color = url ? '#166534' : '#b45309';
+        }
+    }
+
+    function mountSetup(opts = {}) {
+        if (hubState.setupMounted) return;
+        injectStyles();
+        readUrlRoleHints();
+        hubState.lessonKey = opts.lessonKey || 'LESSON';
+        hubState.lessonTitle = opts.lessonTitle || document.title;
+
+        const setupCard = document.querySelector('#setup-screen .setup-card, #setup-screen .setup-box');
+        if (!setupCard) return;
+
+        // Khôi phục thông tin máy tổ đã nhập gần nhất (nếu có)
+        try {
+            const savedProfile = JSON.parse(localStorage.getItem(LS_PROFILE_PREFIX + hubState.lessonKey) || 'null');
+            if (savedProfile && !new URLSearchParams(window.location.search).get('role')) {
+                if (savedProfile.stationName) hubState.stationName = savedProfile.stationName;
+                if (Array.isArray(savedProfile.members)) hubState.members = savedProfile.members;
+            }
+        } catch (_) {}
+
+        const startBtn = setupCard.querySelector('.btn-start-lesson, .btn-setup, button[onclick*="start"]');
+        const box = document.createElement('div');
+        box.className = 'th-setup-box';
+        box.id = 'th-setup-box';
+        box.innerHTML = `
+            <div class="th-setup-head">
+                <span class="th-setup-title">🌐 Hình thức dạy học hôm nay</span>
+                <button type="button" class="th-gas-btn" id="th-gas-badge" title="Cấu hình link Google Apps Script (TeamHub.gs)">⚙️ Cài Link Thu Bài</button>
+            </div>
+            <div class="th-role-grid">
+                <button type="button" class="th-role-btn" data-role="legacy">
+                    <span class="th-role-ico">📺</span>
+                    <span class="th-role-name">1 Máy TV</span>
+                    <span class="th-role-sub">Luồng cũ mặc định</span>
+                </button>
+                <button type="button" class="th-role-btn" data-role="teacher">
+                    <span class="th-role-ico">👨‍🏫</span>
+                    <span class="th-role-name">Máy Giáo Viên</span>
+                    <span class="th-role-sub">Demo + Thu bài Live</span>
+                </button>
+                <button type="button" class="th-role-btn" data-role="team">
+                    <span class="th-role-ico">🛡️</span>
+                    <span class="th-role-name">Máy Tổ / Nhóm</span>
+                    <span class="th-role-sub">Làm & nộp kết quả</span>
+                </button>
+            </div>
+            <div class="th-team-fields" id="th-team-fields" style="display:none;">
+                <div class="th-field-row">
+                    <label for="th-station-sel">Chọn Tổ / Số Máy:</label>
+                    <select id="th-station-sel" class="th-select">${buildStationOptionsHtml(hubState.stationName)}</select>
+                </div>
+                <div class="th-field-row" id="th-station-custom-row" style="display:none;">
+                    <label for="th-station-custom">Tên Tổ / Nhóm:</label>
+                    <input id="th-station-custom" class="th-input" type="text" placeholder="VD: Nhóm Hoa Mai hoặc Máy 08" value="${esc(hubState.stationName)}">
+                </div>
+                <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                        <label for="th-members-input" style="font-weight:800;font-size:0.9rem;color:#1e293b;">👥 Tên các bạn ngồi máy này:</label>
+                        <button type="button" class="th-gas-btn" id="th-btn-toggle-pick">📋 Chọn nhanh từ danh sách lớp</button>
+                    </div>
+                    <textarea id="th-members-input" class="th-textarea" placeholder="Nhập tên các bạn trong tổ/nhóm (cách nhau dấu phẩy hoặc xuống dòng)...">${esc(hubState.members.join(', '))}</textarea>
+                    <div id="th-quick-students" class="th-quick-chips" style="display:none;margin-top:6px;"></div>
+                </div>
+            </div>
+        `;
+
+        if (startBtn && startBtn.parentNode === setupCard) {
+            setupCard.insertBefore(box, startBtn);
+        } else {
+            setupCard.appendChild(box);
+        }
+
+        box.querySelectorAll('.th-role-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                hubState.role = btn.dataset.role;
+                syncSetupRoleUi();
+            });
+        });
+
+        const stSel = document.getElementById('th-station-sel');
+        const customRow = document.getElementById('th-station-custom-row');
+        const customInp = document.getElementById('th-station-custom');
+        const checkCustom = () => {
+            const isCustom = stSel.value === '__CUSTOM__';
+            customRow.style.display = isCustom ? 'flex' : 'none';
+            hubState.stationName = isCustom ? (customInp.value.trim() || 'Nhóm') : stSel.value;
+            hubState.stationType = hubState.stationName.startsWith('Máy') ? 'machine' : (isCustom ? 'custom' : 'team');
+        };
+        stSel.addEventListener('change', checkCustom);
+        customInp.addEventListener('input', checkCustom);
+        checkCustom();
+
+        document.getElementById('th-btn-toggle-pick').addEventListener('click', () => {
+            const wrap = document.getElementById('th-quick-students');
+            if (wrap.style.display === 'none') refreshQuickClassPicker();
+            else wrap.style.display = 'none';
+        });
+
+        const classSel = document.getElementById('classSel');
+        if (classSel) {
+            classSel.addEventListener('change', () => {
+                const wrap = document.getElementById('th-quick-students');
+                if (wrap && wrap.style.display !== 'none') refreshQuickClassPicker();
+            });
+        }
+
+        document.getElementById('th-gas-badge').addEventListener('click', openGasConfigModal);
+        syncSetupRoleUi();
+        hubState.setupMounted = true;
+    }
+
+    function readSetupProfile() {
+        if (hubState.role !== 'team') return { valid: true };
+        const stSel = document.getElementById('th-station-sel');
+        const customInp = document.getElementById('th-station-custom');
+        const rawStation = stSel && stSel.value === '__CUSTOM__'
+            ? (customInp ? customInp.value.trim() : '')
+            : (stSel ? stSel.value : 'Tổ 1');
+        const members = parseMembersInput(document.getElementById('th-members-input')?.value || '');
+
+        if (!rawStation) {
+            notify('⚠️ Vui lòng chọn hoặc nhập tên Tổ / Số Máy!', 'warn');
+            return { valid: false };
+        }
+        if (members.length === 0) {
+            notify('⚠️ Vui lòng nhập ít nhất 1 tên học sinh ngồi máy này!', 'warn');
+            document.getElementById('th-members-input')?.focus();
+            return { valid: false };
+        }
+
+        hubState.stationName = rawStation;
+        hubState.stationType = rawStation.startsWith('Máy') ? 'machine' : (rawStation.startsWith('Tổ') ? 'team' : 'custom');
+        hubState.members = members;
+
+        try {
+            localStorage.setItem(LS_PROFILE_PREFIX + hubState.lessonKey, JSON.stringify({
+                stationName: hubState.stationName,
+                members: hubState.members
+            }));
+        } catch (_) {}
+
+        return { valid: true };
+    }
+
+    /* ================= MODAL CÀI ĐẶT LINK APPS SCRIPT ================= */
+    function openGasConfigModal() {
+        let modal = document.getElementById('th-gas-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'th-gas-modal';
+            modal.className = 'th-modal-backdrop';
+            modal.innerHTML = `
+                <div class="th-modal-box" style="max-width:620px;">
+                    <div class="th-modal-header">
+                        <strong style="font-size:1.05rem;">⚙️ Liên kết Google Apps Script (TeamHub.gs)</strong>
+                        <button type="button" class="th-btn-sm" id="th-gas-close">✖ Đóng</button>
+                    </div>
+                    <div class="th-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+                        <p style="margin:0;font-size:0.9rem;color:#334155;font-weight:700;line-height:1.45;">
+                            Dán đường link Web App (<code>.../exec</code>) sau khi triển khai <b>backend-gas/TeamHub.gs</b>. Nếu bạn đã dán trực tiếp vào <code>shared/js/team-hub.js</code> thì mọi máy trên GitHub Pages sẽ tự nhận luôn không cần nhập lại.
+                        </p>
+                        <input id="th-gas-url-input" class="th-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;">
+                        <div id="th-gas-test-msg" style="font-size:0.86rem;font-weight:800;color:#475569;"></div>
+                    </div>
+                    <div class="th-modal-footer">
+                        <button type="button" class="th-btn-sm" id="th-gas-test">🔍 Kiểm tra kết nối</button>
+                        <button type="button" class="th-btn-sm green" id="th-gas-save">💾 Lưu link trên máy này</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+            document.getElementById('th-gas-close').addEventListener('click', () => modal.classList.remove('open'));
+            document.getElementById('th-gas-save').addEventListener('click', () => {
+                saveGasUrl(document.getElementById('th-gas-url-input').value);
+                syncSetupRoleUi();
+                modal.classList.remove('open');
+                notify('✅ Đã lưu link thu bài Google Sheet!', 'ok');
+            });
+            document.getElementById('th-gas-test').addEventListener('click', async () => {
+                const url = document.getElementById('th-gas-url-input').value.trim();
+                const msgEl = document.getElementById('th-gas-test-msg');
+                if (!url) { msgEl.textContent = '⚠️ Vui lòng nhập URL trước.'; return; }
+                msgEl.textContent = '⏳ Đang kiểm tra...';
+                try {
+                    const res = await fetch(url);
+                    const json = await res.json();
+                    msgEl.style.color = json.status === 'ok' ? '#16a34a' : '#d97706';
+                    msgEl.textContent = json.message || 'Kết nối thành công!';
+                } catch (err) {
+                    msgEl.style.color = '#dc2626';
+                    msgEl.textContent = `❌ Không kết nối được: ${err.message}`;
+                }
+            });
+        }
+        document.getElementById('th-gas-url-input').value = getGasUrl();
+        document.getElementById('th-gas-test-msg').textContent = '';
+        modal.classList.add('open');
+    }
+
+    /* ================= RUNTIME: CHẾ ĐỘ MÁY TỔ / MÁY HỌC SINH ================= */
+    function initTeamRuntimeUI(cfg) {
+        const topMeta = document.querySelector('.top-lesson-meta');
+        if (topMeta && !document.getElementById('th-station-top-badge')) {
+            const badge = document.createElement('span');
+            badge.id = 'th-station-top-badge';
+            badge.className = 'th-top-badge';
+            badge.textContent = `🛡️ ${hubState.stationName} (${hubState.members.length} bạn)`;
+            topMeta.appendChild(badge);
+        }
+
+        // Biến Sidebar phải thành Bảng Tiến Độ & Nộp Kết Quả của riêng Tổ/Máy (giữ nguyên vùng làm bài chính!)
+        const sidebar = document.getElementById('sidebarPanel');
+        if (sidebar) {
+            sidebar.innerHTML = `
+                <div class="th-station-card">
+                    <div class="th-station-head">
+                        <div class="th-station-name">🛡️ ${esc(hubState.stationName)}</div>
+                        <div class="th-station-members">👥 ${esc(hubState.members.join(' · '))}</div>
+                    </div>
+                    <div style="font-size:0.86rem;font-weight:900;color:#1e293b;display:flex;justify-content:space-between;">
+                        <span>📋 Tiến độ làm bài</span>
+                        <span id="th-team-total-score" style="color:#ea580c;">0 Xu</span>
+                    </div>
+                    <div class="th-progress-list" id="th-team-progress-list"></div>
+                    <button type="button" class="th-btn-submit" id="th-btn-submit-work">
+                        🚀 NỘP KẾT QUẢ VỀ GIÁO VIÊN
+                    </button>
+                    <div id="th-submit-status-box" class="th-submit-status idle">
+                        Làm xong các chặng rồi bấm nút xanh ở trên để gửi kết quả 1 lần nhé!
+                    </div>
+                    <button type="button" class="th-btn-csv-backup" id="th-btn-backup-csv">
+                        📥 Tải file kết quả dự phòng (.csv)
+                    </button>
+                </div>
+            `;
+            document.getElementById('th-btn-submit-work').addEventListener('click', submitStationWork);
+            document.getElementById('th-btn-backup-csv').addEventListener('click', downloadBackupCsv);
+        }
+        refreshStationProgress();
+    }
+
+    function refreshStationProgress() {
+        if (hubState.role !== 'team' || !hubState.runtimeCfg) return;
+        const listEl = document.getElementById('th-team-progress-list');
+        const scoreEl = document.getElementById('th-team-total-score');
+        if (!listEl) return;
+
+        const items = (typeof hubState.runtimeCfg.getStageItems === 'function')
+            ? hubState.runtimeCfg.getStageItems()
+            : [];
+        const totalScore = (typeof hubState.runtimeCfg.getTotalScore === 'function')
+            ? hubState.runtimeCfg.getTotalScore()
+            : items.reduce((s, x) => s + (Number(x.score) || 0), 0);
+
+        if (scoreEl) scoreEl.textContent = `${totalScore} Xu`;
+
+        listEl.innerHTML = items.map(it => {
+            const cls = it.done ? (it.pass ? 'pass' : 'fail') : '';
+            const icon = it.done ? (it.pass ? '✅' : '❌') : '⏳';
+            const right = it.done ? (it.pass ? `+${it.score} Xu` : 'Chưa đạt') : 'Chưa xong';
+            return `
+                <div class="th-prog-row ${cls}">
+                    <span>${icon} ${esc(it.shortLabel || it.label)}</span>
+                    <span>${esc(right)}</span>
+                </div>`;
+        }).join('');
+    }
+
+    async function submitStationWork() {
+        if (hubState.role !== 'team' || hubState.isSubmitting || !hubState.runtimeCfg) return;
+        const gasUrl = getGasUrl();
+        if (!gasUrl) {
+            notify('⚠️ Chưa cấu hình Link Google Sheet (TeamHub.gs)! Dùng nút "Tải file dự phòng" hoặc nhờ Thầy/Cô dán link.', 'warn');
+            return;
+        }
+
+        const items = hubState.runtimeCfg.getStageItems ? hubState.runtimeCfg.getStageItems() : [];
+        const totalScore = hubState.runtimeCfg.getTotalScore ? hubState.runtimeCfg.getTotalScore() : 0;
+        const passedCount = items.filter(x => x.done && x.pass).length;
+        const totalCount = items.length;
+        const allPass = totalCount > 0 ? (passedCount === totalCount) : false;
+
+        // Gom slidesPreview từ chặng mới nhất có dữ liệu slide
+        let slidesPreview = [];
+        for (let i = items.length - 1; i >= 0; i--) {
+            if (Array.isArray(items[i].slidesPreview) && items[i].slidesPreview.length > 0) {
+                slidesPreview = items[i].slidesPreview;
+                break;
+            }
+        }
+
+        hubState.attempts += 1;
+        const salt = (window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.SECRET_SALT) || DEFAULT_CONFIG.SECRET_SALT;
+        const signInput = `${hubState.lessonKey}|${hubState.classId}|${hubState.clientId}|${hubState.stationName}|${totalScore}|${salt}`;
+        const signature = await computeSha256Hex(signInput);
+
+        const payload = {
+            lessonKey: hubState.lessonKey,
+            sessionDate: getTodayIso(),
+            classId: hubState.classId,
+            clientId: hubState.clientId,
+            stationName: hubState.stationName,
+            stationType: hubState.stationType,
+            members: hubState.members,
+            score: totalScore,
+            passedCount,
+            totalCount,
+            pass: allPass,
+            attempts: hubState.attempts,
+            details: items.map(it => ({
+                id: it.id,
+                label: it.shortLabel || it.label,
+                done: !!it.done,
+                pass: !!it.pass,
+                score: Number(it.score) || 0,
+                fileName: it.fileName || '',
+                rules: it.details || []
+            })),
+            slidesPreview,
+            signature
+        };
+
+        const statusBox = document.getElementById('th-submit-status-box');
+        const btn = document.getElementById('th-btn-submit-work');
+        hubState.isSubmitting = true;
+        if (btn) btn.disabled = true;
+        if (statusBox) {
+            statusBox.className = 'th-submit-status warn';
+            statusBox.textContent = '⏳ Đang gửi kết quả về máy Giáo viên...';
+        }
+
+        // Trễ ngẫu nhiên nhẹ (0-900ms) + tự thử lại tối đa 2 lần để tránh nghẽn khi 20-30 máy bấm cùng lúc
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        let lastErr = null;
+        try {
+            await sleep(Math.floor(Math.random() * 900));
+            for (let tryNo = 1; tryNo <= 3; tryNo++) {
+                try {
+                    const res = await fetch(gasUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payload)
+                    });
+                    const json = await res.json();
+                    if (json && json.status === 'success') {
+                        hubState.lastSubmitOk = true;
+                        hubState.lastSubmittedAt = new Date().toLocaleTimeString('vi-VN');
+                        if (statusBox) {
+                            statusBox.className = 'th-submit-status ok';
+                            statusBox.innerHTML = `✅ Đã nộp thành công lúc <b>${hubState.lastSubmittedAt}</b>!<br>Có thể sửa và nộp lại nếu cần.`;
+                        }
+                        if (window.SFX && window.SFX.win) window.SFX.win();
+                        if (window.confetti) window.confetti({ particleCount: 55, spread: 75 });
+                        notify(`✅ ${hubState.stationName} đã gửi kết quả về Giáo viên!`, 'ok');
+                        return;
+                    }
+                    lastErr = new Error((json && json.message) || 'Máy chủ từ chối');
+                    if (json && json.status === 'busy' && tryNo < 3) {
+                        await sleep(1200 * tryNo);
+                        continue;
+                    }
+                    break;
+                } catch (err) {
+                    lastErr = err;
+                    if (tryNo < 3) await sleep(1000 * tryNo);
+                }
+            }
+            throw lastErr || new Error('Không thể gửi kết quả');
+        } catch (err) {
+            hubState.pendingRetry = true;
+            if (statusBox) {
+                statusBox.className = 'th-submit-status warn';
+                statusBox.innerHTML = `⚠️ Chưa gửi được (${esc(err.message)}).<br>Hãy bấm lại nút nộp hoặc tải file dự phòng!`;
+            }
+            notify('⚠️ Mạng chập chờn, hãy bấm nộp lại hoặc tải CSV dự phòng!', 'warn');
+        } finally {
+            hubState.isSubmitting = false;
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    function downloadBackupCsv() {
+        if (!hubState.runtimeCfg || typeof window.exportToCsv !== 'function') return;
+        const items = hubState.runtimeCfg.getStageItems ? hubState.runtimeCfg.getStageItems() : [];
+        const rows = items.map((it, i) => ({
+            'STT': i + 1,
+            'Tổ / Máy': hubState.stationName,
+            'Thành Viên': hubState.members.join(', '),
+            'Chặng': it.label,
+            'Trạng Thái': it.done ? (it.pass ? 'Đạt' : 'Chưa đạt') : 'Chưa làm',
+            'Điểm': it.score || 0,
+            'Chi Tiết': (it.details || []).join(' | ')
+        }));
+        const safeStation = hubState.stationName.replace(/\s+/g, '-');
+        const fname = `DuPhong_${hubState.lessonKey}_${hubState.classId}_${safeStation}.csv`;
+        window.exportToCsv(rows, fname);
+        notify(`📥 Đã tải file dự phòng ${fname}`, 'ok');
+    }
+
+    /* ================= RUNTIME: CHẾ ĐỘ MÁY GIÁO VIÊN (DEMO + THU BÀI LIVE) ================= */
+    function initTeacherRuntimeUI() {
+        const topMeta = document.querySelector('.top-lesson-meta');
+        if (topMeta && !document.getElementById('th-teacher-demo-badge')) {
+            const demoBadge = document.createElement('span');
+            demoBadge.id = 'th-teacher-demo-badge';
+            demoBadge.className = 'th-top-badge demo';
+            demoBadge.textContent = '👁️ Demo y chang HS';
+            topMeta.appendChild(demoBadge);
+        }
+
+        const topNav = document.querySelector('.top-nav');
+        if (topNav && !document.getElementById('th-btn-open-live')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'th-btn-open-live';
+            btn.className = 'th-btn-live';
+            btn.innerHTML = '📡 Thu Bài Live (<span id="th-live-count">0</span>)';
+            btn.addEventListener('click', openTeacherLiveModal);
+            const navTabs = topNav.querySelector('.nav-tabs');
+            if (navTabs) topNav.insertBefore(btn, navTabs);
+            else topNav.appendChild(btn);
+        }
+
+        ensureTeacherLiveModal();
+        fetchLiveSubmissions(true);
+
+        if (hubState.pollTimer) clearInterval(hubState.pollTimer);
+        hubState.pollTimer = setInterval(() => {
+            if (getGasUrl()) fetchLiveSubmissions(true);
+        }, 12000);
+    }
+
+    function ensureTeacherLiveModal() {
+        if (document.getElementById('th-live-modal')) return;
+        const modal = document.createElement('div');
+        modal.id = 'th-live-modal';
+        modal.className = 'th-modal-backdrop';
+        modal.innerHTML = `
+            <div class="th-modal-box">
+                <div class="th-modal-header">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <strong style="font-size:1.12rem;">📡 BẢNG THU BÀI LIVE CÁC TỔ / MÁY</strong>
+                        <span id="th-live-meta" style="font-size:0.84rem;background:rgba(255,255,255,0.16);padding:3px 10px;border-radius:999px;font-weight:800;"></span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <button type="button" class="th-btn-sm" id="th-live-gas-cfg">⚙️ Link Sheet</button>
+                        <button type="button" class="th-btn-sm" id="th-live-close">✖ Đóng (Demo tiếp)</button>
+                    </div>
+                </div>
+                <div class="th-modal-body">
+                    <div class="th-toolbar">
+                        <div class="th-stat-pills" id="th-live-stats"></div>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                            <input type="date" id="th-live-date" class="th-input" style="padding:5px 9px;font-size:0.82rem;">
+                            <button type="button" class="th-btn-sm" id="th-view-cards">🃏 Thẻ</button>
+                            <button type="button" class="th-btn-sm" id="th-view-matrix">📊 Bảng gọn</button>
+                            <button type="button" class="th-btn-sm" id="th-filter-fail">⚠️ Chưa đạt</button>
+                            <button type="button" class="th-btn-sm primary" id="th-live-refresh">🔄 Cập nhật</button>
+                        </div>
+                    </div>
+                    <div id="th-live-inspector"></div>
+                    <div id="th-live-content"></div>
+                </div>
+                <div class="th-modal-footer">
+                    <span style="font-size:0.85rem;font-weight:700;color:#475569;">
+                        💡 Sau khi thu bài, bấm nút bên phải để cộng điểm vào Bảng Vàng và xuất 1 file CSV lên Drive.
+                    </span>
+                    <button type="button" class="th-btn-sm green" id="th-live-apply" style="padding:10px 16px;font-size:0.94rem;">
+                        ⚡ Nạp kết quả vào Bảng Vàng & Nhật Ký Lớp
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        document.getElementById('th-live-date').value = getTodayIso();
+        modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+        document.getElementById('th-live-close').addEventListener('click', () => modal.classList.remove('open'));
+        document.getElementById('th-live-gas-cfg').addEventListener('click', openGasConfigModal);
+        document.getElementById('th-live-refresh').addEventListener('click', () => fetchLiveSubmissions(false));
+        document.getElementById('th-live-date').addEventListener('change', () => fetchLiveSubmissions(false));
+        document.getElementById('th-view-cards').addEventListener('click', () => { hubState.liveViewMode = 'cards'; renderTeacherLiveModal(); });
+        document.getElementById('th-view-matrix').addEventListener('click', () => { hubState.liveViewMode = 'matrix'; renderTeacherLiveModal(); });
+        document.getElementById('th-filter-fail').addEventListener('click', () => { hubState.liveFilterOnlyFail = !hubState.liveFilterOnlyFail; renderTeacherLiveModal(); });
+        document.getElementById('th-live-apply').addEventListener('click', applyLiveSubmissionsToLesson);
+    }
+
+    function openTeacherLiveModal() {
+        ensureTeacherLiveModal();
+        document.getElementById('th-live-modal').classList.add('open');
+        fetchLiveSubmissions(false);
+    }
+
+    async function fetchLiveSubmissions(silent) {
+        const gasUrl = getGasUrl();
+        if (!gasUrl) {
+            hubState.liveError = 'Chưa dán link Web App (TeamHub.gs). Bấm "⚙️ Link Sheet" góc trên phải để cấu hình.';
+            if (!silent) renderTeacherLiveModal();
+            return;
+        }
+
+        const dateInput = document.getElementById('th-live-date');
+        const dateVal = dateInput ? dateInput.value : getTodayIso();
+        const url = `${gasUrl}?action=list&lessonKey=${encodeURIComponent(hubState.lessonKey)}&classId=${encodeURIComponent(hubState.classId)}&date=${encodeURIComponent(dateVal)}&_t=${Date.now()}`;
+
+        hubState.liveLoading = true;
+        if (!silent) renderTeacherLiveModal();
+
+        try {
+            const res = await fetch(url);
+            const json = await res.json();
+            if (json && json.status === 'success') {
+                hubState.liveItems = Array.isArray(json.items) ? json.items : [];
+                hubState.liveError = '';
+            } else {
+                hubState.liveError = (json && json.message) || 'Không đọc được dữ liệu từ Google Sheet.';
+            }
+        } catch (err) {
+            hubState.liveError = `Lỗi kết nối: ${err.message}`;
+        } finally {
+            hubState.liveLoading = false;
+            const countEl = document.getElementById('th-live-count');
+            if (countEl) countEl.textContent = String(hubState.liveItems.length);
+            renderTeacherLiveModal();
+        }
+    }
+
+    function renderTeacherLiveModal() {
+        const contentEl = document.getElementById('th-live-content');
+        const statsEl = document.getElementById('th-live-stats');
+        const metaEl = document.getElementById('th-live-meta');
+        const inspEl = document.getElementById('th-live-inspector');
+        if (!contentEl) return;
+
+        if (metaEl) metaEl.textContent = `Lớp ${String(hubState.classId).replace('_', '/')} • ${hubState.lessonKey}`;
+
+        const all = hubState.liveItems || [];
+        const passAllCount = all.filter(it => it.pass).length;
+        const needHelpCount = all.length - passAllCount;
+
+        if (statsEl) {
+            statsEl.innerHTML = `
+                <span class="th-stat-pill">📥 Đã nộp: ${all.length}</span>
+                <span class="th-stat-pill" style="background:#dcfce7;color:#166534;">✅ Đạt hết: ${passAllCount}</span>
+                <span class="th-stat-pill" style="background:#fef3c7;color:#92400e;">⚠️ Cần hỗ trợ: ${needHelpCount}</span>
+            `;
+        }
+
+        const useMatrix = hubState.liveViewMode === 'matrix' || (hubState.liveViewMode === 'auto' && all.length > 6);
+        document.getElementById('th-view-cards')?.classList.toggle('active', !useMatrix);
+        document.getElementById('th-view-matrix')?.classList.toggle('active', useMatrix);
+        document.getElementById('th-filter-fail')?.classList.toggle('active', hubState.liveFilterOnlyFail);
+
+        // Inspector chi tiết 1 tổ/máy
+        if (inspEl) {
+            const target = all.find(it => it.clientId === hubState.liveInspectClientId);
+            if (!target) {
+                inspEl.innerHTML = '';
+            } else {
+                const rulesHtml = (target.details || []).map(d => `
+                    <div style="padding:6px 8px;border-radius:8px;background:${d.pass ? '#f0fdf4' : '#fef2f2'};border:1.5px solid ${d.pass ? '#86efac' : '#fca5a5'};margin-bottom:6px;">
+                        <div style="font-weight:900;font-size:0.86rem;color:${d.pass ? '#166534' : '#991b1b'};">
+                            ${d.pass ? '✅' : '❌'} ${esc(d.label)} (${d.score || 0} Xu)${d.fileName ? ` • 📎 ${esc(d.fileName)}` : ''}
+                        </div>
+                        ${(d.rules || []).map(r => `<div style="font-size:0.8rem;color:#334155;margin-top:2px;">• ${esc(r)}</div>`).join('')}
+                    </div>
+                `).join('');
+
+                const slidesHtml = (target.slidesPreview || []).length > 0
+                    ? `<div class="th-preview-grid">${target.slidesPreview.map(sl => `
+                        <div class="th-preview-slide">
+                            <div style="font-weight:900;color:#1e3a8a;">Trang ${sl.page} · 🖼️ ${sl.images || 0} ảnh · ${sl.lines || 0} dòng</div>
+                            <div style="color:#334155;margin-top:3px;">${esc(sl.text || '(Trống)')}</div>
+                        </div>
+                    `).join('')}</div>`
+                    : `<div style="font-size:0.82rem;color:#64748b;margin-top:6px;">(Không có dữ liệu xem trước trang chiếu)</div>`;
+
+                inspEl.innerHTML = `
+                    <div class="th-inspect-box">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <strong style="color:#1e3a8a;font-size:1rem;">🔍 Chi tiết bài làm: ${esc(target.stationName)} (${esc(target.members.join(', '))})</strong>
+                            <button type="button" class="th-btn-sm" id="th-close-inspect">Đóng soi</button>
+                        </div>
+                        ${rulesHtml}
+                        <div style="font-weight:900;font-size:0.86rem;color:#0f172a;margin-top:8px;">📄 Nội dung trích xuất từ PowerPoint trên máy học sinh:</div>
+                        ${slidesHtml}
+                    </div>
+                `;
+                document.getElementById('th-close-inspect').addEventListener('click', () => {
+                    hubState.liveInspectClientId = null;
+                    renderTeacherLiveModal();
+                });
+            }
+        }
+
+        if (hubState.liveError) {
+            contentEl.innerHTML = `<div style="background:#fef2f2;border:2px solid #fca5a5;color:#991b1b;padding:14px;border-radius:14px;font-weight:800;">${esc(hubState.liveError)}</div>`;
+            return;
+        }
+        if (hubState.liveLoading && all.length === 0) {
+            contentEl.innerHTML = `<div style="text-align:center;padding:30px;font-weight:800;color:#475569;">⏳ Đang tải danh sách bài nộp...</div>`;
+            return;
+        }
+
+        const filtered = hubState.liveFilterOnlyFail ? all.filter(it => !it.pass) : all;
+        if (filtered.length === 0) {
+            contentEl.innerHTML = `<div style="text-align:center;padding:32px;background:#ffffff;border:2px dashed #cbd5e1;border-radius:16px;font-weight:800;color:#64748b;">Chưa có máy nào nộp bài cho Lớp ${esc(String(hubState.classId).replace('_', '/'))} hôm nay.</div>`;
+            return;
+        }
+
+        if (useMatrix) {
+            contentEl.innerHTML = `
+                <table class="th-matrix-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Tổ / Máy</th>
+                            <th>Thành viên</th>
+                            <th>Tiến độ</th>
+                            <th>Điểm</th>
+                            <th>Giờ nộp</th>
+                            <th>Chi tiết</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filtered.map((it, idx) => `
+                            <tr>
+                                <td>${idx + 1}</td>
+                                <td><b>${esc(it.stationName)}</b><div style="font-size:0.72rem;color:#64748b;">${esc(it.clientId)}</div></td>
+                                <td>${esc(it.members.join(', '))}</td>
+                                <td>
+                                    <div class="th-stage-pills">
+                                        ${(it.details || []).map((d, i) => `<span class="th-sp ${d.done ? (d.pass ? 'pass' : 'fail') : ''}">C${i + 1} ${d.done ? (d.pass ? '✓' : '✗') : '·'}</span>`).join('')}
+                                    </div>
+                                </td>
+                                <td style="color:#ea580c;font-weight:900;">${it.score} Xu</td>
+                                <td>${esc(it.displayTime)}</td>
+                                <td><button type="button" class="th-btn-sm primary th-btn-inspect" data-cid="${esc(it.clientId)}">👁️ Soi</button></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        } else {
+            contentEl.innerHTML = `
+                <div class="th-cards-grid">
+                    ${filtered.map(it => `
+                        <div class="th-live-card ${it.pass ? 'pass' : 'fail'}">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <strong style="font-size:1.08rem;color:#14213d;">🛡️ ${esc(it.stationName)}</strong>
+                                <span style="font-weight:900;color:#ea580c;font-size:1.05rem;">${it.score} Xu</span>
+                            </div>
+                            <div style="font-size:0.84rem;font-weight:700;color:#334155;">👥 ${esc(it.members.join(', ') || 'Chưa ghi tên')}</div>
+                            <div class="th-stage-pills">
+                                ${(it.details || []).map((d, i) => `<span class="th-sp ${d.done ? (d.pass ? 'pass' : 'fail') : ''}">Chặng ${i + 1} ${d.done ? (d.pass ? '✅' : '❌') : '⏳'}</span>`).join('')}
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+                                <span style="font-size:0.76rem;color:#64748b;font-weight:700;">🕒 ${esc(it.displayTime)} · Nộp ${it.submitCount || 1} lần</span>
+                                <button type="button" class="th-btn-sm primary th-btn-inspect" data-cid="${esc(it.clientId)}">👁️ Soi chi tiết</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        contentEl.querySelectorAll('.th-btn-inspect').forEach(btn => {
+            btn.addEventListener('click', () => {
+                hubState.liveInspectClientId = btn.dataset.cid;
+                renderTeacherLiveModal();
+            });
+        });
+    }
+
+    function applyLiveSubmissionsToLesson() {
+        if (!hubState.liveItems || hubState.liveItems.length === 0) {
+            notify('⚠️ Chưa có bài nộp nào để nạp!', 'warn');
+            return;
+        }
+        if (hubState.runtimeCfg && typeof hubState.runtimeCfg.onApplySubmissions === 'function') {
+            hubState.runtimeCfg.onApplySubmissions(hubState.liveItems);
+            document.getElementById('th-live-modal')?.classList.remove('open');
+        }
+    }
+
+    /* ================= API PUBLIC ================= */
+    window.TeamHub = {
+        mountSetup,
+        readSetupProfile,
+        getRole: () => hubState.role,
+        getStationProfile: () => ({
+            role: hubState.role,
+            clientId: hubState.clientId,
+            stationName: hubState.stationName,
+            stationType: hubState.stationType,
+            members: [...hubState.members]
+        }),
+        initRuntime(cfg) {
+            hubState.runtimeCfg = cfg || {};
+            hubState.lessonKey = cfg.lessonKey || hubState.lessonKey || 'LESSON';
+            hubState.classId = cfg.classId || hubState.classId || '4_1';
+            hubState.runtimeInitialized = true;
+
+            if (hubState.role === 'legacy') return;
+            if (hubState.role === 'team') initTeamRuntimeUI(cfg);
+            else if (hubState.role === 'teacher') initTeacherRuntimeUI(cfg);
+        },
+        refreshProgress: refreshStationProgress,
+        submitWork: submitStationWork,
+        openLiveModal: openTeacherLiveModal
+    };
+})(window, document);
