@@ -1321,7 +1321,7 @@
 
                     <div class="footer-nav">
                         <button class="btn-nav-step secondary" type="button" onclick="goSlide(4)">◀ Quay lại Mô phỏng AI</button>
-                        <button class="btn-nav-step" type="button" style="background:#d97706;box-shadow:0 4px 0 #92400e;" onclick="goSlide(6)">🏆 Xem Bảng Vàng Vinh Danh ▶</button>
+                        <button id="btn-slide5-next" class="btn-nav-step" type="button" style="background:#d97706;box-shadow:0 4px 0 #92400e;" onclick="handleSlide5NextAction()">🏆 Xem Bảng Vàng Vinh Danh ▶</button>
                     </div>
                 </div>
             </section>
@@ -1664,7 +1664,8 @@
             }
 
             window.goSlide = function (n, skipSave) {
-                const slideNum = Math.max(1, Math.min(6, Number(n) || 1));
+                let slideNum = Math.max(1, Math.min(6, Number(n) || 1));
+                if (isTeamStationMode() && slideNum === 6) slideNum = 5;
                 state.currentSlide = slideNum;
 
                 document.querySelectorAll('.slide-view').forEach(el => el.classList.remove('active'));
@@ -1678,7 +1679,15 @@
                 if (slideNum === 3) renderRelayArena();
                 if (slideNum === 4) renderAiStudio();
                 if (slideNum === 5) renderSummaryScreen();
-                if (slideNum === 6) renderLeaderboard();
+                if (slideNum === 6) {
+                    if (getTeamHubRole() === 'teacher' && window.TeamHub && typeof window.TeamHub.getLiveItems === 'function') {
+                        const liveItems = window.TeamHub.getLiveItems();
+                        if (liveItems.length > 0) {
+                            applyLiveSubmissionsToLesson(liveItems, { openLeaderboard: false, silent: true });
+                        }
+                    }
+                    renderLeaderboard();
+                }
                 renderTeamsSidebar();
                 if (!skipSave) saveState();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2007,13 +2016,15 @@
                 if (actionTag) actionTag.textContent = `🎯 ${mk.actionTag || meta.uiTarget || ''}`;
 
                 let bodyHtml = '';
+                const classLabel = formatClassDisplay(state.classId);
                 if (meta.pageNo === 1) {
+                    const dynamicSub = String(mk.slideSub || '').replace(/Lớp\s*4\/1/gi, classLabel);
                     bodyHtml = `
                         <div class="ppt-ph-box" style="text-align:center;">
                             <div class="ppt-ph-title">${escHtml(mk.slideTitle)}</div>
                         </div>
                         <div class="ppt-ph-box" style="text-align:center;width:82%;margin:0 auto;">
-                            <div class="ppt-ph-sub">${escHtml(mk.slideSub)}</div>
+                            <div class="ppt-ph-sub">${escHtml(dynamicSub)}</div>
                         </div>`;
                 } else if (meta.pageNo === 2) {
                     const bullets = (mk.bullets || []).map(b => `<div>• ${escHtml(b)}</div>`).join('');
@@ -2932,6 +2943,93 @@
                 window.showToast(`✅ Đã thêm ${lines.length} học sinh vào danh sách!`, 'ok');
             };
 
+            function applyLiveSubmissionsToLesson(items, opts = {}) {
+                if (!Array.isArray(items) || items.length === 0) return;
+                state.appliedLiveByClient = state.appliedLiveByClient || {};
+
+                const allAreTeams = items.every(it => /^Tổ\s+\d+/i.test(it.stationName || ''));
+                // Gom theo tên Tổ nếu chạy chế độ Tổ (<= 6 tổ), giữ bản nộp mới nhất để không bị cộng trùng khi HS mở lại tab
+                let effectiveItems = items;
+                if (allAreTeams) {
+                    const byTeamName = new Map();
+                    items.forEach(it => {
+                        const key = String(it.stationName || '').trim().toLowerCase();
+                        const prev = byTeamName.get(key);
+                        if (!prev || String(it.submittedAt || '') >= String(prev.submittedAt || '')) {
+                            byTeamName.set(key, it);
+                        }
+                    });
+                    effectiveItems = Array.from(byTeamName.values());
+                }
+
+                const isPureTeams = allAreTeams && effectiveItems.length <= 6;
+                if (isPureTeams) {
+                    effectiveItems.forEach(it => {
+                        const trackKey = `team:${String(it.stationName || '').trim().toLowerCase()}`;
+                        const prevApplied = Number(state.appliedLiveByClient[trackKey]) || 0;
+                        let team = state.teams.find(t => t.name.trim().toLowerCase() === String(it.stationName || '').trim().toLowerCase());
+                        if (!team) {
+                            const nextId = state.teams.reduce((m, t) => Math.max(m, t.id), 0) + 1;
+                            team = { id: nextId, name: it.stationName, score: state.startingScore || 1000 };
+                            state.teams.push(team);
+                        }
+                        team.score = Math.max(0, team.score - prevApplied + (Number(it.score) || 0));
+                        state.appliedLiveByClient[trackKey] = Number(it.score) || 0;
+                    });
+                } else {
+                    // Chế độ nhiều máy (20-30 máy): dựng bảng xếp hạng theo từng Máy / Nhóm
+                    const baseScore = Number(state.startingScore) || 1000;
+                    state.teams = effectiveItems.map((it, idx) => ({
+                        id: idx + 1,
+                        name: it.stationName,
+                        score: baseScore + (Number(it.score) || 0)
+                    }));
+                    effectiveItems.forEach(it => {
+                        state.appliedLiveByClient[it.clientId] = Number(it.score) || 0;
+                    });
+                }
+
+                // Gỡ log Live cũ của các tổ/máy đang nạp để tránh nhân đôi khi bấm nạp lại
+                const logTags = new Set(effectiveItems.map(it => isPureTeams
+                    ? `[LiveTeam:${String(it.stationName || '').trim().toLowerCase()}]`
+                    : `[Live:${it.clientId}]`));
+                state.logs = state.logs.filter(l => !logTags.has(l.liveTag));
+
+                effectiveItems.forEach(it => {
+                    const members = (Array.isArray(it.members) && it.members.length > 0) ? it.members : [it.stationName];
+                    const liveTag = isPureTeams
+                        ? `[LiveTeam:${String(it.stationName || '').trim().toLowerCase()}]`
+                        : `[Live:${it.clientId}]`;
+                    members.forEach(m => {
+                        if (!state.students.includes(m)) state.students.push(m);
+                        if (!state.doneStudents.includes(m)) state.doneStudents.push(m);
+                        state.logs.push({
+                            time: it.displayTime || new Date().toLocaleTimeString('vi-VN'),
+                            stage: 'Thu bài Live (.pptx)',
+                            teamName: it.stationName,
+                            studentName: m,
+                            content: `Đạt ${it.passedCount}/${it.totalCount} chặng (${it.score} Xu)`,
+                            result: it.pass ? 'Đạt' : 'Chưa hết chặng',
+                            deltaScore: Number(it.score) || 0,
+                            tt27: it.pass ? 'T' : 'H',
+                            liveTag
+                        });
+                    });
+                });
+
+                renderTeamsSidebar();
+                populateAllStudentSelects();
+                saveState();
+                if (!opts.silent) {
+                    window.showToast(`⚡ Đã cập nhật kết quả ${effectiveItems.length} Tổ/Máy vào Bảng Vàng & Nhật Ký!`, 'ok');
+                }
+                if (opts.openLeaderboard) {
+                    goSlide(6);
+                } else if (state.currentSlide === 6) {
+                    renderLeaderboard();
+                }
+            }
+
             function buildTeamHubRuntimeConfig() {
                 return {
                     lessonKey: 'K4_T13',
@@ -2967,66 +3065,34 @@
                         }, 0);
                         return committed + uncommitted;
                     },
-                    onApplySubmissions: (items) => {
-                        if (!Array.isArray(items) || items.length === 0) return;
-                        state.appliedLiveByClient = state.appliedLiveByClient || {};
-
-                        const isPureTeams = items.length <= 6 && items.every(it => /^Tổ\s+\d+/i.test(it.stationName || ''));
-                        if (isPureTeams) {
-                            items.forEach(it => {
-                                const prevApplied = Number(state.appliedLiveByClient[it.clientId]) || 0;
-                                let team = state.teams.find(t => t.name.toLowerCase() === String(it.stationName || '').toLowerCase());
-                                if (!team) {
-                                    const nextId = state.teams.reduce((m, t) => Math.max(m, t.id), 0) + 1;
-                                    team = { id: nextId, name: it.stationName, score: state.startingScore || 1000 };
-                                    state.teams.push(team);
-                                }
-                                team.score = Math.max(0, team.score - prevApplied + (Number(it.score) || 0));
-                                state.appliedLiveByClient[it.clientId] = Number(it.score) || 0;
-                            });
-                        } else {
-                            // Chế độ nhiều máy (20-30 máy): dựng bảng xếp hạng theo từng Máy / Nhóm
-                            const baseScore = Number(state.startingScore) || 1000;
-                            state.teams = items.map((it, idx) => ({
-                                id: idx + 1,
-                                name: it.stationName,
-                                score: baseScore + (Number(it.score) || 0)
-                            }));
-                            items.forEach(it => {
-                                state.appliedLiveByClient[it.clientId] = Number(it.score) || 0;
-                            });
-                        }
-
-                        // Gỡ log Live cũ của các clientId đang nạp để tránh nhân đôi khi bấm nạp lại
-                        const clientTags = new Set(items.map(it => `[Live:${it.clientId}]`));
-                        state.logs = state.logs.filter(l => !clientTags.has(l.liveTag));
-
-                        items.forEach(it => {
-                            const members = (Array.isArray(it.members) && it.members.length > 0) ? it.members : [it.stationName];
-                            members.forEach(m => {
-                                if (!state.students.includes(m)) state.students.push(m);
-                                if (!state.doneStudents.includes(m)) state.doneStudents.push(m);
-                                state.logs.push({
-                                    time: it.displayTime || new Date().toLocaleTimeString('vi-VN'),
-                                    stage: 'Thu bài Live (.pptx)',
-                                    teamName: it.stationName,
-                                    studentName: m,
-                                    content: `Đạt ${it.passedCount}/${it.totalCount} chặng (${it.score} Xu)`,
-                                    result: it.pass ? 'Đạt' : 'Chưa hết chặng',
-                                    deltaScore: Number(it.score) || 0,
-                                    tt27: it.pass ? 'T' : 'H',
-                                    liveTag: `[Live:${it.clientId}]`
-                                });
-                            });
-                        });
-
-                        renderTeamsSidebar();
-                        populateAllStudentSelects();
-                        if (state.currentSlide === 6) renderLeaderboard();
-                        saveState();
-                        window.showToast(`⚡ Đã nạp kết quả ${items.length} Tổ/Máy vào Bảng Vàng & Nhật Ký!`, 'ok');
-                    }
+                    onApplySubmissions: (items, opts) => applyLiveSubmissionsToLesson(items, opts)
                 };
+            }
+
+            window.handleSlide5NextAction = function () {
+                if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.submitWork === 'function') {
+                    window.TeamHub.submitWork();
+                    return;
+                }
+                goSlide(6);
+            };
+
+            function applyRoleSlideVisibility() {
+                const isTeam = isTeamStationMode();
+                const tab6 = document.querySelector('.nav-tab[data-slide="6"]');
+                if (tab6) tab6.style.display = isTeam ? 'none' : '';
+                const btnS5 = document.getElementById('btn-slide5-next');
+                if (btnS5) {
+                    if (isTeam) {
+                        btnS5.textContent = '🚀 Nộp Kết Quả Về Giáo Viên ▶';
+                        btnS5.style.background = '#16a34a';
+                        btnS5.style.boxShadow = '0 4px 0 #15803d';
+                    } else {
+                        btnS5.textContent = '🏆 Xem Bảng Vàng Vinh Danh ▶';
+                        btnS5.style.background = '#d97706';
+                        btnS5.style.boxShadow = '0 4px 0 #92400e';
+                    }
+                }
             }
 
             window.resetLessonSession = function () {
@@ -3035,6 +3101,7 @@
 
             function renderAll() {
                 applySidebarState();
+                applyRoleSlideVisibility();
                 renderTeamsSidebar();
                 populateAllStudentSelects();
                 renderWarmup();

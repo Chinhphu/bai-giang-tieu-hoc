@@ -56,13 +56,14 @@
 
     function getOrCreateClientId() {
         try {
-            let cid = sessionStorage.getItem(SS_CLIENT_ID_KEY);
+            let cid = localStorage.getItem(SS_CLIENT_ID_KEY) || sessionStorage.getItem(SS_CLIENT_ID_KEY);
             if (!cid) {
                 const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
                 const timePart = Date.now().toString(36).slice(-3).toUpperCase();
                 cid = `M-${rand}${timePart}`;
-                sessionStorage.setItem(SS_CLIENT_ID_KEY, cid);
             }
+            localStorage.setItem(SS_CLIENT_ID_KEY, cid);
+            sessionStorage.setItem(SS_CLIENT_ID_KEY, cid);
             return cid;
         } catch (_) {
             return `M-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
@@ -584,8 +585,49 @@
                 font-size: 0.82rem;
                 line-height: 1.4;
             }
+            .th-picker-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+                gap: 10px;
+                margin-top: 10px;
+            }
+            .th-picker-item {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 11px 13px;
+                border-radius: 12px;
+                border: 2px solid #cbd5e1;
+                background: #ffffff;
+                color: #0f172a;
+                font-size: 0.96rem;
+                font-weight: 800;
+                text-align: left;
+                cursor: pointer;
+                transition: all 0.12s ease;
+            }
+            .th-picker-item:hover { border-color: #3b82f6; background: #eff6ff; }
+            .th-picker-item.picked {
+                background: #dcfce7;
+                border-color: #16a34a;
+                color: #14532d;
+                box-shadow: 0 3px 8px rgba(22, 163, 74, 0.18);
+            }
+            .th-btn-pick-big {
+                padding: 7px 14px;
+                border-radius: 10px;
+                background: #2563eb;
+                color: #ffffff;
+                font-size: 0.88rem;
+                font-weight: 900;
+                border: 0;
+                cursor: pointer;
+                box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+            }
+            .th-btn-pick-big:hover { background: #1d4ed8; }
             @media (max-width: 640px) {
                 .th-role-grid { grid-template-columns: 1fr; }
+                .th-picker-grid { grid-template-columns: 1fr; }
             }
         `;
         document.head.appendChild(style);
@@ -622,11 +664,9 @@
         return groups.join('');
     }
 
-    async function refreshQuickClassPicker() {
-        const wrap = document.getElementById('th-quick-students');
-        const classSel = document.getElementById('classSel');
-        if (!wrap || !classSel) return;
-        const classId = classSel.value || '4_1';
+    let _pickerClassStudents = [];
+
+    async function loadClassStudentsList(classId) {
         let list = [];
         try {
             if (typeof window.loadLessonStudents === 'function') {
@@ -637,28 +677,105 @@
         if (!list.length && typeof window.getClassStudents === 'function') {
             list = window.getClassStudents(classId, classId) || [];
         }
-        if (!list.length) {
-            wrap.style.display = 'none';
+        return list;
+    }
+
+    function renderStudentPickerList() {
+        const grid = document.getElementById('th-picker-grid');
+        const countEl = document.getElementById('th-picker-count');
+        const searchEl = document.getElementById('th-picker-search');
+        const ta = document.getElementById('th-members-input');
+        if (!grid || !ta) return;
+
+        const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+        const pickedList = parseMembersInput(ta.value);
+        const pickedSet = new Set(pickedList);
+
+        if (countEl) countEl.textContent = `Đã chọn: ${pickedList.length} bạn`;
+
+        const filtered = q
+            ? _pickerClassStudents.filter(n => n.toLowerCase().includes(q))
+            : _pickerClassStudents;
+
+        if (filtered.length === 0) {
+            grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:#64748b;font-weight:800;">Không tìm thấy tên phù hợp. Bạn có thể đóng khung này để tự gõ tên vào ô!</div>`;
             return;
         }
-        wrap.style.display = 'flex';
-        const pickedSet = new Set(parseMembersInput(document.getElementById('th-members-input')?.value || ''));
-        wrap.innerHTML = list.map(name => `
-            <button type="button" class="th-chip ${pickedSet.has(name) ? 'picked' : ''}" data-name="${esc(name)}">${esc(name)}</button>
-        `).join('');
-        wrap.querySelectorAll('.th-chip').forEach(btn => {
+
+        grid.innerHTML = filtered.map(name => {
+            const isPicked = pickedSet.has(name);
+            return `
+                <button type="button" class="th-picker-item ${isPicked ? 'picked' : ''}" data-name="${esc(name)}">
+                    <span style="font-size:1.1rem;">${isPicked ? '✅' : '⬜'}</span>
+                    <span>${esc(name)}</span>
+                </button>`;
+        }).join('');
+
+        grid.querySelectorAll('.th-picker-item').forEach(btn => {
             btn.addEventListener('click', () => {
                 const name = btn.dataset.name;
-                const ta = document.getElementById('th-members-input');
-                if (!ta) return;
                 const current = parseMembersInput(ta.value);
                 const idx = current.indexOf(name);
                 if (idx >= 0) current.splice(idx, 1);
                 else current.push(name);
                 ta.value = current.join(', ');
-                btn.classList.toggle('picked', idx < 0);
+                renderStudentPickerList();
             });
         });
+    }
+
+    async function openStudentPickerModal() {
+        const classSel = document.getElementById('classSel');
+        const classId = classSel ? (classSel.value || '4_1') : '4_1';
+
+        let modal = document.getElementById('th-picker-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'th-picker-modal';
+            modal.className = 'th-modal-backdrop';
+            modal.innerHTML = `
+                <div class="th-modal-box" style="max-width:860px;">
+                    <div class="th-modal-header">
+                        <strong style="font-size:1.1rem;" id="th-picker-title">👥 Chọn thành viên ngồi máy này</strong>
+                        <button type="button" class="th-btn-sm" id="th-picker-close">✖ Đóng</button>
+                    </div>
+                    <div class="th-modal-body">
+                        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                            <input id="th-picker-search" class="th-input" type="text" placeholder="🔍 Gõ tên để tìm nhanh..." style="flex:1;min-width:220px;">
+                            <span id="th-picker-count" class="th-stat-pill" style="background:#dcfce7;color:#166534;">Đã chọn: 0 bạn</span>
+                            <button type="button" class="th-btn-sm" id="th-picker-clear">🗑️ Bỏ chọn hết</button>
+                        </div>
+                        <div id="th-picker-grid" class="th-picker-grid"></div>
+                    </div>
+                    <div class="th-modal-footer">
+                        <span style="font-size:0.85rem;font-weight:700;color:#475569;">💡 Bấm chọn tất cả các bạn đang ngồi chung máy/tổ này rồi bấm Xong.</span>
+                        <button type="button" class="th-btn-sm green" id="th-picker-done" style="padding:10px 22px;font-size:0.98rem;">✅ Xong</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+            document.getElementById('th-picker-close').addEventListener('click', () => modal.classList.remove('open'));
+            document.getElementById('th-picker-done').addEventListener('click', () => modal.classList.remove('open'));
+            document.getElementById('th-picker-search').addEventListener('input', renderStudentPickerList);
+            document.getElementById('th-picker-clear').addEventListener('click', () => {
+                const ta = document.getElementById('th-members-input');
+                if (ta) ta.value = '';
+                renderStudentPickerList();
+            });
+        }
+
+        const titleEl = document.getElementById('th-picker-title');
+        if (titleEl) titleEl.textContent = `👥 Chọn thành viên Lớp ${classId.replace('_', '/')}`;
+        const searchEl = document.getElementById('th-picker-search');
+        if (searchEl) searchEl.value = '';
+        modal.classList.add('open');
+
+        const grid = document.getElementById('th-picker-grid');
+        if (grid) grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;font-weight:800;color:#475569;">⏳ Đang tải danh sách lớp...</div>`;
+
+        _pickerClassStudents = await loadClassStudentsList(classId);
+        renderStudentPickerList();
     }
 
     function syncSetupRoleUi() {
@@ -740,12 +857,11 @@
                     <input id="th-station-custom" class="th-input" type="text" placeholder="VD: Nhóm Hoa Mai hoặc Máy 08" value="${esc(hubState.stationName)}">
                 </div>
                 <div>
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                        <label for="th-members-input" style="font-weight:800;font-size:0.9rem;color:#1e293b;">👥 Tên các bạn ngồi máy này:</label>
-                        <button type="button" class="th-gas-btn" id="th-btn-toggle-pick">📋 Chọn nhanh từ danh sách lớp</button>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+                        <label for="th-members-input" style="font-weight:800;font-size:0.92rem;color:#1e293b;">👥 Tên các bạn ngồi máy này:</label>
+                        <button type="button" class="th-btn-pick-big" id="th-btn-toggle-pick">📋 Mở danh sách lớp để chọn</button>
                     </div>
-                    <textarea id="th-members-input" class="th-textarea" placeholder="Nhập tên các bạn trong tổ/nhóm (cách nhau dấu phẩy hoặc xuống dòng)...">${esc(hubState.members.join(', '))}</textarea>
-                    <div id="th-quick-students" class="th-quick-chips" style="display:none;margin-top:6px;"></div>
+                    <textarea id="th-members-input" class="th-textarea" style="min-height:68px;font-size:0.96rem;" placeholder="Bấm nút xanh ở trên để chọn tên, hoặc tự gõ tên các bạn (cách nhau dấu phẩy)...">${esc(hubState.members.join(', '))}</textarea>
                 </div>
             </div>
         `;
@@ -776,19 +892,7 @@
         customInp.addEventListener('input', checkCustom);
         checkCustom();
 
-        document.getElementById('th-btn-toggle-pick').addEventListener('click', () => {
-            const wrap = document.getElementById('th-quick-students');
-            if (wrap.style.display === 'none') refreshQuickClassPicker();
-            else wrap.style.display = 'none';
-        });
-
-        const classSel = document.getElementById('classSel');
-        if (classSel) {
-            classSel.addEventListener('change', () => {
-                const wrap = document.getElementById('th-quick-students');
-                if (wrap && wrap.style.display !== 'none') refreshQuickClassPicker();
-            });
-        }
+        document.getElementById('th-btn-toggle-pick').addEventListener('click', openStudentPickerModal);
 
         document.getElementById('th-gas-badge').addEventListener('click', openGasConfigModal);
         syncSetupRoleUi();
@@ -1365,7 +1469,7 @@
             return;
         }
         if (hubState.runtimeCfg && typeof hubState.runtimeCfg.onApplySubmissions === 'function') {
-            hubState.runtimeCfg.onApplySubmissions(hubState.liveItems);
+            hubState.runtimeCfg.onApplySubmissions(hubState.liveItems, { openLeaderboard: true });
             document.getElementById('th-live-modal')?.classList.remove('open');
         }
     }
@@ -1375,6 +1479,7 @@
         mountSetup,
         readSetupProfile,
         getRole: () => hubState.role,
+        getLiveItems: () => [...(hubState.liveItems || [])],
         getStationProfile: () => ({
             role: hubState.role,
             clientId: hubState.clientId,
