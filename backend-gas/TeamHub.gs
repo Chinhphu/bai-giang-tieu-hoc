@@ -83,6 +83,10 @@ function doPost(e) {
       });
     }
 
+    if (String(data.action || '').trim() === 'set_room') {
+      return handleSetActiveRoom(data);
+    }
+
     var lessonKey = String(data.lessonKey || '').trim();
     var sessionDate = String(data.sessionDate || '').trim();
     var classId = String(data.classId || '').trim();
@@ -175,6 +179,10 @@ function doPost(e) {
 function doGet(e) {
   var params = (e && e.parameter) ? e.parameter : {};
   var action = String(params.action || '').trim();
+
+  if (action === 'get_room') {
+    return handleGetActiveRoom();
+  }
 
   if (action !== 'list') {
     return createJsonResponse({
@@ -293,6 +301,52 @@ function getOrCreateSubmissionsSheet() {
     sheet.setFrozenRows(1);
   }
   return sheet;
+}
+
+function handleSetActiveRoom(data) {
+  var lessonPath = String(data.lessonPath || '').trim();
+  var lessonKey = String(data.lessonKey || '').trim();
+  var lessonTitle = String(data.lessonTitle || '').trim();
+  var classId = String(data.classId || '').trim();
+  var signature = String(data.signature || '').trim().toLowerCase();
+
+  if (!lessonPath || !classId) {
+    return createJsonResponse({ status: 'error', message: 'Thiếu thông tin bài học hoặc lớp!' });
+  }
+
+  var signString = 'ROOM|' + lessonPath + '|' + classId + '|' + TEAM_HUB_SECRET_SALT;
+  var expectedSig = computeSha256(signString).toLowerCase();
+  if (signature !== expectedSig) {
+    return createJsonResponse({ status: 'error', message: 'Chữ ký phòng học không hợp lệ!' });
+  }
+
+  var now = new Date();
+  var tz = Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh';
+  var room = {
+    lessonPath: lessonPath,
+    lessonKey: lessonKey,
+    lessonTitle: lessonTitle,
+    classId: classId,
+    date: Utilities.formatDate(now, tz, 'yyyy-MM-dd'),
+    displayTime: Utilities.formatDate(now, tz, 'HH:mm:ss'),
+    updatedAt: now.toISOString()
+  };
+
+  PropertiesService.getScriptProperties().setProperty('TEAM_HUB_ACTIVE_ROOM', JSON.stringify(room));
+  return createJsonResponse({
+    status: 'success',
+    message: 'Đã mở cổng vào tiết học cho học sinh!',
+    room: room
+  });
+}
+
+function handleGetActiveRoom() {
+  var raw = PropertiesService.getScriptProperties().getProperty('TEAM_HUB_ACTIVE_ROOM');
+  var room = safeJsonParse(raw, null);
+  return createJsonResponse({
+    status: 'success',
+    room: room
+  });
 }
 
 function buildGroupKey(stationType, stationName, clientId) {

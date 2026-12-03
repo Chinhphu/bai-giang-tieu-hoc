@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cổng Vào Tiết Học Tin Học</title>
+    <link rel="stylesheet" href="../shared/css/core.css">
+    <script src="../shared/js/team-hub.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif;
+            background: radial-gradient(circle at 15% 15%, #e0f2fe 0%, #f4efe6 55%, #fef3c7 100%);
+            color: #14213d;
+        }
+        .portal-card {
+            width: 100%;
+            max-width: 640px;
+            background: #ffffff;
+            border: 4px solid #14213d;
+            border-radius: 28px;
+            padding: 30px 28px;
+            box-shadow: 0 20px 50px rgba(20, 33, 61, 0.16);
+            text-align: center;
+        }
+        .portal-badge {
+            display: inline-block;
+            background: #14213d;
+            color: #ffd84d;
+            padding: 6px 18px;
+            border-radius: 999px;
+            font-weight: 900;
+            font-size: 0.92rem;
+            margin-bottom: 12px;
+        }
+        h1 {
+            margin: 0 0 8px;
+            font-size: clamp(1.6rem, 3vw, 2.15rem);
+            font-weight: 900;
+            color: #14213d;
+        }
+        .portal-sub {
+            margin: 0 0 20px;
+            color: #475569;
+            font-weight: 700;
+            font-size: 1rem;
+        }
+        .room-box {
+            background: #f0fdf4;
+            border: 3px solid #22c55e;
+            border-radius: 20px;
+            padding: 20px 18px;
+            margin-bottom: 18px;
+        }
+        .room-box.waiting {
+            background: #f8fafc;
+            border: 2.5px dashed #94a3b8;
+        }
+        .room-title {
+            font-size: 1.25rem;
+            font-weight: 900;
+            color: #14213d;
+            margin: 8px 0 10px;
+            line-height: 1.35;
+        }
+        .room-meta {
+            display: inline-flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+        .room-pill {
+            background: #dcfce7;
+            color: #166534;
+            border: 1.5px solid #86efac;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-weight: 900;
+            font-size: 0.88rem;
+        }
+        .btn-enter-room {
+            width: 100%;
+            padding: 16px 22px;
+            border: 0;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 1.25rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #14532d;
+            transition: transform 0.14s ease;
+        }
+        .btn-enter-room:hover { transform: translateY(-2px); }
+        .btn-refresh {
+            margin-top: 10px;
+            padding: 9px 18px;
+            border-radius: 12px;
+            border: 2px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
+            font-family: inherit;
+            font-weight: 800;
+            font-size: 0.92rem;
+            cursor: pointer;
+        }
+        .btn-refresh:hover { background: #f1f5f9; }
+        .code-fallback {
+            border-top: 2px dashed #cbd5e1;
+            padding-top: 16px;
+            margin-top: 8px;
+        }
+        .code-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .code-input {
+            flex: 1;
+            padding: 12px 14px;
+            border-radius: 14px;
+            border: 2.5px solid #94a3b8;
+            font-family: inherit;
+            font-size: 1.15rem;
+            font-weight: 900;
+            text-align: center;
+            color: #14213d;
+            letter-spacing: 2px;
+        }
+        .code-input:focus { outline: none; border-color: #2563eb; }
+        .btn-code-go {
+            padding: 12px 20px;
+            border-radius: 14px;
+            border: 0;
+            background: #2563eb;
+            color: #ffffff;
+            font-family: inherit;
+            font-weight: 900;
+            font-size: 1.02rem;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #1e40af;
+        }
+        .code-err {
+            color: #dc2626;
+            font-weight: 800;
+            font-size: 0.86rem;
+            margin-top: 8px;
+            min-height: 18px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="portal-card">
+        <div class="portal-badge">💻 PHÒNG MÁY TIN HỌC TIỂU HỌC</div>
+        <h1>Cổng Vào Tiết Học</h1>
+        <p class="portal-sub">Các con bấm nút xanh bên dưới để vào đúng bài Thầy / Cô đang dạy</p>
+
+        <div id="roomContainer" class="room-box waiting">
+            <div style="font-weight:800;color:#475569;">⏳ Đang kiểm tra tiết học Thầy/Cô đang mở...</div>
+        </div>
+
+        <div class="code-fallback">
+            <div style="font-weight:800;font-size:0.9rem;color:#475569;">
+                Hoặc nhập nhanh mã tiết học Thầy/Cô ghi trên bảng (VD: <b>413</b>, <b>513</b>):
+            </div>
+            <form class="code-row" onsubmit="event.preventDefault(); enterByLessonCode();">
+                <input id="codeInput" class="code-input" type="text" inputmode="numeric" maxlength="10" placeholder="VD: 413">
+                <button type="submit" class="btn-code-go">Vào bài ▶</button>
+            </form>
+            <div id="codeErr" class="code-err"></div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            let activeRoom = null;
+            let pollTimer = null;
+
+            function esc(s) {
+                return String(s == null ? '' : s)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+            }
+
+            function getTodayIso() {
+                const d = new Date();
+                const pad = n => String(n).padStart(2, '0');
+                return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            }
+
+            function buildTargetUrl(lessonPath, classId) {
+                const clean = String(lessonPath || '').replace(/^\/+|\/+$/g, '');
+                const suffix = window.location.protocol === 'file:' ? '/index.html' : '/';
+                const q = new URLSearchParams();
+                q.set('role', 'team');
+                if (classId) q.set('class', classId);
+                return `../${clean}${suffix}?${q.toString()}`;
+            }
+
+            window.enterActiveRoom = function () {
+                if (!activeRoom || !activeRoom.lessonPath) return;
+                window.location.href = buildTargetUrl(activeRoom.lessonPath, activeRoom.classId);
+            };
+
+            window.enterByLessonCode = function () {
+                const raw = String(document.getElementById('codeInput').value || '').trim();
+                const errEl = document.getElementById('codeErr');
+                errEl.textContent = '';
+
+                // Hỗ trợ: 413, 513, 309, k4t13, 4-13
+                let grade = '';
+                let lesson = '';
+                const m3 = raw.match(/^([1-5])(\d{1,2})$/);
+                const mFlex = raw.match(/^[kK]?([1-5])[-_tT](\d{1,2})$/);
+                if (m3) {
+                    grade = m3[1];
+                    lesson = String(Number(m3[2])).padStart(2, '0');
+                } else if (mFlex) {
+                    grade = mFlex[1];
+                    lesson = String(Number(mFlex[2])).padStart(2, '0');
+                } else {
+                    errEl.textContent = '⚠️ Mã không hợp lệ. Nhập 3 số (VD: 413 cho Khối 4 Tiết 13, 513 cho Khối 5 Tiết 13).';
+                    return;
+                }
+
+                window.location.href = buildTargetUrl(`khoi-${grade}/tiet-${lesson}`, '');
+            };
+
+            async function loadActiveRoom(silent) {
+                const box = document.getElementById('roomContainer');
+                const gasUrl = (window.TeamHub && typeof window.TeamHub.getGasUrl === 'function')
+                    ? window.TeamHub.getGasUrl()
+                    : '';
+
+                if (!gasUrl) {
+                    box.className = 'room-box waiting';
+                    box.innerHTML = `<div style="font-weight:800;color:#b45309;">⚠️ Chưa cấu hình link Google Sheet trong TeamHub. Dùng ô nhập mã tiết ở dưới nhé!</div>`;
+                    return;
+                }
+
+                if (!silent) {
+                    box.className = 'room-box waiting';
+                    box.innerHTML = `<div style="font-weight:800;color:#475569;">⏳ Đang kiểm tra tiết học Thầy/Cô đang mở...</div>`;
+                }
+
+                try {
+                    const res = await fetch(`${gasUrl}?action=get_room&_t=${Date.now()}`);
+                    const json = await res.json();
+                    const room = json && json.room ? json.room : null;
+
+                    if (room && room.lessonPath) {
+                        activeRoom = room;
+                        const isToday = room.date === getTodayIso();
+                        const classText = room.classId ? `Lớp ${String(room.classId).replace('_', '/')}` : '';
+                        box.className = 'room-box';
+                        box.innerHTML = `
+                            <div style="font-size:0.86rem;font-weight:900;color:#15803d;letter-spacing:0.4px;">
+                                📢 THẦY / CÔ ĐANG MỞ TIẾT HỌC
+                            </div>
+                            <div class="room-title">${esc(room.lessonTitle || room.lessonPath)}</div>
+                            <div class="room-meta">
+                                ${classText ? `<span class="room-pill">🏫 ${esc(classText)}</span>` : ''}
+                                <span class="room-pill">🕒 ${isToday ? 'Hôm nay' : esc(room.date)} · ${esc(room.displayTime || '')}</span>
+                            </div>
+                            <button type="button" class="btn-enter-room" onclick="enterActiveRoom()">
+                                🚀 VÀO TIẾT HỌC NGAY
+                            </button>
+                            <div>
+                                <button type="button" class="btn-refresh" onclick="refreshRoomNow()">🔄 Kiểm tra lại</button>
+                            </div>
+                        `;
+                    } else {
+                        activeRoom = null;
+                        box.className = 'room-box waiting';
+                        box.innerHTML = `
+                            <div style="font-weight:800;color:#475569;margin-bottom:8px;">
+                                🕊️ Thầy/Cô chưa bấm <b>"📢 Mở cổng HS"</b> cho tiết hôm nay.
+                            </div>
+                            <button type="button" class="btn-refresh" onclick="refreshRoomNow()">🔄 Kiểm tra lại</button>
+                        `;
+                    }
+                } catch (err) {
+                    box.className = 'room-box waiting';
+                    box.innerHTML = `
+                        <div style="font-weight:800;color:#b45309;margin-bottom:8px;">
+                            ⚠️ Không kết nối được máy chủ (${esc(err.message)}). Hãy nhập mã tiết ở dưới!
+                        </div>
+                        <button type="button" class="btn-refresh" onclick="refreshRoomNow()">🔄 Thử lại</button>
+                    `;
+                }
+            }
+
+            window.refreshRoomNow = function () {
+                loadActiveRoom(false);
+            };
+
+            loadActiveRoom(false);
+            pollTimer = setInterval(() => loadActiveRoom(true), 8000);
+        })();
+    </script>
+</body>
+
+</html>

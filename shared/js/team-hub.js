@@ -192,6 +192,7 @@
         lessonTitle: '',
         storagePrefix: '',
         classId: '4_1',
+        urlClassId: '',
         runtimeCfg: null,
         attempts: 0,
         lastSubmittedAt: '',
@@ -725,6 +726,10 @@
 
             const teamParam = params.get('team');
             const stationParam = params.get('station');
+            const classParam = params.get('class');
+            if (classParam && /^[1-5]_\d+$/.test(classParam.trim())) {
+                hubState.urlClassId = classParam.trim();
+            }
             if (stationParam) {
                 hubState.stationType = 'custom';
                 hubState.stationName = stationParam.trim();
@@ -894,6 +899,13 @@
 
         const setupCard = document.querySelector('#setup-screen .setup-card, #setup-screen .setup-box');
         if (!setupCard) return;
+
+        if (hubState.urlClassId) {
+            const classSel = document.getElementById('classSel');
+            if (classSel && Array.from(classSel.options).some(o => o.value === hubState.urlClassId)) {
+                classSel.value = hubState.urlClassId;
+            }
+        }
 
         // Khôi phục thông tin máy tổ đã nhập gần nhất (nếu có)
         try {
@@ -1342,6 +1354,65 @@
         notify(`📥 Đã tải file dự phòng ${fname}`, 'ok');
     }
 
+    function detectLessonPath() {
+        if (hubState.runtimeCfg && hubState.runtimeCfg.lessonPath) {
+            return String(hubState.runtimeCfg.lessonPath).replace(/^\/+/, '');
+        }
+        try {
+            const m = String(window.location.pathname || '').match(/((?:khoi-\d+|games|arena)\/[^/]+(?:\/[^/]+)*?)(?:\/index\.html)?\/?$/i);
+            if (m && m[1]) return m[1].replace(/\/?$/, '/');
+        } catch (_) {}
+        return '';
+    }
+
+    async function publishActiveRoomToPortal() {
+        const gasUrl = getGasUrl();
+        if (!gasUrl) {
+            notify('⚠️ Chưa có Link Google Sheet (TeamHub.gs)!', 'warn');
+            return;
+        }
+        const lessonPath = detectLessonPath();
+        if (!lessonPath) {
+            notify('⚠️ Không nhận diện được đường dẫn bài học!', 'warn');
+            return;
+        }
+        const btn = document.getElementById('th-btn-open-portal');
+        const oldHtml = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang mở cổng...'; }
+
+        try {
+            const salt = (window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.SECRET_SALT) || DEFAULT_CONFIG.SECRET_SALT;
+            const signInput = `ROOM|${lessonPath}|${hubState.classId}|${salt}`;
+            const signature = await computeSha256Hex(signInput);
+            const res = await fetch(gasUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    action: 'set_room',
+                    lessonPath,
+                    lessonKey: hubState.lessonKey,
+                    lessonTitle: hubState.lessonTitle,
+                    classId: hubState.classId,
+                    signature
+                })
+            });
+            const json = await res.json();
+            if (json && json.status === 'success') {
+                if (btn) btn.textContent = '✅ Đã mở cổng HS';
+                if (window.SFX && window.SFX.click) window.SFX.click();
+                notify(`📢 Đã phát link ${hubState.lessonKey} (Lớp ${String(hubState.classId).replace('_', '/')}) ra trang /vao/!`, 'ok', 4200);
+                setTimeout(() => { if (btn) btn.innerHTML = oldHtml; }, 3500);
+            } else {
+                throw new Error((json && json.message) || 'Không mở được cổng');
+            }
+        } catch (err) {
+            if (btn) btn.innerHTML = oldHtml;
+            notify(`❌ Lỗi mở cổng HS: ${err.message}`, 'bad');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
     /* ================= RUNTIME: CHẾ ĐỘ MÁY GIÁO VIÊN (DEMO + THU BÀI LIVE) ================= */
     function initTeacherRuntimeUI() {
         const topMeta = document.querySelector('.top-lesson-meta') || document.querySelector('.top-nav > div');
@@ -1356,15 +1427,31 @@
 
         const topNav = document.querySelector('.top-nav');
         if (topNav && !document.getElementById('th-btn-open-live')) {
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
+
+            const portalBtn = document.createElement('button');
+            portalBtn.type = 'button';
+            portalBtn.id = 'th-btn-open-portal';
+            portalBtn.className = 'th-btn-live';
+            portalBtn.style.background = 'linear-gradient(135deg, #2563eb, #1d4ed8)';
+            portalBtn.style.borderColor = '#93c5fd';
+            portalBtn.title = 'Phát bài & lớp này sang trang /vao/ để máy HS bấm 1 cái là vào thẳng';
+            portalBtn.textContent = '📢 Mở cổng HS';
+            portalBtn.addEventListener('click', publishActiveRoomToPortal);
+
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.id = 'th-btn-open-live';
             btn.className = 'th-btn-live';
             btn.innerHTML = '📡 Thu Bài Live (<span id="th-live-count">0</span>)';
             btn.addEventListener('click', openTeacherLiveModal);
+
+            wrap.appendChild(portalBtn);
+            wrap.appendChild(btn);
             const navTabs = topNav.querySelector('.nav-tabs');
-            if (navTabs) topNav.insertBefore(btn, navTabs);
-            else topNav.appendChild(btn);
+            if (navTabs) topNav.insertBefore(wrap, navTabs);
+            else topNav.appendChild(wrap);
         }
 
         ensureTeacherLiveModal();
@@ -1652,6 +1739,7 @@
     window.TeamHub = {
         mountSetup,
         readSetupProfile,
+        getGasUrl,
         getRole: () => hubState.role,
         getLiveItems: () => [...(hubState.liveItems || [])],
         getStationProfile: () => ({
@@ -1664,6 +1752,7 @@
         initRuntime(cfg) {
             hubState.runtimeCfg = cfg || {};
             hubState.lessonKey = cfg.lessonKey || hubState.lessonKey || 'LESSON';
+            if (cfg.lessonTitle) hubState.lessonTitle = cfg.lessonTitle;
             hubState.classId = cfg.classId || hubState.classId || '4_1';
             if (cfg.storagePrefix) hubState.storagePrefix = cfg.storagePrefix;
             hubState.runtimeInitialized = true;
