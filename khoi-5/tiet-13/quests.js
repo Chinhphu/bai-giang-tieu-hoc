@@ -620,7 +620,15 @@
       const totalCount = details.length;
       const pass = totalCount > 0 && passedCount === totalCount;
       const scorePercent = totalCount > 0 ? Math.round((passedCount / totalCount) * 100) : 100;
-      return { pass, passedCount, totalCount, scorePercent, fileName: file.name || 'TreEmHomNay.docx', details };
+      const nonEmptyParas = (doc.paragraphs || []).map(p => (p.text || '').trim()).filter(Boolean);
+      const imgCount = Array.isArray(doc.images) ? doc.images.length : (doc.hasImages ? 1 : 0);
+      const slidesPreview = [{
+        page: 1,
+        lines: nonEmptyParas.length,
+        images: imgCount,
+        text: nonEmptyParas.slice(0, 4).join(' | ').slice(0, 180)
+      }];
+      return { pass, passedCount, totalCount, scorePercent, fileName: file.name || 'TreEmHomNay.docx', details, slidesPreview };
     } catch (err) {
       return {
         pass: false,

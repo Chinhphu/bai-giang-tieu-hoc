@@ -1121,20 +1121,22 @@
 
     /* ================= RUNTIME: CHẾ ĐỘ MÁY TỔ / MÁY HỌC SINH ================= */
     function initTeamRuntimeUI(cfg) {
-        const topMeta = document.querySelector('.top-lesson-meta');
+        const topMeta = document.querySelector('.top-lesson-meta') || document.querySelector('.top-nav > div');
         if (topMeta && !document.getElementById('th-station-top-badge')) {
             const badge = document.createElement('span');
             badge.id = 'th-station-top-badge';
             badge.className = 'th-top-badge';
+            badge.style.marginLeft = '8px';
             badge.textContent = `🛡️ ${hubState.stationName} (${hubState.members.length} bạn)`;
             topMeta.appendChild(badge);
         }
 
         // Biến Sidebar phải thành Bảng Tiến Độ & Nộp Kết Quả của riêng Tổ/Máy (giữ nguyên vùng làm bài chính!)
-        const sidebar = document.getElementById('sidebarPanel');
+        const sidebar = document.getElementById('sidebarPanel') || document.getElementById('sidebar');
         if (sidebar) {
+            const topGapStyle = sidebar.id === 'sidebar' ? 'margin-top:46px;' : '';
             sidebar.innerHTML = `
-                <div class="th-station-card">
+                <div class="th-station-card" style="${topGapStyle}">
                     <div class="th-station-head">
                         <div class="th-station-name">🛡️ ${esc(hubState.stationName)}</div>
                         <div class="th-station-members">👥 ${esc(hubState.members.join(' · '))}</div>
@@ -1342,11 +1344,12 @@
 
     /* ================= RUNTIME: CHẾ ĐỘ MÁY GIÁO VIÊN (DEMO + THU BÀI LIVE) ================= */
     function initTeacherRuntimeUI() {
-        const topMeta = document.querySelector('.top-lesson-meta');
+        const topMeta = document.querySelector('.top-lesson-meta') || document.querySelector('.top-nav > div');
         if (topMeta && !document.getElementById('th-teacher-demo-badge')) {
             const demoBadge = document.createElement('span');
             demoBadge.id = 'th-teacher-demo-badge';
             demoBadge.className = 'th-top-badge demo';
+            demoBadge.style.marginLeft = '8px';
             demoBadge.textContent = '👁️ Demo y chang HS';
             topMeta.appendChild(demoBadge);
         }
@@ -1544,7 +1547,7 @@
                             <button type="button" class="th-btn-sm" id="th-close-inspect">Đóng soi</button>
                         </div>
                         ${rulesHtml}
-                        <div style="font-weight:900;font-size:0.86rem;color:#0f172a;margin-top:8px;">📄 Nội dung trích xuất từ PowerPoint trên máy học sinh:</div>
+                        <div style="font-weight:900;font-size:0.86rem;color:#0f172a;margin-top:8px;">📄 Nội dung trích xuất từ tệp bài làm trên máy học sinh:</div>
                         ${slidesHtml}
                     </div>
                 `;
