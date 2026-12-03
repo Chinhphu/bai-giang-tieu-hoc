@@ -116,8 +116,19 @@
         .btn-refresh:hover { background: #f1f5f9; }
         .code-fallback {
             border-top: 2px dashed #cbd5e1;
-            padding-top: 16px;
+            padding-top: 14px;
             margin-top: 8px;
+        }
+        .code-fallback summary {
+            cursor: pointer;
+            font-weight: 800;
+            font-size: 0.86rem;
+            color: #64748b;
+            user-select: none;
+        }
+        .code-fallback[open] summary {
+            margin-bottom: 10px;
+            color: #475569;
         }
         .code-row {
             display: flex;
@@ -169,16 +180,17 @@
             <div style="font-weight:800;color:#475569;">⏳ Đang kiểm tra tiết học Thầy/Cô đang mở...</div>
         </div>
 
-        <div class="code-fallback">
+        <details id="codeFallbackDetails" class="code-fallback" open>
+            <summary>🔑 Nhập mã thủ công (nếu cần)</summary>
             <div style="font-weight:800;font-size:0.9rem;color:#475569;">
-                Hoặc nhập nhanh mã tiết học Thầy/Cô ghi trên bảng (VD: <b>413</b>, <b>513</b>):
+                Nhập mã tiết học Thầy/Cô ghi trên bảng (VD: <b>413</b>, <b>513</b>):
             </div>
             <form class="code-row" onsubmit="event.preventDefault(); enterByLessonCode();">
                 <input id="codeInput" class="code-input" type="text" inputmode="numeric" maxlength="10" placeholder="VD: 413">
                 <button type="submit" class="btn-code-go">Vào bài ▶</button>
             </form>
             <div id="codeErr" class="code-err"></div>
-        </div>
+        </details>
     </div>
 
     <script>
@@ -265,6 +277,8 @@
                     if (room && room.lessonPath) {
                         activeRoom = room;
                         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+                        const fbDetails = document.getElementById('codeFallbackDetails');
+                        if (fbDetails) fbDetails.open = false;
                         const isToday = room.date === getTodayIso();
                         const classText = room.classId ? `Lớp ${String(room.classId).replace('_', '/')}` : '';
                         box.className = 'room-box';
@@ -286,6 +300,8 @@
                         `;
                     } else {
                         activeRoom = null;
+                        const fbDetails = document.getElementById('codeFallbackDetails');
+                        if (fbDetails) fbDetails.open = true;
                         box.className = 'room-box waiting';
                         box.innerHTML = `
                             <div style="font-weight:800;color:#475569;margin-bottom:8px;">
@@ -295,6 +311,8 @@
                         `;
                     }
                 } catch (err) {
+                    const fbDetails = document.getElementById('codeFallbackDetails');
+                    if (fbDetails) fbDetails.open = true;
                     box.className = 'room-box waiting';
                     box.innerHTML = `
                         <div style="font-weight:800;color:#b45309;margin-bottom:8px;">

@@ -1213,7 +1213,7 @@
                     <!-- THANH CHUẨN BỊ TỆP CHO MÁY GIÁO VIÊN -->
                     <div class="prep-toolbar">
                         <span style="font-weight:900;font-size:0.9rem;color:#334155;">🧰 Tệp thực hành trên máy GV:</span>
-                        <button type="button" class="btn-prep primary" onclick="downloadStarterDocxFile()">📥 Tải Word thô (TreEmHomNay.docx)</button>
+                        <button type="button" id="btnDownloadStarterDocx" class="btn-prep primary" onclick="downloadStarterDocxFile(this)">📥 Tải Word thô (TreEmHomNay.docx)</button>
                         <button type="button" class="btn-prep" onclick="downloadSampleImageFile()">🖼️ Tải ảnh minh họa (hinh-tre-em.png)</button>
                         <button type="button" class="btn-prep" onclick="openReferenceModal()">👁️ Xem Mẫu Hình 38 & 39</button>
                     </div>
@@ -2249,9 +2249,21 @@
             };
 
             /* ================= SLIDE 3: SÀN ĐẤU GIÁ HỢP ĐỒNG & CHẤM XML ================= */
-            window.downloadStarterDocxFile = function () {
+            window.downloadStarterDocxFile = function (btnEl) {
+                const btn = btnEl || document.getElementById('btnDownloadStarterDocx');
+                if (btn && btn.disabled) return;
                 try {
                     window.Bai7Grader.downloadStarterDocx('TreEmHomNay.docx');
+                    if (btn) {
+                        const origText = btn.dataset.origText || btn.textContent;
+                        btn.dataset.origText = origText;
+                        btn.disabled = true;
+                        btn.textContent = '✅ Đã tải xuống Downloads — Mở file ở góc trên Chrome!';
+                        setTimeout(() => {
+                            btn.disabled = false;
+                            btn.textContent = origText;
+                        }, 5000);
+                    }
                     notify('📥 Đã tải TreEmHomNay.docx (bản nháp thô của AI)! Mở lên trong Word để dạy nhé.', 'ok', 3500);
                 } catch (err) {
                     notify('⚠️ Không thể tạo tệp .docx: ' + (err.message || err), 'bad');
