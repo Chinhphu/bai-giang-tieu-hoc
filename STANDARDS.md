@@ -26,6 +26,7 @@
 13. [Hệ thống Dàn Dựng Bàn Phím Máy Tính Ảo Chuẩn Công Thái Học (Realistic ANSI Keyboard Layout)](#13-hệ-thống-dàn-dựng-bàn-phím-máy-tính-ảo-chuẩn-công-thái-học-realistic-ansi-keyboard-layout)
 14. [Hệ thống Chọn Lớp Đa Khối Linh Hoạt & Nạp Dữ Liệu Học Sinh Toàn Repo](#14-hệ-thống-chọn-lớp-đa-khối-linh-hoạt--nạp-dữ-liệu-học-sinh-toàn-repo)
 15. [Giao thức Cập nhật Quy chuẩn (Living Document Protocol)](#15-giao-thức-cập-nhật-quy-chuẩn-living-document-protocol)
+16. [Quy Chuẩn Phòng Máy 3 Chế Độ (`TeamHub`), Cổng Vào (`/vao/`), Rà Soát Slide 7 (`review-export.js`) & Tải Tệp Thực Hành (Từ Tuần 14+)](#16-quy-chuẩn-phòng-máy-3-chế-độ-teamhub-cổng-vào-vao-rà-soát-slide-7-review-exportjs--tải-tệp-thực-hành-từ-tuần-14)
 
 ---
 
@@ -53,7 +54,15 @@ bai-giang-tieu-hoc/
 │       ├── confetti.js        # Hiệu ứng pháo hoa HTML5 Canvas nội bộ
 │       ├── ui-components.js   # Bộ Web Components thống nhất (<lesson-*>, alias <khoi5-*>, <khoi3-setup>)
 │       ├── demon-mode.js      # Logic Phe Quỷ v2 (Độc quyền dành riêng cho Khối 5)
+│       ├── ooxml-core.js      # Lõi ZIP, màu sắc, XML & setupOfficeDropzone dùng chung (.docx/.pptx)
+│       ├── docx-grader.js     # Bộ chấm XML Word offline kế thừa OoxmlCore
+│       ├── pptx-grader.js     # Bộ chấm XML PowerPoint offline kế thừa OoxmlCore
+│       ├── team-hub.js        # Trạm thu bài Live 3 chế độ (legacy/teacher/team) & mở khóa game
+│       ├── review-export.js   # Render Slide 6-7 (Bảng vàng, Rà soát TT27/SMAS) & xuất CSV Multi-Section
 │       └── prevent-reload.js  # Bộ bảo vệ chống bấm nhầm phím/chuột làm mất dữ liệu
+├── vao/                       # Cổng vào tiết học thống nhất cho máy HS phòng máy
+│   └── index.html
+├── backend-gas/               # Mã nguồn Google Apps Script (Code.gs, TeamHub.gs)
 ├── khoi-1/ ... khoi-5/        # Thư mục bài giảng 5 khối lớp
 │   ├── shared/                # Giao diện/tiện ích đặc thù của khối (style.css, components.js riêng Khối 1)
 │   ├── theme/                 # Theme CSS đặc thù của khối (Khối 2, Khối 4)
@@ -70,7 +79,7 @@ bai-giang-tieu-hoc/
 * **BẮT BUỘC 100% Relative Paths:** Tuyệt đối không dùng đường dẫn tuyệt đối bắt đầu bằng `/` (như `/assets/...`), luôn dùng đường dẫn tương đối (`../../assets/...`) để tương thích hoàn toàn với subpath của GitHub Pages.
 * Tất cả hiệu ứng Confetti, âm thanh, xuất CSV phải hoàn toàn xử lý bằng JavaScript nội bộ.
 * Toàn bộ Google Fonts (Baloo 2, Nunito, Quicksand, Be Vietnam Pro) được lưu trữ cục bộ dưới dạng file `.woff2` tại `assets/fonts/` và khai báo `@font-face` trong `shared/css/core.css`. Tuyệt đối không dùng CDN font ngoài và không để thiếu font làm rơi về font mặc định Segoe UI. Sử dụng Emoji/Unicode chuẩn hóa thay cho font icon ngoài.
-* **Kho ảnh minh họa & tệp Office:** Toàn bộ hình ảnh minh họa đặt tập trung tại `assets/images/minh-hoa/` (tham chiếu bằng `../../assets/images/minh-hoa/...`), không để rải rác trong thư mục `tiet-X/`. Không lưu tệp `.docx`/`.pptx` nhị phân trong repo; tệp thực hành mẫu sinh động bằng JS qua `OoxmlCore.SimpleZipBuilder`.
+* **Kho ảnh minh họa & tệp Office:** Toàn bộ hình ảnh minh họa đặt tập trung tại `assets/images/minh-hoa/` (tham chiếu bằng `../../assets/images/minh-hoa/...`), không để rải rác trong thư mục `tiet-X/`. Không lưu tệp `.docx`/`.pptx` nhị phân trong repo; tệp thực hành mẫu sinh động bằng JS qua `OoxmlCore.SimpleZipBuilder` và các vùng kéo thả tệp dùng thống nhất **`OoxmlCore.setupOfficeDropzone`**.
 
 ---
 
@@ -1283,3 +1292,45 @@ Mẫu CSS chuẩn:
   1. Giáo viên chỉ cần đưa ra yêu cầu: *"Cập nhật vào quy chuẩn: [nội dung mới]..."*.
   2. AI Agent có nhiệm vụ ngay lập tức cập nhật, hiệu đính và bổ sung vào đúng các mục tương ứng trong cả `AGENTS.md` và `STANDARDS.md`.
   3. Mọi bài giảng được tạo sau thời điểm đó sẽ tự động tuân thủ theo phiên bản quy chuẩn mới nhất này.
+
+---
+
+## 16. QUY CHUẨN PHÒNG MÁY 3 CHẾ ĐỘ (`TeamHub`), CỔNG VÀO (`/vao/`), RÀ SOÁT SLIDE 7 (`review-export.js`) & TẢI TỆP THỰC HÀNH (TỪ TUẦN 14+)
+
+### 16.1 Mô Hình 3 Chế Độ & Cổng Vào (`/vao/index.html`)
+* **3 vai trò tại màn hình Setup** (tự động gắn qua `TeamHub.mountSetup({ lessonKey, lessonTitle, storagePrefix })`):
+  1. `legacy` (**📺 1 Máy TV**): Giữ nguyên 100% luồng cũ (mặc định).
+  2. `teacher` (**👨‍🏫 Máy Giáo Viên** — bảo vệ bằng PIN):
+     * **Luôn là Demo thuần:** Không cộng/trừ điểm các tổ và không ghi log học sinh khi GV làm mẫu trên bất kỳ slide nào; luôn có nút `🔄 Làm lại Demo` (giữ nguyên điểm tổ).
+     * Có nút **`📢 Mở cổng HS`** phát bài & lớp đang dạy ra trang [vao/index.html](vao/index.html) (`set_room`) và nút **`📡 Thu Bài Live`** xem bảng thẻ/bảng gọn bài nộp realtime.
+  3. `team` (**🛡️ Máy Tổ / Nhóm**):
+     * Tự động nhảy thẳng sang hoạt động thực hành chính (thường là Slide 3) sau khi bấm bắt đầu.
+     * Ẩn Tab 6–7 và cô lập điểm số: các slide lý thuyết/cá cược phụ chỉ xem (hoặc ẩn), **tuyệt đối không cộng điểm phụ vào `getTotalScore()`**.
+     * Giảm ma sát chọn tên HS: khi HS quên chọn dropdown `"Em lên máy"`, không chặn popup lỗi cứng mà tự gán `"Đại diện [Tên Tổ]"` (vẫn giữ dropdown cho chọn tên để đánh giá TT27).
+* **Cổng vào `vao/index.html`:** Khi `action=get_room` trả về phòng đang mở, tự động gập gọn ô nhập mã thủ công vào `<details>` để màn hình chỉ còn nổi bật nút xanh **`🚀 VÀO TIẾT HỌC NGAY`**.
+
+### 16.2 Nút Submit Chủ Động, Mở Khóa Kho Game & Chống Mất Phiên Sập Nguồn
+* **Submit chủ động (`TeamHub.submitWork`):** Không auto-submit ngầm mỗi lần chấm; học sinh chủ động bấm nút **`🚀 NỘP KẾT QUẢ VỀ GIÁO VIÊN`** (sau lần nộp đầu đổi thành **`🔄 Gửi lại kết quả (Dự phòng)`**).
+* **Tổng quát hóa cho mọi dạng bài & Hook mở khóa Game:** `getStageItems()` dùng định dạng chung `{ id, label, shortLabel, student, done, pass, score, details }` (các trường Office `fileName`, `slidesPreview` là tùy chọn). Cấu hình `onSubmitSuccess` hoặc `gameReward` trong `TeamHub.initRuntime(cfg)` để mở khóa nút **"🎮 Mở Kho Game Thưởng"** sau khi nộp đạt yêu cầu.
+* **Lưu trữ 2 tầng (Chống sập nguồn + Tự sạch giữa các ca học):**
+  * Tầng 1 (`LS_PC_STATION_KEY`): Lưu cố định `stationName` (số máy / tên tổ vật lý) theo từng máy.
+  * Tầng 2 (`(lessonKey, classId, todayIso)`): `members` và state bài học (`storagePrefix`) gắn theo lớp + ngày hiện tại. Nếu sập nguồn bật lại trong cùng lớp & cùng ngày thì khôi phục 100%; đổi sang lớp khác hoặc sang ngày khác tự làm sạch dữ liệu HS cũ mà vẫn giữ nguyên số máy.
+
+### 16.3 Gom Logic Nạp Live & Bảo Toàn Điểm Chỉnh Tay
+* Dùng chung `TeamHub.applyLiveSubmissions(state, items, opts)` để nạp bài Live vào Bảng vàng & Nhật ký (hỗ trợ cả mô hình 4–6 Tổ lẫn 20–30 Máy).
+* Mọi thao tác phạt ồn (`-10%`) hoặc sửa điểm trực tiếp (Sidebar / Slide 7) phải gọi `TeamHub.recordManualOffset(state, teamName, delta)` để áp dụng công thức `startingScore + liveScore + manualOffset`, tuyệt đối không bị ghi đè mất điểm phạt/thưởng khi nạp Live lại.
+
+### 16.4 Slide 6–7 Rà Soát TT27 / SMAS & Xuất CSV Dùng Chung (`shared/js/review-export.js`)
+* Mọi tiết từ Tuần 14 trở đi nhúng `../../shared/js/review-export.js` và khởi tạo `ReviewExport.createController(...)` để quản lý thống nhất:
+  1. **Slide 6:** Bảng vàng vinh danh xếp dọc chuẩn đồng hạng (`calculateRankings`).
+  2. **Slide 7 (`#slide-7`):** Lưới sửa điểm Tổ/Máy, thanh tìm kiếm + bộ lọc (`Tất cả` / `Đã thực hành` / `Chưa thực hành`), pills sửa mức `T / H / C / Chưa`, ô sửa trực tiếp nhận xét `SMAS`, nút `🔄 Tính lại theo Nhật ký`.
+  3. **Xuất CSV Multi-Section:** Đóng gói bảng xếp hạng + nhật ký + đánh giá HS toàn lớp (+ section `demonConfig` cho Khối 5) gọi `window.uploadCsvToDrive` và `LessonExport.buildFileName`.
+
+### 16.5 Dropzone `OoxmlCore`, Khóa Chống Spam Tải Tệp 5s & DOM Hooks Chuẩn
+* **Dropzone thống nhất:** Dùng `window.OoxmlCore.setupOfficeDropzone(...)` cho mọi bài thực hành `.docx`/`.pptx`.
+* **Khóa nút tải tệp 5 giây:** Mọi nút tải tệp thực hành / ảnh mẫu cho HS phải disable nút trong 5 giây ngay sau khi bấm và đổi nhãn báo vị trí thư mục `Downloads` để tránh tải trùng lặp `(1), (2)...`.
+* **Hướng dẫn 3 bước cho máy Tổ (nếu có tải tệp Office):** Hiển thị ngắn gọn ngay dưới thanh tải tệp: *1. Mở tệp ở góc trên Chrome → bấm `Enable Editing` | 2. Làm xong bấm `Ctrl + S` | 3. Chọn tệp mới nhất trong `Downloads` để nộp*.
+* **DOM Hooks chuẩn cần giữ nguyên ở mọi tiết mới:**
+  * Setup: `#setup-screen` (`.setup-card` / `.setup-box`), `#classSel`, `#teamCountSel`, `#startScoreInput`, `.btn-start-lesson`.
+  * Nav & Sidebar: `.top-nav`, `.top-lesson-meta`, `.nav-tabs`, `.nav-tab[data-slide="6"]`, `.nav-tab[data-slide="7"]`, `#sidebarPanel` hoặc `#sidebar`.
+  * Slide 6–7: `#winnerBanner`, `#leaderboardList`, `#btn-slide6-export`, `#btn-slide6-review`, `#reviewTeamsGrid`, `#reviewStudentStats`, `#reviewSearchInput`, `.review-filter-btn[data-rfilter]`, `#reviewStudentsTbody`.

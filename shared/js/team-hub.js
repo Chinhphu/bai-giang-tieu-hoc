@@ -25,6 +25,7 @@
 
     const LS_GAS_URL_KEY = 'bgtieu_hoc_teamhub_gas_url_v1';
     const LS_PROFILE_PREFIX = 'bgtieu_hoc_teamhub_profile_';
+    const LS_PC_STATION_KEY = 'bgtieu_hoc_teamhub_pc_station_v1';
     const SS_CLIENT_ID_KEY = 'bgtieu_hoc_teamhub_client_id_v1';
     const SS_TEACHER_UNLOCKED_KEY = 'bgtieu_hoc_teamhub_teacher_unlocked_v1';
 
@@ -40,10 +41,73 @@
             .replace(/'/g, '&#39;');
     }
 
-    function getTodayIso() {
-        const d = new Date();
+    function toLocalIsoDate(d = new Date()) {
+        const dt = (d instanceof Date && !isNaN(d.getTime())) ? d : new Date();
         const pad = n => String(n).padStart(2, '0');
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+    }
+
+    function getTodayIso() {
+        return toLocalIsoDate(new Date());
+    }
+
+    function getSetupClassId() {
+        const classSel = document.getElementById('classSel');
+        return (classSel && classSel.value) || hubState.urlClassId || hubState.classId || '4_1';
+    }
+
+    function loadPcStationProfile() {
+        try {
+            return JSON.parse(localStorage.getItem(LS_PC_STATION_KEY) || 'null');
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function savePcStationProfile(stationName, stationType) {
+        try {
+            localStorage.setItem(LS_PC_STATION_KEY, JSON.stringify({
+                stationName,
+                stationType,
+                updatedAt: new Date().toISOString()
+            }));
+        } catch (_) {}
+    }
+
+    function loadScopedMembers(lessonKey, classId) {
+        try {
+            const saved = JSON.parse(localStorage.getItem(LS_PROFILE_PREFIX + lessonKey) || 'null');
+            if (!saved) return [];
+            const today = getTodayIso();
+            if (saved.date === today && saved.classId === classId && Array.isArray(saved.members)) {
+                return saved.members;
+            }
+        } catch (_) {}
+        return [];
+    }
+
+    function purgeStaleLessonStorage(storagePrefix) {
+        if (!storagePrefix) return;
+        const today = getTodayIso();
+        try {
+            const keysToRemove = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k || !k.startsWith(storagePrefix)) continue;
+                const raw = localStorage.getItem(k);
+                if (!raw) continue;
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.__savedAt) {
+                        const savedLocalDate = toLocalIsoDate(new Date(parsed.__savedAt));
+                        if (savedLocalDate !== today) {
+                            keysToRemove.push(k);
+                        }
+                    }
+                } catch (_) {}
+            }
+            keysToRemove.forEach(k => localStorage.removeItem(k));
+        } catch (_) {}
     }
 
     function notify(msg, type = 'info') {
@@ -907,14 +971,22 @@
             }
         }
 
-        // Khôi phục thông tin máy tổ đã nhập gần nhất (nếu có)
-        try {
-            const savedProfile = JSON.parse(localStorage.getItem(LS_PROFILE_PREFIX + hubState.lessonKey) || 'null');
-            if (savedProfile && !new URLSearchParams(window.location.search).get('role')) {
-                if (savedProfile.stationName) hubState.stationName = savedProfile.stationName;
-                if (Array.isArray(savedProfile.members)) hubState.members = savedProfile.members;
+        const activeClassId = getSetupClassId();
+        hubState.classId = activeClassId;
+
+        // 1. Giữ cố định tên Máy/Tổ vật lý trên PC (trừ khi URL truyền ?team= hoặc ?station= riêng)
+        const hasUrlStation = !!(new URLSearchParams(window.location.search).get('team') || new URLSearchParams(window.location.search).get('station'));
+        if (!hasUrlStation) {
+            const pcProf = loadPcStationProfile();
+            if (pcProf && pcProf.stationName) {
+                hubState.stationName = pcProf.stationName;
+                if (pcProf.stationType) hubState.stationType = pcProf.stationType;
             }
-        } catch (_) {}
+        }
+
+        // 2. Chỉ khôi phục danh sách thành viên nếu ĐÚNG LỚP & ĐÚNG NGÀY HÔM NAY (chống mất khi sập nguồn, tự sạch khi đổi lớp/sang ngày mới)
+        hubState.members = loadScopedMembers(hubState.lessonKey, activeClassId);
+        if (hubState.storagePrefix) purgeStaleLessonStorage(hubState.storagePrefix);
 
         const startBtn = setupCard.querySelector('.btn-start-lesson, .btn-setup, button[onclick*="start"]');
         const box = document.createElement('div');
@@ -1008,6 +1080,16 @@
             openGasConfigModal();
         });
         document.getElementById('th-setup-clear-data').addEventListener('click', clearStationLocalData);
+        const classSelEl = document.getElementById('classSel');
+        if (classSelEl) {
+            classSelEl.addEventListener('change', () => {
+                const nextCls = classSelEl.value || '4_1';
+                hubState.classId = nextCls;
+                hubState.members = loadScopedMembers(hubState.lessonKey, nextCls);
+                const memInput = document.getElementById('th-members-input');
+                if (memInput) memInput.value = hubState.members.join(', ');
+            });
+        }
         syncSetupRoleUi();
         hubState.setupMounted = true;
     }
@@ -1035,12 +1117,17 @@
             return { valid: false };
         }
 
+        const activeClassId = getSetupClassId();
+        hubState.classId = activeClassId;
         hubState.stationName = rawStation;
         hubState.stationType = rawStation.startsWith('Máy') ? 'machine' : (rawStation.startsWith('Tổ') ? 'team' : 'custom');
         hubState.members = members;
 
+        savePcStationProfile(hubState.stationName, hubState.stationType);
         try {
             localStorage.setItem(LS_PROFILE_PREFIX + hubState.lessonKey, JSON.stringify({
+                date: getTodayIso(),
+                classId: activeClassId,
                 stationName: hubState.stationName,
                 members: hubState.members
             }));
@@ -1163,6 +1250,11 @@
                     </button>
                     <div id="th-submit-status-box" class="th-submit-status idle">
                         Làm xong các chặng rồi bấm nút xanh ở trên để gửi kết quả 1 lần nhé!
+                    </div>
+                    <div id="th-game-reward-wrap" style="display:none;">
+                        <button type="button" class="th-btn-submit" id="th-btn-unlock-game" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;box-shadow:0 4px 0 #b45309;">
+                            🎮 Mở Kho Game Thưởng
+                        </button>
                     </div>
                     <button type="button" class="th-btn-csv-backup" id="th-btn-backup-csv">
                         📥 Tải file kết quả dự phòng (.csv)
@@ -1302,9 +1394,32 @@
                     if (json && json.status === 'success') {
                         hubState.lastSubmitOk = true;
                         hubState.lastSubmittedAt = new Date().toLocaleTimeString('vi-VN');
+                        if (btn) btn.textContent = '🔄 Gửi lại kết quả (Dự phòng)';
                         if (statusBox) {
                             statusBox.className = 'th-submit-status ok';
-                            statusBox.innerHTML = `✅ Đã nộp thành công lúc <b>${hubState.lastSubmittedAt}</b>!<br>Có thể sửa và nộp lại nếu cần.`;
+                            statusBox.innerHTML = `✅ Đã nộp thành công lúc <b>${hubState.lastSubmittedAt}</b>!<br>Có thể sửa và gửi lại nếu cần.`;
+                        }
+                        const rewardCfg = hubState.runtimeCfg && hubState.runtimeCfg.gameReward;
+                        const rewardWrap = document.getElementById('th-game-reward-wrap');
+                        const rewardBtn = document.getElementById('th-btn-unlock-game');
+                        if (rewardCfg && rewardWrap && rewardBtn) {
+                            const unlocked = !!rewardCfg.alwaysUnlock || (rewardCfg.requireAllPass === false
+                                ? passedCount >= (Number(rewardCfg.minPassCount) || 1)
+                                : allPass);
+                            if (unlocked) {
+                                rewardWrap.style.display = 'block';
+                                rewardBtn.textContent = rewardCfg.label || '🎮 Mở Kho Game Thưởng';
+                                rewardBtn.onclick = () => {
+                                    if (typeof rewardCfg.onOpen === 'function') {
+                                        rewardCfg.onOpen(payload, json);
+                                    } else if (rewardCfg.url) {
+                                        window.open(rewardCfg.url, rewardCfg.target || '_blank');
+                                    }
+                                };
+                            }
+                        }
+                        if (hubState.runtimeCfg && typeof hubState.runtimeCfg.onSubmitSuccess === 'function') {
+                            try { hubState.runtimeCfg.onSubmitSuccess(payload, json); } catch (_) {}
                         }
                         if (window.SFX && window.SFX.win) window.SFX.win();
                         if (window.confetti) window.confetti({ particleCount: 55, spread: 75 });
@@ -1735,11 +1850,156 @@
         }
     }
 
+    function buildScopedStorageKey(basePrefix, classId) {
+        const prefix = String(basePrefix || 'bgtieu_hoc_lesson_').replace(/_+$/, '');
+        const safeCls = String(classId || '4_1').replace(/[^a-zA-Z0-9_-]/g, '-');
+        if (hubState.role === 'team') {
+            const safeSt = String(hubState.stationName || 'team').replace(/[^a-zA-Z0-9_-]/g, '-');
+            return `${prefix}_${safeCls}_station_${safeSt}_state`;
+        }
+        if (hubState.role === 'teacher') {
+            return `${prefix}_${safeCls}_teacher_state`;
+        }
+        return `${prefix}_${safeCls}_state`;
+    }
+
+    function recordManualOffset(state, teamName, delta) {
+        if (!state || !teamName || !delta) return;
+        state.manualOffsetByStation = state.manualOffsetByStation || {};
+        const key = String(teamName || '').trim().toLowerCase();
+        if (!key) return;
+        state.manualOffsetByStation[key] = (Number(state.manualOffsetByStation[key]) || 0) + Number(delta);
+    }
+
+    function applyLiveSubmissions(state, items, opts = {}) {
+        if (!state || !Array.isArray(items) || items.length === 0) return [];
+        state.appliedLiveByClient = state.appliedLiveByClient || {};
+        state.manualOffsetByStation = state.manualOffsetByStation || {};
+        state.studentTeamMap = state.studentTeamMap || {};
+        state.students = Array.isArray(state.students) ? state.students : [];
+        state.doneStudents = Array.isArray(state.doneStudents) ? state.doneStudents : [];
+        state.logs = Array.isArray(state.logs) ? state.logs : [];
+        state.teams = Array.isArray(state.teams) ? state.teams : [];
+
+        const allAreTeams = items.every(it => /^Tổ\s+\d+/i.test(it.stationName || ''));
+        let effectiveItems = items;
+        if (allAreTeams) {
+            const byTeamName = new Map();
+            items.forEach(it => {
+                const key = String(it.stationName || '').trim().toLowerCase();
+                const prev = byTeamName.get(key);
+                if (!prev || String(it.submittedAt || '') >= String(prev.submittedAt || '')) {
+                    byTeamName.set(key, it);
+                }
+            });
+            effectiveItems = Array.from(byTeamName.values());
+        }
+
+        const isPureTeams = allAreTeams && effectiveItems.length <= 6;
+        if (isPureTeams) {
+            effectiveItems.forEach(it => {
+                const key = String(it.stationName || '').trim().toLowerCase();
+                const trackKey = `team:${key}`;
+                const prevApplied = Number(state.appliedLiveByClient[trackKey]) || 0;
+                let team = state.teams.find(t => String(t.name || '').trim().toLowerCase() === key);
+                if (!team) {
+                    const nextId = state.teams.reduce((m, t) => Math.max(m, t.id || 0), 0) + 1;
+                    team = { id: nextId, name: it.stationName, score: Number(state.startingScore) || 1000 };
+                    state.teams.push(team);
+                }
+                const liveScore = Number(it.score) || 0;
+                team.score = Math.max(0, (Number(team.score) || 0) - prevApplied + liveScore);
+                state.appliedLiveByClient[trackKey] = liveScore;
+            });
+        } else {
+            const baseScore = Number(state.startingScore) || 1000;
+            state.teams = effectiveItems.map((it, idx) => {
+                const key = String(it.stationName || '').trim().toLowerCase();
+                const manualOffset = Number(state.manualOffsetByStation[key]) || 0;
+                const liveScore = Number(it.score) || 0;
+                return {
+                    id: idx + 1,
+                    name: it.stationName,
+                    score: Math.max(0, baseScore + liveScore + manualOffset)
+                };
+            });
+            effectiveItems.forEach(it => {
+                state.appliedLiveByClient[it.clientId] = Number(it.score) || 0;
+            });
+        }
+
+        const logTags = new Set(effectiveItems.map(it => isPureTeams
+            ? `[LiveTeam:${String(it.stationName || '').trim().toLowerCase()}]`
+            : `[Live:${it.clientId}]`));
+        state.logs = state.logs.filter(l => !logTags.has(l.liveTag));
+
+        const stageLabel = opts.stageLabel || 'Thu bài Live';
+        const defaultItemLabel = opts.defaultItemLabel || 'Nhiệm vụ';
+
+        effectiveItems.forEach(it => {
+            const members = (Array.isArray(it.members) && it.members.length > 0) ? it.members : [];
+            members.forEach(m => {
+                if (!state.students.includes(m)) state.students.push(m);
+                state.studentTeamMap[m] = it.stationName;
+            });
+
+            const liveTag = isPureTeams
+                ? `[LiveTeam:${String(it.stationName || '').trim().toLowerCase()}]`
+                : `[Live:${it.clientId}]`;
+
+            const stageDetails = Array.isArray(it.details) ? it.details.filter(d => d && d.done) : [];
+            if (stageDetails.length > 0) {
+                stageDetails.forEach(d => {
+                    const performer = String(d.student || '').trim();
+                    if (performer) {
+                        if (!state.students.includes(performer)) state.students.push(performer);
+                        if (!state.doneStudents.includes(performer)) state.doneStudents.push(performer);
+                        state.studentTeamMap[performer] = it.stationName;
+                    }
+                    state.logs.push({
+                        time: it.displayTime || new Date().toLocaleTimeString('vi-VN'),
+                        stage: stageLabel,
+                        teamName: it.stationName,
+                        studentName: performer || `Đại diện ${it.stationName}`,
+                        content: d.label || defaultItemLabel,
+                        result: d.pass ? 'Đạt' : 'Chưa đạt',
+                        deltaScore: Number(d.score) || 0,
+                        tt27: d.pass ? 'T' : 'C',
+                        liveTag
+                    });
+                });
+            } else {
+                state.logs.push({
+                    time: it.displayTime || new Date().toLocaleTimeString('vi-VN'),
+                    stage: stageLabel,
+                    teamName: it.stationName,
+                    studentName: `Đại diện ${it.stationName}`,
+                    content: `Đạt ${it.passedCount}/${it.totalCount} (${it.score} Xu)`,
+                    result: it.pass ? 'Đạt' : 'Chưa hoàn thành',
+                    deltaScore: Number(it.score) || 0,
+                    tt27: it.pass ? 'T' : 'H',
+                    liveTag
+                });
+            }
+        });
+
+        if (!opts.silent) {
+            notify(`⚡ Đã cập nhật kết quả ${effectiveItems.length} Tổ/Máy vào Bảng Vàng & Nhật Ký!`, 'ok');
+        }
+        if (typeof opts.onAfterApply === 'function') {
+            opts.onAfterApply(effectiveItems, opts);
+        }
+        return effectiveItems;
+    }
+
     /* ================= API PUBLIC ================= */
     window.TeamHub = {
         mountSetup,
         readSetupProfile,
         getGasUrl,
+        buildStorageKey: buildScopedStorageKey,
+        recordManualOffset,
+        applyLiveSubmissions,
         getRole: () => hubState.role,
         getLiveItems: () => [...(hubState.liveItems || [])],
         getStationProfile: () => ({
@@ -1754,7 +2014,10 @@
             hubState.lessonKey = cfg.lessonKey || hubState.lessonKey || 'LESSON';
             if (cfg.lessonTitle) hubState.lessonTitle = cfg.lessonTitle;
             hubState.classId = cfg.classId || hubState.classId || '4_1';
-            if (cfg.storagePrefix) hubState.storagePrefix = cfg.storagePrefix;
+            if (cfg.storagePrefix) {
+                hubState.storagePrefix = cfg.storagePrefix;
+                if (hubState.role === 'team') purgeStaleLessonStorage(cfg.storagePrefix);
+            }
             hubState.runtimeInitialized = true;
 
             if (hubState.role === 'legacy') return;

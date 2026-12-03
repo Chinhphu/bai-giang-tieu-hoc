@@ -20,7 +20,8 @@ Mọi mã nguồn do AI sinh ra hoặc chỉnh sửa BẮT BUỘC phải tuân t
   * Hiệu ứng pháo hoa Confetti: Dùng Canvas HTML5 nội bộ (tham khảo mẫu Khối 2 Tiết 09).
   * Âm thanh (SFX): Dùng 100% Web Audio API synthesizer sinh sóng âm, không dùng file `.mp3` ngoài.
   * Font chữ (Baloo 2, Nunito, Quicksand, Be Vietnam Pro): Lưu trữ 100% offline file `.woff2` tại `assets/fonts/` và nạp qua `shared/css/core.css`. Tuyệt đối không dùng CDN font ngoài và không để thiếu font làm rơi về font mặc định Segoe UI.
-  * Sinh & Chấm tệp Office (`.docx`, `.pptx` offline): BẮT BUỘC kế thừa bộ lõi dùng chung **`shared/js/ooxml-core.js`** (`window.OoxmlCore` — gồm `SimpleZipBuilder`, `SimpleZipReader`, `classifyColorGroup`, `setupOfficeDropzone`) nạp **trước** `shared/js/docx-grader.js` hoặc `shared/js/pptx-grader.js`. Tuyệt đối không copy-paste lại mã nguồn ZIP/Color/Dropzone giữa các module. Không lưu tệp `.docx`/`.pptx` nhị phân vào repo — tệp thực hành mẫu phải được sinh động bằng JS qua `SimpleZipBuilder`.
+  * Sinh & Chấm tệp Office (`.docx`, `.pptx` offline): BẮT BUỘC kế thừa bộ lõi dùng chung **`shared/js/ooxml-core.js`** (`window.OoxmlCore` — gồm `SimpleZipBuilder`, `SimpleZipReader`, `classifyColorGroup`, và thống nhất dùng **`OoxmlCore.setupOfficeDropzone`** cho mọi vùng kéo thả) nạp **trước** `shared/js/docx-grader.js` hoặc `shared/js/pptx-grader.js`. Tuyệt đối không copy-paste lại mã nguồn ZIP/Color/Dropzone giữa các module. Không lưu tệp `.docx`/`.pptx` nhị phân vào repo — tệp thực hành mẫu phải được sinh động bằng JS qua `SimpleZipBuilder`.
+  * Thu bài phòng máy (`shared/js/team-hub.js`) & Bảng vàng / Rà soát Slide 6–7 / CSV (`shared/js/review-export.js`): Dùng chung cho mọi tiết từ Tuần 14 trở đi, không viết lặp lại logic Live hay Rà soát TT27/SMAS trong file HTML từng tiết.
   * **Kho ảnh minh họa dùng chung (`assets/images/minh-hoa/`):** Toàn bộ hình ảnh minh họa của các tiết học đặt tập trung tại `assets/images/minh-hoa/` và tham chiếu bằng đường dẫn tương đối (`../../assets/images/minh-hoa/<ten-anh>.png`), không để rải rác trong từng thư mục `tiet-X/`.
 
 ### 2. An toàn & Chống mất dữ liệu (`prevent-reload`) & Ngoại lệ Hard Reload cho Giáo viên
@@ -466,6 +467,30 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
     * Nếu đặt `@media (max-width: 1200px) { grid-template-columns: 1fr; }`, giao diện sẽ tự động sập thành 1 cột dọc dài lê thê > 1400px, ép người dùng phải cuộn lên cuộn xuống liên tục và phá nát bố cục quan sát.
     * Bố cục 2 cột song song 1/3 — 2/3 **phải được duy trì cố định trên mọi độ phân giải màn chiếu**!
 
+### 24. Quy Chuẩn Phòng Máy 3 Chế Độ (`TeamHub`), Cổng Vào (`/vao/`), Rà Soát Slide 7 (`review-export.js`) & Tải Tệp Thực Hành (Áp Dụng Từ Tuần 14+)
+* **1. Kiến trúc 3 chế độ dùng chung (`shared/js/team-hub.js`, `vao/index.html`, `backend-gas/TeamHub.gs`):**
+  * **`legacy` (`📺 1 Máy TV`):** Giữ nguyên 100% luồng dạy học truyền thống (mặc định).
+  * **`teacher` (`👨‍🏫 Máy Giáo Viên` — khóa PIN):** **LUÔN là chế độ Demo thuần (TUYỆT ĐỐI KHÔNG cộng/trừ điểm các tổ hay ghi log học sinh khi GV thao tác thử trên các slide)**, có nút `🔄 Làm lại Demo` (giữ nguyên điểm các tổ), nút `📢 Mở cổng HS` phát link ra `/vao/`, và modal `📡 Thu Bài Live`.
+  * **`team` (`🛡️ Máy Tổ / Nhóm`):**
+    * Khi vào bài ở chế độ `team`, **tự động nhảy thẳng sang hoạt động thực hành chính** (thường là Slide 3); các tab trò chơi lý thuyết/cá cược phụ hoặc ẩn hoặc chỉ cho xem, **tuyệt đối không cộng điểm phụ vào `getTotalScore()`**.
+    * **Submit chủ động & Hook mở khóa Kho Game:** Học sinh chủ động bấm nút **`🚀 NỘP KẾT QUẢ VỀ GIÁO VIÊN`** (không auto-submit ngầm gây nghẽn GAS và giữ cổng kiểm soát trước khi mở thưởng). Sau khi nộp xong lần đầu, nút đổi sang **`🔄 Gửi lại kết quả (Dự phòng)`**. Hỗ trợ mọi dạng bài (Word, PowerPoint, Trắc nghiệm, Gõ phím, Mô phỏng...) thông qua `getStageItems()` chung và hook `onSubmitSuccess` / `gameReward` để mở khóa kho game thưởng.
+    * **Giảm ma sát chọn tên HS ở máy Tổ:** Khi kéo thả/thực hiện nhiệm vụ ở máy Tổ mà HS quên chọn dropdown `"Em lên máy"`, không chặn lỗi cứng — tự gán mặc định `"Đại diện [Tên Tổ]"` (vẫn giữ dropdown cho chọn tên để ghi nhận TT27).
+    * **Chống mất bài khi sập nguồn & Tự sạch khi đổi lớp (2-Tầng Storage):** Lưu cố định `stationName` (số máy/tổ vật lý) trên trình duyệt máy đó; còn `members` và `lessonState` (`storagePrefix`) gắn theo bộ `(lessonKey, classId, todayIso)` — cúp điện/sập nguồn bật lại trong cùng lớp & cùng ngày tự khôi phục 100%, chuyển sang lớp khác hoặc ngày khác tự làm sạch danh sách HS cũ mà vẫn giữ đúng số máy.
+  * **Cổng vào `vao/index.html`:** Khi `get_room` trả về bài đang mở, tự động gập gọn ô nhập mã thủ công (`<details>`) để màn hình chỉ nổi bật 1 nút xanh `🚀 VÀO TIẾT HỌC NGAY`.
+* **2. Nạp bài Live & Bảo toàn điểm chỉnh tay (`TeamHub.applyLiveSubmissions` & `recordManualOffset`):**
+  * Gọi hàm dùng chung `TeamHub.applyLiveSubmissions(state, items, opts)` thay vì viết lại trong HTML từng bài.
+  * Mọi thao tác phạt ồn (`-10%`) hoặc chỉnh điểm tay (Sidebar / Slide 7) phải gọi `TeamHub.recordManualOffset(state, teamName, delta)` để công thức `startingScore + liveScore + manualOffset` không làm mất điểm phạt/thưởng khi GV nạp Live lại.
+* **3. Slide 6–7 Rà Soát TT27/SMAS & Xuất CSV (`shared/js/review-export.js`):**
+  * Nhúng `../../shared/js/review-export.js` và dùng `ReviewExport.createController(...)` cho **Slide 6 (Bảng vàng đồng hạng)**, **Slide 7 (Chỉnh điểm Tổ/Máy, lọc/tìm HS, pills `T / H / C / Chưa`, sửa tay nhận xét `SMAS`, tính lại theo Nhật ký)** và **Xuất CSV Multi-Section** qua `window.uploadCsvToDrive` + `LessonExport.buildFileName` (hỗ trợ `demonConfig` cho Khối 5).
+* **4. Dropzone, Khóa Chống Spam Tải Tệp 5s & Hướng Dẫn `Downloads`:**
+  * Thống nhất dùng `window.OoxmlCore.setupOfficeDropzone(...)` cho mọi vùng kéo thả `.docx`/`.pptx`.
+  * Mọi nút tải tệp thực hành / ảnh mẫu cho HS BẮT BUỘC có **khóa chống bấm liên tiếp 5 giây** (`btn.disabled = true`) và đổi nhãn chỉ rõ thư mục `Downloads` (tránh tải trùng `(1), (2)...`).
+  * Ở máy Tổ có thực hành tệp Office, hiển thị hướng dẫn 3 bước ngắn gọn ngay dưới thanh tải tệp: *1. Mở tệp ở góc trên Chrome → bấm `Enable Editing` | 2. Làm xong bấm `Ctrl + S` | 3. Chọn tệp mới nhất trong `Downloads` để nộp*.
+* **5. Bộ DOM Hooks Chuẩn Cho `TeamHub` & `ReviewExport` (Áp Dụng Mọi Tiết Từ Tuần 14+):**
+  * **Setup:** `#setup-screen` (`.setup-card` hoặc `.setup-box`), `#classSel`, `#teamCountSel`, `#startScoreInput`, `.btn-start-lesson`.
+  * **Workspace & Nav:** `.top-nav`, `.top-lesson-meta`, `.nav-tabs`, `.nav-tab[data-slide="6"]`, `.nav-tab[data-slide="7"]`, Sidebar `#sidebarPanel` hoặc `#sidebar`.
+  * **Slide 6–7:** `#winnerBanner`, `#leaderboardList`, `#btn-slide6-export`, `#btn-slide6-review`, `#reviewTeamsGrid`, `#reviewStudentStats`, `#reviewSearchInput`, `.review-filter-btn[data-rfilter]`, `#reviewStudentsTbody`.
+
 ---
 
 ## 🛠️ 2. QUY TRÌNH 5 BƯỚC KHI TẠO HOẶC CHỈNH SỬA TIẾT HỌC MỚI
@@ -535,6 +560,8 @@ Trước khi gửi phản hồi hoàn thành cho Giáo viên, AI phải tự rà
 - [ ] Giao diện đã tinh lọc tối đa chữ mô tả (Zero-Clutter), không nhồi nhét văn bản giải thích cơ chế ngầm, nhãn thừa thãi hay câu chữ kỹ thuật lê thê làm rác màn chiếu?
 - [ ] Thanh điều khiển/chọn tổ có thiết kế thoáng đãng, hợp nhất (`min-height: 54px - 58px; overflow: visible;`), tuyệt đối KHÔNG bị lỗi scrollbar Windows chém cụt nút bấm?
 - [ ] Bố cục chia đôi Khay làm bài & Kho tài nguyên có tuân thủ chuẩn 2 cột cố định tỉ lệ 1/3 - 2/3 (CẤM dùng media query sập thành 1 cột dọc)?
+- [ ] **Phòng máy `TeamHub` & `ReviewExport` (từ Tuần 14+):** Đã nhúng `team-hub.js` và `review-export.js`, giữ đủ bộ DOM hooks chuẩn, để `role === 'teacher'` là Demo thuần (không cộng/trừ điểm tổ), giữ Submit chủ động + `applyLiveSubmissions` + `recordManualOffset` + lưu trữ 2 tầng chống sập nguồn?
+- [ ] **Dropzone & Tải tệp thực hành:** Đã thống nhất dùng `OoxmlCore.setupOfficeDropzone(...)`, gắn khóa chống bấm liên tiếp 5 giây cho mọi nút tải tệp/ảnh mẫu và có hướng dẫn 3 bước (`Enable Editing` → `Ctrl + S` → nộp từ `Downloads`) ở máy Tổ chưa?
 
 ---
 
