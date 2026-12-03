@@ -1144,9 +1144,14 @@
                         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                             <h2 class="slide-title" style="margin:0;">🎬 Đấu Trường 4 Chặng PowerPoint</h2>
                         </div>
-                        <button id="btn-randomize-teams" class="btn-action gold" type="button" onclick="randomizeStageTeams()" style="font-size:0.9rem;padding:7px 14px;" title="Bốc thăm phân công ngẫu nhiên tổ phụ trách từng chặng">
-                            🎲 Chia tổ ngẫu nhiên
-                        </button>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <button id="btn-randomize-teams" class="btn-action gold" type="button" onclick="randomizeStageTeams()" style="font-size:0.9rem;padding:7px 14px;" title="Bốc thăm phân công ngẫu nhiên tổ phụ trách từng chặng">
+                                🎲 Chia tổ ngẫu nhiên
+                            </button>
+                            <button id="btn-reset-teacher-demo" class="btn-action" type="button" onclick="resetTeacherDemo()" style="display:none;background:#e2e8f0;color:#14213d;font-size:0.88rem;padding:7px 14px;" title="Làm mới 4 chặng Demo">
+                                🔄 Làm lại Demo
+                            </button>
+                        </div>
                     </div>
 
                     <!-- STEPPER 4 CHẶNG -->
@@ -1160,10 +1165,13 @@
                                     <span id="af-stage-badge" style="font-size:0.88rem;font-weight:900;background:var(--k4-blue);color:#fff;padding:4px 12px;border-radius:999px;">CHẶNG 1 / 4</span>
                                     <span class="ppt-action-tag" id="af-action-tag">🎯 Unikey (V) • Shift</span>
                                 </div>
-                                <div style="display:flex;align-items:center;gap:6px;">
+                                <div id="stage-team-picker-wrap" style="display:flex;align-items:center;gap:6px;">
                                     <span style="font-weight:900;font-size:0.92rem;">Tổ:</span>
                                     <select id="sel-stage-team" style="padding:4px 10px;border-radius:9px;border:2px solid var(--k4-orange);font-weight:900;color:var(--k4-navy);" onchange="onStageTeamChange(this.value)"></select>
                                 </div>
+                                <span id="stage-demo-mode-pill" style="display:none;font-size:0.86rem;font-weight:900;background:#e0f2fe;color:#075985;border:2px solid #38bdf8;padding:4px 12px;border-radius:999px;">
+                                    👁️ Chế độ GV Demo (Không cộng điểm tổ)
+                                </span>
                             </div>
 
                             <div class="ppt-slide-frame" id="ppt-slide-mockup"></div>
@@ -1178,10 +1186,10 @@
                                     <span style="font-size:1rem;font-weight:900;color:#7dd3fc;text-transform:uppercase;" id="ap-header-label">🎯 NỘP & CHẤM CHẶNG 1</span>
                                     <span id="ap-reward-badge" style="font-size:0.82rem;font-weight:900;background:#10b981;color:#0f172a;padding:3px 11px;border-radius:999px;">+250 Xu</span>
                                 </div>
-                                <div class="panel-student-bar" style="flex:1;max-width:460px;">
+                                <div class="panel-student-bar" id="stage-student-bar" style="flex:1;max-width:460px;">
                                     <span style="font-weight:900;font-size:0.88rem;color:#cbd5e1;white-space:nowrap;">👤 Em lên máy:</span>
                                     <select id="sel-stage-student" class="student-select" onchange="onStageStudentChange(this.value)"></select>
-                                    <button class="btn-gacha" type="button" onclick="openGachaModal('sel-stage-student', true)" title="Bốc thăm ngẫu nhiên / Gọi tên">🎲</button>
+                                    <button id="btn-stage-gacha" class="btn-gacha" type="button" onclick="openGachaModal('sel-stage-student', true)" title="Bốc thăm ngẫu nhiên / Gọi tên">🎲</button>
                                 </div>
                             </div>
 
@@ -1230,7 +1238,10 @@
                             <!-- 3. ĐÃ CHỐT -->
                             <div id="ap-state-done" style="display:none;text-align:center;background:#1e293b;border:2px solid #10b981;border-radius:14px;padding:14px;">
                                 <div id="ap-done-summary" style="font-size:0.95rem;font-weight:800;color:#a7f3d0;line-height:1.5;margin-bottom:12px;"></div>
-                                <button type="button" class="btn-action blue" id="btn-done-next-stage" onclick="goNextStage()" style="width:100%;">⏭ Sang Chặng Tiếp Theo</button>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                    <button type="button" class="btn-action" id="btn-done-retry-demo" onclick="retryCurrentStage()" style="display:none;background:#475569;color:#fff;font-size:0.9rem;padding:10px 16px;">🔄 Demo lại chặng này</button>
+                                    <button type="button" class="btn-action blue" id="btn-done-next-stage" onclick="goNextStage()" style="flex:1;">⏭ Sang Chặng Tiếp Theo</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1531,12 +1542,19 @@
                 return getTeamHubRole() === 'team';
             }
 
+            function isTeacherDemoMode() {
+                return getTeamHubRole() === 'teacher';
+            }
+
             function buildStorageKey(classId) {
                 const safeCls = String(classId || '4_1').replace(/[^a-zA-Z0-9_-]/g, '-');
                 if (isTeamStationMode() && window.TeamHub) {
                     const prof = window.TeamHub.getStationProfile();
                     const safeSt = String(prof.stationName || 'team').replace(/[^a-zA-Z0-9_-]/g, '-');
                     return `bgtieu_hoc_k4_tiet_13_v3_${safeCls}_station_${safeSt}_state`;
+                }
+                if (isTeacherDemoMode()) {
+                    return `bgtieu_hoc_k4_tiet_13_v3_${safeCls}_teacher_state`;
                 }
                 return `bgtieu_hoc_k4_tiet_13_v3_${safeCls}_state`;
             }
@@ -1587,7 +1605,7 @@
             }
 
             function getActiveTeam() {
-                if (state.currentSlide === 3) {
+                if (state.currentSlide === 3 && !isTeacherDemoMode()) {
                     const st = getCurrentStageState();
                     if (st) {
                         const t = state.teams.find(x => x.id === st.teamId);
@@ -1771,7 +1789,7 @@
                 if (idx < 0 || idx >= state.teams.length) return;
                 state.activeTeamIdx = idx;
                 editingTeamIdx = null;
-                if (state.currentSlide === 3) {
+                if (state.currentSlide === 3 && !isTeacherDemoMode()) {
                     const st = getCurrentStageState();
                     if (st && st.status === 'open' && !st.hasSubmission) {
                         st.teamId = state.teams[idx].id;
@@ -1891,6 +1909,11 @@
                 ['sel-warmup-matcher', 'sel-warmup-telex', 'sel-stage-student', 'sel-ai-student', 'sel-summary'].forEach(id => {
                     const el = document.getElementById(id);
                     if (!el) return;
+                    if (id === 'sel-stage-student' && isTeacherDemoMode()) {
+                        el.innerHTML = '<option value="">👨‍🏫 Giáo viên Demo (Ở máy Tổ, HS chọn tên mình)</option>';
+                        el.value = '';
+                        return;
+                    }
                     const prev = el.value;
                     const opts = state.students.map(name => `<option value="${name.replace(/"/g, '&quot;')}">${name}${doneSet.has(name) ? ' ✅' : ''}</option>`).join('');
                     el.innerHTML = `<option value="">-- Chọn hoặc bấm 🎲 gọi tên --</option>${opts}`;
@@ -2253,11 +2276,22 @@
                 saveState();
             };
 
+            window.resetTeacherDemo = function () {
+                if (!isTeacherDemoMode()) return;
+                state.relayStagesState = initRelayStages();
+                state.currentStageIdx = 0;
+                renderRelayArena();
+                saveState();
+                window.showToast('🔄 Đã làm mới 4 chặng Demo (điểm các tổ giữ nguyên)!', 'info');
+            };
+
             function renderRelayArena() {
                 if (!state.relayStagesState || state.relayStagesState.length !== QDATA.relayStages.length) {
                     state.relayStagesState = initRelayStages();
                 }
 
+                const teacherDemo = isTeacherDemoMode();
+                const stationMode = isTeamStationMode();
                 const meta = getCurrentStageMeta();
                 const st = getCurrentStageState();
                 const assignedTeam = state.teams.find(t => t.id === st.teamId) || state.teams[0];
@@ -2271,14 +2305,21 @@
                     const cls = s.status === 'done'
                         ? (s.finalPass ? 'pass' : 'fail')
                         : (isCur ? 'current' : (s.hasSubmission ? 'has-file' : ''));
-                    let stLbl = s.hasSubmission ? '📎 Đã nộp' : 'Chờ nộp';
+                    let stLbl = s.hasSubmission ? '📎 Đã nộp' : (teacherDemo ? 'Chờ demo' : 'Chờ nộp');
                     if (s.status === 'submitted') stLbl = '🔎 Đã chấm';
-                    else if (s.status === 'done') stLbl = s.finalPass ? `✅ +${s.awardedScore}` : '❌ Chưa đạt';
+                    else if (s.status === 'done') {
+                        stLbl = teacherDemo
+                            ? (s.finalPass ? '✅ Đã demo' : '❌ Chưa đạt')
+                            : (s.finalPass ? `✅ +${s.awardedScore}` : '❌ Chưa đạt');
+                    }
+                    const subText = teacherDemo
+                        ? `👨‍🏫 GV Demo · Trang ${m.pageNo}/4`
+                        : `🛡️ ${t ? t.name : 'Tổ'}${s.student ? ' · ' + s.student : ''}`;
                     return `
                         <div class="arena-step-pill ${cls}" onclick="selectRelayStage(${idx})">
                             <div class="asp-top"><span>CHẶNG ${m.stageNo}</span><span>${stLbl}</span></div>
                             <div class="asp-title">${m.icon} ${m.shortTitle}</div>
-                            <div class="asp-sub">🛡️ ${t ? t.name : 'Tổ'}${s.student ? ' · ' + s.student : ''}</div>
+                            <div class="asp-sub">${subText}</div>
                         </div>`;
                 }).join('');
 
@@ -2287,19 +2328,40 @@
                 document.getElementById('af-mock-tip').textContent = `💡 ${(meta.mockup && meta.mockup.tip) || meta.uiTarget}`;
 
                 const randBtn = document.getElementById('btn-randomize-teams');
-                if (randBtn) randBtn.style.display = isTeamStationMode() ? 'none' : '';
+                if (randBtn) randBtn.style.display = (stationMode || teacherDemo) ? 'none' : '';
+
+                const resetDemoBtn = document.getElementById('btn-reset-teacher-demo');
+                if (resetDemoBtn) resetDemoBtn.style.display = teacherDemo ? '' : 'none';
+
+                const teamWrap = document.getElementById('stage-team-picker-wrap');
+                if (teamWrap) teamWrap.style.display = teacherDemo ? 'none' : 'flex';
+                const demoPill = document.getElementById('stage-demo-mode-pill');
+                if (demoPill) demoPill.style.display = teacherDemo ? 'inline-flex' : 'none';
 
                 const teamSel = document.getElementById('sel-stage-team');
                 teamSel.innerHTML = state.teams.map(t => `<option value="${t.id}" ${t.id === st.teamId ? 'selected' : ''}>${t.name}</option>`).join('');
-                teamSel.disabled = isTeamStationMode() || (st.status !== 'open' || st.hasSubmission);
+                teamSel.disabled = stationMode || teacherDemo || (st.status !== 'open' || st.hasSubmission);
 
                 const stuSel = document.getElementById('sel-stage-student');
+                const gachaBtn = document.getElementById('btn-stage-gacha');
                 populateAllStudentSelects();
-                stuSel.value = st.student || '';
-                stuSel.disabled = (st.status === 'done');
+                if (teacherDemo) {
+                    stuSel.innerHTML = '<option value="">👨‍🏫 Giáo viên Demo (Ở máy Tổ, HS chọn tên mình)</option>';
+                    stuSel.value = '';
+                    stuSel.disabled = true;
+                    if (gachaBtn) gachaBtn.style.display = 'none';
+                } else {
+                    stuSel.value = st.student || '';
+                    stuSel.disabled = (st.status === 'done');
+                    if (gachaBtn) gachaBtn.style.display = '';
+                }
 
-                document.getElementById('ap-header-label').textContent = `🎯 CHẶNG ${meta.stageNo} (${assignedTeam ? assignedTeam.name : ''})`;
-                document.getElementById('ap-reward-badge').textContent = `+${meta.points} Xu`;
+                document.getElementById('ap-header-label').textContent = teacherDemo
+                    ? `🎯 DEMO CHẶNG ${meta.stageNo}: ${meta.shortTitle}`
+                    : `🎯 CHẶNG ${meta.stageNo} (${assignedTeam ? assignedTeam.name : ''})`;
+                document.getElementById('ap-reward-badge').textContent = teacherDemo
+                    ? `👁️ Demo · Mức HS: +${meta.points} Xu`
+                    : `+${meta.points} Xu`;
 
                 document.getElementById('ap-state-open').style.display = (st.status === 'open') ? 'flex' : 'none';
                 document.getElementById('ap-state-submitted').style.display = (st.status === 'submitted') ? 'flex' : 'none';
@@ -2323,7 +2385,7 @@
                             dzIcon.textContent = '📎';
                             dzText.textContent = `Đã nộp: ${st.submittedFileName || 'tep.pptx'}`;
                             dzSub.textContent = 'Kéo thả hoặc bấm để đổi tệp khác';
-                            tvBtn.style.display = isTeamStationMode() ? 'none' : 'block';
+                            tvBtn.style.display = stationMode ? 'none' : 'block';
                         }
                     } else {
                         dz.classList.remove('has-file');
@@ -2332,7 +2394,7 @@
                         dzSub.textContent = meta.pageNo === 4
                             ? 'Bấm File → Save, kéo tệp nộp rồi bấm X thoát'
                             : 'Bấm Ctrl + S trong PowerPoint rồi nộp vào đây';
-                        tvBtn.style.display = isTeamStationMode() ? 'none' : 'block';
+                        tvBtn.style.display = stationMode ? 'none' : 'block';
                     }
 
                     const others = getOtherTeams(st.teamId);
@@ -2346,12 +2408,18 @@
                     const vBox = document.getElementById('ap-verdict-box');
                     vBox.className = `step-verdict-box ${pass ? 'pass' : 'fail'}`;
                     const vTitle = document.getElementById('ap-verdict-title');
-                    vTitle.textContent = pass ? `✅ ĐẠT TIÊU CHÍ (+${award} Xu)` : '❌ CHƯA ĐẠT TIÊU CHÍ (0 Xu)';
+                    if (teacherDemo) {
+                        vTitle.textContent = pass ? '✅ ĐẠT TIÊU CHÍ (Demo — Không cộng điểm tổ)' : '❌ CHƯA ĐẠT TIÊU CHÍ (Demo)';
+                    } else {
+                        vTitle.textContent = pass ? `✅ ĐẠT TIÊU CHÍ (+${award} Xu)` : '❌ CHƯA ĐẠT TIÊU CHÍ (0 Xu)';
+                    }
                     vTitle.style.color = pass ? '#6ee7b7' : '#fda4af';
                     const ovBtn = document.getElementById('btn-stage-override');
-                    if (ovBtn) ovBtn.style.display = isTeamStationMode() ? 'none' : '';
+                    if (ovBtn) ovBtn.style.display = stationMode ? 'none' : '';
                     document.getElementById('ap-verdict-msg').innerHTML = st.feedback || '';
-                    document.getElementById('btn-commit-stage').textContent = `🏆 CHỐT CHẶNG ${meta.stageNo} (+${award} Xu) ▶`;
+                    document.getElementById('btn-commit-stage').textContent = teacherDemo
+                        ? `✅ HOÀN TẤT DEMO CHẶNG ${meta.stageNo} ▶`
+                        : `🏆 CHỐT CHẶNG ${meta.stageNo} (+${award} Xu) ▶`;
                     renderRelayPeerSummaryBox(st);
                 }
 
@@ -2359,18 +2427,28 @@
                     const peerWinners = Object.values(st.peerResults || {}).filter(r => r && r.bonus > 0).map(r => `${r.teamName} (+${r.bonus} Xu)`);
                     const peerLine = peerWinners.length > 0 ? `<br><span style="color:#fde047;font-size:0.86rem;">👀 Chấm chéo đúng: ${peerWinners.join(', ')}</span>` : '';
                     const nextPending = state.relayStagesState.findIndex(s => s.status !== 'done');
-                    const teamDoneHint = (isTeamStationMode() && nextPending === -1)
+                    const teamDoneHint = (stationMode && nextPending === -1)
                         ? `<br><span style="color:#fde047;font-size:0.9rem;">👉 Đã xong cả 4 chặng! Bấm nút xanh <b>🚀 NỘP KẾT QUẢ VỀ GIÁO VIÊN</b> ở cột bên phải nhé!</span>`
                         : '';
-                    document.getElementById('ap-done-summary').innerHTML = `${st.finalPass ? '✅ ĐẠT' : '❌ CHƯA ĐẠT'} · 🛡️ <b>${assignedTeam ? assignedTeam.name : ''}</b> (${st.student || 'Đại diện tổ'})<br>Đã cộng: <b>+${st.awardedScore} Xu</b>${peerLine}${teamDoneHint}`;
+                    document.getElementById('ap-done-summary').innerHTML = teacherDemo
+                        ? `${st.finalPass ? '✅ ĐẠT' : '❌ CHƯA ĐẠT'} · 👨‍🏫 <b>Giáo viên Demo mẫu</b><br>Chế độ Demo: <b>Không cộng điểm vào các tổ</b> <span style="color:#cbd5e1;font-size:0.86rem;">(Khi Tổ làm đạt sẽ được +${meta.points} Xu)</span>`
+                        : `${st.finalPass ? '✅ ĐẠT' : '❌ CHƯA ĐẠT'} · 🛡️ <b>${assignedTeam ? assignedTeam.name : ''}</b> (${st.student || 'Đại diện tổ'})<br>Đã cộng: <b>+${st.awardedScore} Xu</b>${peerLine}${teamDoneHint}`;
+
+                    const retryDemoBtn = document.getElementById('btn-done-retry-demo');
+                    if (retryDemoBtn) retryDemoBtn.style.display = teacherDemo ? '' : 'none';
 
                     document.getElementById('btn-done-next-stage').textContent = nextPending !== -1
-                        ? `⏭ Sang Chặng ${QDATA.relayStages[nextPending].stageNo}: ${QDATA.relayStages[nextPending].shortTitle}`
-                        : (isTeamStationMode() ? '🚀 Nộp kết quả 4 chặng về Giáo viên ngay!' : '🎉 Hoàn thành 4 Chặng! Sang Mô Phỏng AI & Bắt Lỗi ▶');
+                        ? (teacherDemo
+                            ? `⏭ Sang Demo Chặng ${QDATA.relayStages[nextPending].stageNo}: ${QDATA.relayStages[nextPending].shortTitle}`
+                            : `⏭ Sang Chặng ${QDATA.relayStages[nextPending].stageNo}: ${QDATA.relayStages[nextPending].shortTitle}`)
+                        : (stationMode
+                            ? '🚀 Nộp kết quả 4 chặng về Giáo viên ngay!'
+                            : (teacherDemo ? '🎉 Xong Demo 4 Chặng! Sang Mô Phỏng AI & Bắt Lỗi ▶' : '🎉 Hoàn thành 4 Chặng! Sang Mô Phỏng AI & Bắt Lỗi ▶'));
                 }
             }
 
             function getOtherTeams(activeTeamId) {
+                if (isTeacherDemoMode() || isTeamStationMode()) return [];
                 return state.teams.filter(t => t.id !== activeTeamId);
             }
 
@@ -2417,7 +2495,9 @@
                 st.submittedFileName = '';
                 st.feedback = '✓ Giáo viên nghiệm thu trực tiếp thao tác trên PowerPoint thật.';
                 if (window.SFX) window.SFX.click();
-                window.showToast('📺 Đã chọn nghiệm thu trên TV! Các tổ chấm chéo rồi bấm Mở kết quả.', 'info');
+                window.showToast(isTeacherDemoMode()
+                    ? '📺 Đã chọn nghiệm thu mẫu trên TV! Bấm "Mở kết quả" để xem kết quả.'
+                    : '📺 Đã chọn nghiệm thu trên TV! Các tổ chấm chéo rồi bấm Mở kết quả.', 'info');
                 renderRelayArena();
                 saveState();
             };
@@ -2425,7 +2505,7 @@
             window.revealStageResult = function () {
                 const st = getCurrentStageState();
                 if (!st || st.status !== 'open') return;
-                if (!window.requireStudent('sel-stage-student', 'chấm chặng này')) return;
+                if (!isTeacherDemoMode() && !window.requireStudent('sel-stage-student', 'chấm chặng này')) return;
 
                 if (!st.hasSubmission) {
                     const dz = document.getElementById('relay-pptx-dropzone');
@@ -2535,6 +2615,7 @@
                 st.slidesPreview = [];
                 st.autoPass = null;
                 st.finalPass = null;
+                st.awardedScore = 0;
                 st.peerVotes = {};
                 st.peerResults = {};
                 st.status = 'open';
@@ -2546,6 +2627,20 @@
                 const st = getCurrentStageState();
                 const meta = getCurrentStageMeta();
                 if (!st || st.status !== 'submitted') return;
+
+                if (isTeacherDemoMode()) {
+                    st.student = '';
+                    st.awardedScore = 0;
+                    st.peerResults = {};
+                    st.status = 'done';
+                    if (window.SFX) window.SFX.click();
+                    window.showToast(`👁️ Đã hoàn tất Demo Chặng ${meta.stageNo} (Không cộng điểm vào các tổ)`, 'ok');
+                    renderTeamsSidebar();
+                    renderRelayArena();
+                    saveState();
+                    return;
+                }
+
                 if (!window.requireStudent('sel-stage-student', 'chốt chặng này')) return;
                 st.student = document.getElementById('sel-stage-student').value || st.student;
 
