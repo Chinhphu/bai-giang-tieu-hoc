@@ -328,6 +328,7 @@
                 'Họ và Tên': ev.name,
                 'Tổ': ev.teamName || '',
                 'Số Lượt Tham Gia': ev.turns,
+                'Hoạt Động Đã Tham Gia': ev.activities.length > 0 ? ev.activities.join(' | ') : 'Chưa phát sinh lượt',
                 'Xếp Loại TT27': ev.tt27,
                 'Nhận Xét SMAS': ev.smas
             }));

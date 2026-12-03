@@ -692,9 +692,168 @@
         return name;
     }
 
+    const LESSON_CONTEXT_MARKER = 'NGỮ CẢNH BÀI HỌC';
+
+    function cleanDomText(source, maxLen = 500) {
+        const raw = typeof source === 'string'
+            ? source
+            : (source && (source.innerText || source.textContent) ? (source.innerText || source.textContent) : '');
+        const normalized = String(raw || '').replace(/\s+/g, ' ').trim();
+        if (!normalized) return '';
+        if (maxLen > 0 && normalized.length > maxLen) {
+            return normalized.slice(0, maxLen - 3).trim() + '...';
+        }
+        return normalized;
+    }
+
+    function parseExportFileMeta(fileName) {
+        const name = String(fileName || '').trim();
+        const gradeMatch = name.match(/KetQua_TinHoc(\d+)/i);
+        const classMatch = name.match(/_Lop_([1-5][-_][A-Za-z0-9]+)/i);
+        const lessonMatch = name.match(/_Tiet_(\d+)/i);
+        const dateMatch = name.match(/_Ngay_(\d{4})-(\d{2})-(\d{2})_(\d{2})h(\d{2})p(\d{2})s/i);
+
+        const grade = gradeMatch ? gradeMatch[1] : (classMatch ? classMatch[1].charAt(0) : '');
+        const className = classMatch ? classMatch[1].replace(/[-_]/g, '/') : '';
+        const lessonNo = lessonMatch ? lessonMatch[1] : '';
+        let dateTimeStr = '';
+        if (dateMatch) {
+            dateTimeStr = `${dateMatch[3]}/${dateMatch[2]}/${dateMatch[1]} ${dateMatch[4]}:${dateMatch[5]}:${dateMatch[6]}`;
+        } else {
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            dateTimeStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        }
+        return { grade, className, lessonNo, dateTimeStr };
+    }
+
+    function collectLessonContext(fileName) {
+        const custom = (typeof window !== 'undefined' && window.LESSON_CONTEXT && typeof window.LESSON_CONTEXT === 'object')
+            ? window.LESSON_CONTEXT
+            : {};
+        const meta = parseExportFileMeta(fileName);
+        const docTitle = (typeof document !== 'undefined' && document.title) ? cleanDomText(document.title, 220) : '';
+
+        let nbTitle = '';
+        let nbContent = '';
+        let memoNotes = [];
+        let activities = [];
+
+        if (typeof document !== 'undefined') {
+            nbTitle = cleanDomText(document.querySelector('#notebook-slide-2 .nb-title, .notebook .nb-title, .nb-title'), 220);
+            nbContent = cleanDomText(document.querySelector('#notebook-slide-2 .nb-content, .notebook .nb-content, .nb-content'), 450);
+
+            const seenMemo = new Set();
+            document.querySelectorAll('.memo-card, .note-box, .knowledge-card').forEach(el => {
+                if (memoNotes.length >= 3) return;
+                const txt = cleanDomText(el, 220);
+                if (txt && txt !== nbContent && !seenMemo.has(txt)) {
+                    seenMemo.add(txt);
+                    memoNotes.push(txt);
+                }
+            });
+
+            const skipNavPattern = /^(xuất|lưu|làm mới|toàn màn hình|thu nhỏ|đóng|hướng dẫn|âm thanh|cài đặt|bắt đầu|quay lại|tiếp theo)$/i;
+            const seenAct = new Set();
+            document.querySelectorAll('nav button, .nav-item, .slide-nav button, .sidebar-nav button, [data-go], [data-slide]').forEach(el => {
+                const txt = cleanDomText(el, 60);
+                if (!txt || txt.length < 2 || skipNavPattern.test(txt)) return;
+                if (!seenAct.has(txt)) {
+                    seenAct.add(txt);
+                    activities.push(txt);
+                }
+            });
+        }
+
+        const lessonTitle = custom.title || nbTitle || docTitle || 'Bài giảng Tin học Tiểu học';
+        const gradeVal = custom.grade || meta.grade;
+        const classVal = custom.className || meta.className;
+        const lessonVal = custom.lessonNo || meta.lessonNo;
+        const knowledgeVal = custom.knowledge || nbContent || (memoNotes.length ? memoNotes.join(' | ') : '');
+        const activitiesVal = Array.isArray(custom.activities)
+            ? custom.activities.join(' | ')
+            : (custom.activities || activities.slice(0, 10).join(' | '));
+
+        const rows = [
+            { 'Thông Tin': 'Môn học', 'Nội Dung': 'Tin học Tiểu học (CTGDPT 2018)' },
+            { 'Thông Tin': 'Khối / Lớp', 'Nội Dung': [gradeVal ? `Khối ${gradeVal}` : '', classVal ? `Lớp ${classVal}` : ''].filter(Boolean).join(' - ') || 'Chưa xác định' },
+            { 'Thông Tin': 'Tiết học', 'Nội Dung': lessonVal ? `Tiết ${lessonVal}` : 'Chưa xác định' },
+            { 'Thông Tin': 'Tên bài học', 'Nội Dung': lessonTitle }
+        ];
+
+        if (docTitle && docTitle !== lessonTitle) {
+            rows.push({ 'Thông Tin': 'Tiêu đề bài giảng đầy đủ', 'Nội Dung': docTitle });
+        }
+        if (custom.topic) {
+            rows.push({ 'Thông Tin': 'Chủ đề / Mạch kiến thức', 'Nội Dung': cleanDomText(custom.topic, 300) });
+        }
+        if (custom.objectives) {
+            rows.push({ 'Thông Tin': 'Mục tiêu bài học', 'Nội Dung': cleanDomText(custom.objectives, 450) });
+        }
+        if (knowledgeVal) {
+            rows.push({ 'Thông Tin': 'Kiến thức trọng tâm (Ghi bài / Ghi nhớ)', 'Nội Dung': knowledgeVal });
+        }
+        if (nbContent && memoNotes.length > 0) {
+            rows.push({ 'Thông Tin': 'Điểm nhấn / Lưu ý thực hành', 'Nội Dung': memoNotes.join(' | ') });
+        }
+        if (activitiesVal) {
+            rows.push({ 'Thông Tin': 'Tiến trình / Các hoạt động trong tiết', 'Nội Dung': activitiesVal });
+        }
+
+        rows.push(
+            { 'Thông Tin': 'Ngày giờ dạy / xuất báo cáo', 'Nội Dung': meta.dateTimeStr },
+            { 'Thông Tin': 'Quy ước đánh giá & ký hiệu', 'Nội Dung': 'TT27: T = Hoàn thành tốt, H = Hoàn thành, C = Chưa hoàn thành, Chưa phát biểu = Chưa có lượt lên máy/phát biểu trong tiết (không phải vắng học). Xu = Điểm thi đua theo tổ. SMAS = Gợi ý nhận xét học bạ/sổ liên lạc.' },
+            { 'Thông Tin': 'Tên tệp báo cáo', 'Nội Dung': normalizeExportFileName(fileName) }
+        );
+
+        return rows;
+    }
+
+    function ensureCsvHasLessonContext(csvInput, fileName) {
+        const contextSection = {
+            title: `PHẦN 0: ${LESSON_CONTEXT_MARKER} & HƯỚNG DẪN ĐỌC BÁO CÁO`,
+            data: collectLessonContext(fileName)
+        };
+
+        if (typeof csvInput === 'string') {
+            const cleanRaw = csvInput.replace(/^\uFEFF/, '');
+            if (cleanRaw.includes(LESSON_CONTEXT_MARKER)) {
+                return cleanRaw;
+            }
+            return convertToCsv([contextSection]) + (cleanRaw ? '\r\n\r\n' + cleanRaw : '');
+        }
+
+        if (Array.isArray(csvInput)) {
+            const isMultiSection = csvInput.length > 0 && csvInput.every(item => {
+                if (Array.isArray(item) && item.length === 2 && typeof item[0] === 'string' && (Array.isArray(item[1]) || typeof item[1] === 'object')) return true;
+                if (item && typeof item === 'object' && (item.title || item.name || item.sheetName) && (item.data || item.rows)) return true;
+                return false;
+            });
+
+            if (isMultiSection) {
+                const alreadyHas = csvInput.some(sec => {
+                    const t = Array.isArray(sec) ? sec[0] : (sec.title || sec.name || sec.sheetName || '');
+                    return String(t).includes(LESSON_CONTEXT_MARKER);
+                });
+                const sections = alreadyHas ? csvInput : [contextSection, ...csvInput];
+                return convertToCsv(sections);
+            }
+
+            if (csvInput.length > 0) {
+                return convertToCsv([
+                    contextSection,
+                    { title: 'KẾT QUẢ CHI TIẾT TIẾT HỌC', data: csvInput }
+                ]);
+            }
+            return convertToCsv([contextSection]);
+        }
+
+        return convertToCsv([contextSection]);
+    }
+
     function downloadCsv(csvContent, fileName) {
         const name = normalizeExportFileName(fileName);
-        const csv = (typeof csvContent === 'string') ? csvContent : convertToCsv(csvContent);
+        const csv = ensureCsvHasLessonContext(csvContent, name);
         const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -708,7 +867,7 @@
 
     async function uploadCsvToDrive(csvData, fileName) {
         const name = normalizeExportFileName(fileName);
-        const csv = (typeof csvData === 'string') ? csvData : convertToCsv(csvData);
+        const csv = ensureCsvHasLessonContext(csvData, name);
 
         const showMsg = (msg, type = 'info') => {
             const bg = (type === 'ok' || type === 'success') ? '#16a34a' :
@@ -764,6 +923,8 @@
         escapeCsv,
         tableToCsv,
         convertToCsv,
+        collectLessonContext,
+        ensureLessonContext: ensureCsvHasLessonContext,
         download: downloadCsv,
         uploadToDrive: uploadCsvToDrive,
         calculateRankings: window.calculateRankings
