@@ -332,7 +332,9 @@ function handleSetActiveRoom(data) {
     updatedAt: now.toISOString()
   };
 
-  PropertiesService.getScriptProperties().setProperty('TEAM_HUB_ACTIVE_ROOM', JSON.stringify(room));
+  var roomJson = JSON.stringify(room);
+  PropertiesService.getScriptProperties().setProperty('TEAM_HUB_ACTIVE_ROOM', roomJson);
+  try { CacheService.getScriptCache().put('TEAM_HUB_ACTIVE_ROOM', roomJson, 21600); } catch (_) {}
   return createJsonResponse({
     status: 'success',
     message: 'Đã mở cổng vào tiết học cho học sinh!',
@@ -341,7 +343,14 @@ function handleSetActiveRoom(data) {
 }
 
 function handleGetActiveRoom() {
-  var raw = PropertiesService.getScriptProperties().getProperty('TEAM_HUB_ACTIVE_ROOM');
+  var raw = null;
+  try { raw = CacheService.getScriptCache().get('TEAM_HUB_ACTIVE_ROOM'); } catch (_) {}
+  if (!raw) {
+    raw = PropertiesService.getScriptProperties().getProperty('TEAM_HUB_ACTIVE_ROOM');
+    if (raw) {
+      try { CacheService.getScriptCache().put('TEAM_HUB_ACTIVE_ROOM', raw, 21600); } catch (_) {}
+    }
+  }
   var room = safeJsonParse(raw, null);
   return createJsonResponse({
     status: 'success',

@@ -187,6 +187,7 @@
 
             let activeRoom = null;
             let pollTimer = null;
+            let pollCount = 0;
 
             function esc(s) {
                 return String(s == null ? '' : s)
@@ -263,6 +264,7 @@
 
                     if (room && room.lessonPath) {
                         activeRoom = room;
+                        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
                         const isToday = room.date === getTodayIso();
                         const classText = room.classId ? `Lớp ${String(room.classId).replace('_', '/')}` : '';
                         box.className = 'room-box';
@@ -304,11 +306,17 @@
             }
 
             window.refreshRoomNow = function () {
+                pollCount = 0;
                 loadActiveRoom(false);
             };
 
             loadActiveRoom(false);
-            pollTimer = setInterval(() => loadActiveRoom(true), 8000);
+            pollTimer = setInterval(() => {
+                if (document.hidden) return;
+                pollCount++;
+                if (pollCount > 25) { clearInterval(pollTimer); pollTimer = null; return; }
+                loadActiveRoom(true);
+            }, 8000);
         })();
     </script>
 </body>

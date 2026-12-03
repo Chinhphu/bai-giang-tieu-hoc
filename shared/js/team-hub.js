@@ -1459,7 +1459,7 @@
 
         if (hubState.pollTimer) clearInterval(hubState.pollTimer);
         hubState.pollTimer = setInterval(() => {
-            if (getGasUrl()) fetchLiveSubmissions(true);
+            if (!document.hidden && getGasUrl()) fetchLiveSubmissions(true);
         }, 12000);
     }
 
