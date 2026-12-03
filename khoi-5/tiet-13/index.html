@@ -1197,8 +1197,16 @@
                             <div class="sgk-badge" style="margin-bottom:4px;">📖 Nhiệm vụ 1 & 2 SGK • 1 tệp TreEmHomNay.docx duy nhất</div>
                             <h2 class="slide-title" style="margin:0;">🔨 Sàn Đấu Giá Hợp Đồng Word & Góp Vốn Cổ Đông</h2>
                         </div>
-                        <div id="contractProgressBadge" style="background:#eff6ff;border:2px solid #93c5fd;color:#1d4ed8;font-weight:900;font-size:0.96rem;padding:7px 14px;border-radius:999px;">
-                            Đã xong: 0/4 Hợp đồng
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <span id="slide3DemoPill" style="display:none;font-size:0.86rem;font-weight:900;background:#e0f2fe;color:#075985;border:2px solid #38bdf8;padding:5px 12px;border-radius:999px;">
+                                👁️ Chế độ GV Demo (Không cộng điểm tổ)
+                            </span>
+                            <button id="btnResetTeacherDemo" type="button" class="btn-prep" style="display:none;background:#e2e8f0;color:#0f172a;border-color:#94a3b8;" onclick="resetTeacherDemo()" title="Làm mới các Hợp đồng Demo (giữ nguyên điểm các tổ)">
+                                🔄 Làm lại Demo
+                            </button>
+                            <div id="contractProgressBadge" style="background:#eff6ff;border:2px solid #93c5fd;color:#1d4ed8;font-weight:900;font-size:0.96rem;padding:7px 14px;border-radius:999px;">
+                                Đã xong: 0/4 Hợp đồng
+                            </div>
                         </div>
                     </div>
 
@@ -1480,12 +1488,19 @@
                 return getTeamHubRole() === 'team';
             }
 
+            function isTeacherDemoMode() {
+                return getTeamHubRole() === 'teacher';
+            }
+
             function buildStorageKey(classId) {
                 const safeCls = String(classId || '5_1').replace(/[^a-zA-Z0-9_-]/g, '-');
                 if (isTeamStationMode() && window.TeamHub) {
                     const prof = window.TeamHub.getStationProfile();
                     const safeSt = String(prof.stationName || 'team').replace(/[^a-zA-Z0-9_-]/g, '-');
                     return `bgtieu_hoc_k5_tiet_13_auction_${safeCls}_station_${safeSt}_state`;
+                }
+                if (isTeacherDemoMode()) {
+                    return `bgtieu_hoc_k5_tiet_13_auction_${safeCls}_teacher_state`;
                 }
                 return `bgtieu_hoc_k5_tiet_13_auction_${safeCls}_state`;
             }
@@ -1824,7 +1839,7 @@
             };
 
             window.changeTeamCount = function (delta) {
-                const hasActiveContract = Object.values(state.contractStates).some(cs => cs.phase !== 'bid');
+                const hasActiveContract = !isTeacherDemoMode() && Object.values(state.contractStates).some(cs => cs.phase !== 'bid');
                 if (hasActiveContract) {
                     notify('⚠️ Đã có Hợp đồng bắt đầu đấu thầu/thi công, không thể thêm hoặc bớt tổ giữa chừng!', 'warn');
                     return;
@@ -2262,12 +2277,42 @@
                 saveState();
             };
 
+            window.retryDemoContract = function (contractId) {
+                const c = getContracts().find(x => x.id === contractId);
+                if (!c) return;
+                const cs = ensureContractState(c);
+                cs.phase = 'work';
+                cs.gradeResult = null;
+                cs.rescueResult = null;
+                cs.settlementNotes = [];
+                renderAuctionSlide();
+                saveState();
+            };
+
+            window.resetTeacherDemo = function () {
+                if (!isTeacherDemoMode()) return;
+                state.contractStates = {};
+                state.activeContractIdx = 0;
+                state.wheelResults = {};
+                state.wheelDrafts = {};
+                renderAuctionSlide();
+                if (state.currentSlide === 4) renderWheelSlide();
+                saveState();
+                notify('🔄 Đã làm mới Demo (điểm các tổ giữ nguyên)!', 'info');
+            };
+
             function renderAuctionSlide() {
                 const contracts = getContracts();
                 if (state.activeContractIdx >= contracts.length) state.activeContractIdx = 0;
                 const stationMode = isTeamStationMode();
+                const teacherDemo = isTeacherDemoMode();
 
-                if (stationMode) {
+                const demoPillEl = document.getElementById('slide3DemoPill');
+                if (demoPillEl) demoPillEl.style.display = teacherDemo ? 'inline-flex' : 'none';
+                const resetDemoBtn = document.getElementById('btnResetTeacherDemo');
+                if (resetDemoBtn) resetDemoBtn.style.display = teacherDemo ? 'inline-block' : 'none';
+
+                if (stationMode || teacherDemo) {
                     contracts.forEach(c => {
                         const itemCs = ensureContractState(c);
                         if (itemCs.phase === 'bid' || itemCs.phase === 'shareholder' || itemCs.phase === 'rescue') {
@@ -2280,9 +2325,11 @@
                 }
 
                 const doneCount = contracts.filter(c => ensureContractState(c).phase === 'done').length;
-                document.getElementById('contractProgressBadge').textContent = stationMode
-                    ? `Đã hoàn thành: ${doneCount}/${contracts.length} Hợp đồng`
-                    : `Đã hoàn thành: ${doneCount}/${contracts.length} Hợp đồng (${state.teams.length} tổ)`;
+                document.getElementById('contractProgressBadge').textContent = teacherDemo
+                    ? `Đã demo: ${doneCount}/${contracts.length} Hợp đồng`
+                    : (stationMode
+                        ? `Đã hoàn thành: ${doneCount}/${contracts.length} Hợp đồng`
+                        : `Đã hoàn thành: ${doneCount}/${contracts.length} Hợp đồng (${state.teams.length} tổ)`);
 
                 // Tabs
                 document.getElementById('contractTabs').innerHTML = contracts.map((c, idx) => {
@@ -2299,12 +2346,18 @@
                 const cs = ensureContractState(contract);
 
                 // Left box: Contract Brief & Checklist
-                const noteHtml = stationMode
-                    ? `💡 <b>Hướng dẫn Tổ thực hành:</b><br>• Tải <b>TreEmHomNay.docx</b> & ảnh mẫu ở trên về máy.<br>• Chọn đúng tên bạn làm Hợp đồng này, làm xong nhấn <b>Ctrl + S</b> rồi kéo thả tệp nộp ở khung bên phải (nếu chưa đạt cứ sửa lại và nộp tiếp).`
-                    : `💡 <b>Luật Tiền Cọc & Cổ Đông:</b><br>• Chủ Thầu nộp <b>TreEmHomNay.docx</b> ĐẠT → giữ nguyên tiền cọc + ăn trọn <b>+${contract.reward} Xu</b>. RỚT → <b>mất sạch tiền cọc</b>!<br>• Cổ đông góp <b>${SHAREHOLDER_STAKE} Xu</b>: Chủ Thầu Đạt → lời <b>+${SHAREHOLDER_STAKE} Xu</b>; Rớt → mất <b>-${SHAREHOLDER_STAKE} Xu</b>.`;
+                const noteHtml = teacherDemo
+                    ? `👁️ <b>Chế độ Giáo Viên Demo:</b><br>• Tải <b>TreEmHomNay.docx</b> & ảnh mẫu ở trên để thao tác mẫu trực tiếp trên Word cho cả lớp quan sát.<br>• Kéo thả tệp vào khung bên phải để chạy thử chấm XML (<b>không cộng/trừ điểm các tổ</b>).`
+                    : (stationMode
+                        ? `💡 <b>Hướng dẫn Tổ thực hành:</b><br>• Tải <b>TreEmHomNay.docx</b> & ảnh mẫu ở trên về máy.<br>• Chọn đúng tên bạn làm Hợp đồng này, làm xong nhấn <b>Ctrl + S</b> rồi kéo thả tệp nộp ở khung bên phải (nếu chưa đạt cứ sửa lại và nộp tiếp).`
+                        : `💡 <b>Luật Tiền Cọc & Cổ Đông:</b><br>• Chủ Thầu nộp <b>TreEmHomNay.docx</b> ĐẠT → giữ nguyên tiền cọc + ăn trọn <b>+${contract.reward} Xu</b>. RỚT → <b>mất sạch tiền cọc</b>!<br>• Cổ đông góp <b>${SHAREHOLDER_STAKE} Xu</b>: Chủ Thầu Đạt → lời <b>+${SHAREHOLDER_STAKE} Xu</b>; Rớt → mất <b>-${SHAREHOLDER_STAKE} Xu</b>.`);
+
+                const rewardPillHtml = teacherDemo
+                    ? `<div class="reward-pill" style="background:#e0f2fe;border-color:#38bdf8;color:#075985;">👁️ Demo · Mức HS: +${contract.reward} Xu</div>`
+                    : `<div class="reward-pill">🏆 Điểm thưởng: +${contract.reward} Xu</div>`;
 
                 document.getElementById('contractBriefBox').innerHTML = `
-                    <div class="reward-pill">🏆 Điểm thưởng: +${contract.reward} Xu</div>
+                    ${rewardPillHtml}
                     <div style="font-size:1.12rem;font-weight:900;color:#0f172a;margin-bottom:6px;">${contract.title}</div>
                     <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
                         ${contract.badges.map(b => `<span style="background:#e0f2fe;color:#0369a1;padding:2px 9px;border-radius:999px;font-size:0.78rem;font-weight:900;">${b}</span>`).join('')}
@@ -2596,6 +2649,44 @@
             };
 
             function renderWorkPhaseHtml(contract, cs) {
+                if (isTeacherDemoMode()) {
+                    const failNotice = (cs.gradeResult && !cs.gradeResult.pass)
+                        ? `<div style="margin-bottom:10px;">
+                               <div style="font-weight:900;color:#b91c1c;margin-bottom:6px;">⚠️ Demo vừa chấm: ${cs.gradeResult.passedCount}/${cs.gradeResult.totalCount} tiêu chí đạt — xem mục ❌ bên dưới để hướng dẫn HS sửa!</div>
+                               ${renderGradeDetailsHtml(cs.gradeResult)}
+                           </div>`
+                        : '';
+                    return `
+                        <div class="phase-header">
+                            <div class="phase-title">👁️ Demo Thực Hành & Chấm XML (Hợp Đồng ${contract.number})</div>
+                            <span style="background:#e0f2fe;border:1.5px solid #38bdf8;color:#075985;padding:4px 12px;border-radius:999px;font-weight:900;font-size:0.86rem;">
+                                Không cộng điểm tổ
+                            </span>
+                        </div>
+
+                        <div class="student-bar" style="margin-bottom:12px;">
+                            <span class="student-bar-label">👤 Người thực hiện:</span>
+                            <select class="student-select" disabled>
+                                <option value="">👨‍🏫 Giáo viên Demo (Ở máy Tổ, HS chọn tên mình)</option>
+                            </select>
+                        </div>
+
+                        ${failNotice}
+
+                        <div class="dropzone-box" id="docxDropzone">
+                            <div style="font-size:2.4rem;line-height:1;margin-bottom:6px;">📂</div>
+                            <div style="font-size:1.14rem;font-weight:900;color:#1e3a8a;">Kéo thả hoặc bấm chọn file <u>TreEmHomNay.docx</u> để Demo chấm tự động</div>
+                            <div style="font-size:0.9rem;font-weight:700;color:#475569;margin-top:4px;">Làm mẫu trên Word → nhấn <b>Ctrl + S</b> → kéo thả vào đây để minh họa kết quả XML cho cả lớp!</div>
+                        </div>
+
+                        <div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1.5px dashed #cbd5e1;">
+                            <span style="font-size:0.82rem;font-weight:800;color:#64748b;">Demo nhanh không cần tệp:</span>
+                            <button type="button" class="btn-prep primary" onclick="manualGradeContract('${contract.id}', true, false)">✅ Demo Đạt</button>
+                            <button type="button" class="btn-prep" style="border-color:#ef4444;color:#b91c1c;" onclick="manualGradeContract('${contract.id}', false, false)">❌ Demo Chưa đạt</button>
+                        </div>
+                    `;
+                }
+
                 if (isTeamStationMode()) {
                     const failNotice = (cs.gradeResult && !cs.gradeResult.pass)
                         ? `<div style="margin-bottom:10px;">
@@ -2796,6 +2887,25 @@
             function applyContractGradeResult(contract, result, isRescue) {
                 const cs = ensureContractState(contract);
 
+                if (isTeacherDemoMode()) {
+                    cs.gradeResult = result;
+                    if (result.pass) {
+                        cs.settlementNotes = ['✅ Đạt 100% tiêu chí XML! (Chế độ GV Demo — <b>Không cộng điểm tổ</b>)'];
+                        cs.phase = 'done';
+                        if (window.SFX) window.SFX.correct();
+                        if (window.confetti) window.confetti({ particleCount: 55, spread: 75 });
+                        notify(`👁️ Demo Hợp đồng ${contract.number} ĐẠT 100% (Không cộng điểm tổ)!`, 'ok', 3200);
+                    } else {
+                        cs.phase = 'work';
+                        if (window.SFX) window.SFX.wrong();
+                        notify(`👁️ Demo: Mới đạt ${result.passedCount}/${result.totalCount} tiêu chí (Không trừ điểm tổ).`, 'warn', 3600);
+                    }
+                    renderTeamsSidebar();
+                    renderAuctionSlide();
+                    saveState();
+                    return;
+                }
+
                 if (isTeamStationMode()) {
                     cs.gradeResult = result;
                     const team = state.teams[0];
@@ -2984,21 +3094,31 @@
                 const finalRes = cs.rescueResult || cs.gradeResult;
                 const hasNext = state.activeContractIdx < contracts.length - 1;
                 const stationMode = isTeamStationMode();
+                const teacherDemo = isTeacherDemoMode();
                 const allContractsDone = contracts.every(c => ensureContractState(c).phase === 'done');
                 const actionBtnHtml = hasNext
                     ? `<button type="button" class="btn-nav-step blue" onclick="selectContract(${state.activeContractIdx + 1})">Mở Hợp Đồng ${contract.number + 1} ▶</button>`
                     : (stationMode
                         ? `<button type="button" class="btn-nav-step" style="background:#16a34a;box-shadow:0 4px 0 #15803d;" onclick="if(window.TeamHub)window.TeamHub.submitWork()">🚀 Nộp kết quả về Giáo viên ngay!</button>`
-                        : `<button type="button" class="btn-nav-step gold" onclick="goSlide(4)">🎉 Xong toàn bộ bài Word! Sang Vòng Quay ▶</button>`);
+                        : (teacherDemo
+                            ? `<button type="button" class="btn-nav-step gold" onclick="goSlide(4)">🎉 Xong Demo Word! Sang Vòng Quay ▶</button>`
+                            : `<button type="button" class="btn-nav-step gold" onclick="goSlide(4)">🎉 Xong toàn bộ bài Word! Sang Vòng Quay ▶</button>`));
+                const retryDemoBtnHtml = teacherDemo
+                    ? `<button type="button" class="btn-nav-step secondary" onclick="retryDemoContract('${contract.id}')">🔄 Demo lại HĐ này</button>`
+                    : '';
                 const doneHint = (stationMode && allContractsDone)
                     ? `<div style="margin-top:8px;color:#166534;font-weight:900;">👉 Đã xong hết các Hợp đồng! Bấm nút xanh để nộp kết quả về Giáo viên nhé!</div>`
                     : '';
+                const doneTitle = teacherDemo
+                    ? `✅ Đã Demo Hợp Đồng ${contract.number}!`
+                    : `✅ Hợp Đồng ${contract.number} Đã Hoàn Thành Chuẩn!`;
+                const doneBadge = teacherDemo
+                    ? `<span style="background:#e0f2fe;color:#075985;padding:4px 12px;border-radius:999px;font-weight:900;font-size:0.88rem;">👁️ Demo · Không cộng điểm</span>`
+                    : `<span style="background:#dcfce7;color:#14532d;padding:4px 12px;border-radius:999px;font-weight:900;font-size:0.88rem;">100% Tiêu chí XML</span>`;
                 return `
                     <div class="phase-header">
-                        <div class="phase-title" style="color:#15803d;">✅ Hợp Đồng ${contract.number} Đã Hoàn Thành Chuẩn!</div>
-                        <span style="background:#dcfce7;color:#14532d;padding:4px 12px;border-radius:999px;font-weight:900;font-size:0.88rem;">
-                            100% Tiêu chí XML
-                        </span>
+                        <div class="phase-title" style="color:#15803d;">${doneTitle}</div>
+                        ${doneBadge}
                     </div>
 
                     ${renderGradeDetailsHtml(finalRes)}
@@ -3008,7 +3128,8 @@
                         ${doneHint}
                     </div>
 
-                    <div style="display:flex;justify-content:flex-end;gap:10px;">
+                    <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+                        ${retryDemoBtnHtml}
                         ${actionBtnHtml}
                     </div>
                 `;
@@ -3016,6 +3137,7 @@
 
             /* ================= SLIDE 4: VÒNG QUAY CƯỢC & CHỌN ĐÁP ÁN ĐỒNG LOẠT ================= */
             function renderWheelSlide() {
+                const teacherDemo = isTeacherDemoMode();
                 document.getElementById('wheelNumberGrid').innerHTML = QDATA.luckyWheelQuestions.map((q, idx) => {
                     const res = state.wheelResults[q.id];
                     let cls = 'wheel-box-btn';
@@ -3033,12 +3155,38 @@
 
                 const rowsHtml = state.teams.map((t, tIdx) => {
                     const d = draft[tIdx] || { bet: 100, ansIdx: null };
-                    if (!isSettled && d.bet > t.score) {
+                    if (teacherDemo) {
+                        d.bet = 0;
+                    } else if (!isSettled && d.bet > t.score) {
                         const validBets = betChoices.filter(amt => amt <= t.score);
                         d.bet = validBets.length ? validBets[validBets.length - 1] : 0;
                     }
                     const outcome = isSettled ? res.teamOutcomes[tIdx] : null;
                     const rowCls = outcome ? (outcome.ansIdx === null ? '' : (outcome.correct ? 'win' : 'lose')) : '';
+
+                    const betGroupHtml = teacherDemo
+                        ? `<div class="pill-group"><span style="font-size:0.82rem;font-weight:800;color:#075985;background:#e0f2fe;padding:4px 10px;border-radius:8px;">👁️ Demo (0 Xu)</span></div>`
+                        : `<div class="pill-group">
+                                <span style="font-size:0.84rem;font-weight:800;color:#475569;">Cược:</span>
+                                ${betChoices.map(amt => {
+                                    const active = (outcome ? outcome.bet : d.bet) === amt;
+                                    const disabled = isSettled || (amt > t.score);
+                                    return `<button type="button" class="pill-btn ${active ? 'selected-bet' : ''}" ${disabled ? 'disabled' : ''}
+                                        onclick="setWheelTeamBet('${curQ.id}', ${tIdx}, ${amt})">${amt}</button>`;
+                                }).join('')}
+                            </div>`;
+
+                    const outcomeHtml = outcome
+                        ? (outcome.ansIdx === null
+                            ? '<span style="color:#64748b;">➖ Bỏ qua</span>'
+                            : (teacherDemo
+                                ? (outcome.correct
+                                    ? '<span style="color:#15803d;">✅ Đúng (Demo)</span>'
+                                    : '<span style="color:#dc2626;">❌ Sai (Demo)</span>')
+                                : (outcome.correct
+                                    ? `<span style="color:#15803d;">✅ +${outcome.delta} Xu</span>`
+                                    : `<span style="color:#dc2626;">❌ ${outcome.delta} Xu</span>`)))
+                        : '<span style="color:#94a3b8;">Chờ chốt...</span>';
 
                     return `
                         <div class="sim-bet-row ${rowCls}">
@@ -3047,15 +3195,7 @@
                                 <div style="font-size:0.84rem;font-weight:800;color:#64748b;">Hiện có: <b style="color:#b45309;">${t.score} Xu</b></div>
                             </div>
 
-                            <div class="pill-group">
-                                <span style="font-size:0.84rem;font-weight:800;color:#475569;">Cược:</span>
-                                ${betChoices.map(amt => {
-                                    const active = (outcome ? outcome.bet : d.bet) === amt;
-                                    const disabled = isSettled || (amt > t.score);
-                                    return `<button type="button" class="pill-btn ${active ? 'selected-bet' : ''}" ${disabled ? 'disabled' : ''}
-                                        onclick="setWheelTeamBet('${curQ.id}', ${tIdx}, ${amt})">${amt}</button>`;
-                                }).join('')}
-                            </div>
+                            ${betGroupHtml}
 
                             <div class="pill-group">
                                 <span style="font-size:0.84rem;font-weight:800;color:#475569;">Chọn:</span>
@@ -3067,19 +3207,20 @@
                             </div>
 
                             <div style="min-width:110px;text-align:right;font-weight:900;font-size:0.96rem;">
-                                ${outcome
-                                    ? (outcome.ansIdx === null
-                                        ? '<span style="color:#64748b;">➖ Bỏ qua</span>'
-                                        : (outcome.correct
-                                            ? `<span style="color:#15803d;">✅ +${outcome.delta} Xu</span>`
-                                            : `<span style="color:#dc2626;">❌ ${outcome.delta} Xu</span>`))
-                                    : '<span style="color:#94a3b8;">Chờ chốt...</span>'}
+                                ${outcomeHtml}
                             </div>
                         </div>`;
                 }).join('');
 
+                const demoBannerHtml = teacherDemo
+                    ? `<div style="background:#e0f2fe;border:1.5px solid #38bdf8;color:#075985;padding:8px 12px;border-radius:11px;font-size:0.9rem;font-weight:800;margin-bottom:10px;">
+                           👁️ <b>Chế độ GV Demo:</b> Không cộng/trừ điểm các tổ. Thầy/Cô có thể chọn thử đáp án hoặc bấm thẳng nút mở đáp án bên dưới.
+                       </div>`
+                    : '';
+
                 document.getElementById('wheelQuestionStage').innerHTML = `
                     <div style="background:#f8fafc;border:2.5px solid #cbd5e1;border-radius:18px;padding:18px 20px;">
+                        ${demoBannerHtml}
                         <div style="font-size:1.25rem;font-weight:900;color:#0f172a;margin-bottom:12px;">${curQ.question}</div>
                         <div class="quiz-grid-2">
                             ${curQ.options.map((opt, oIdx) => `
@@ -3095,7 +3236,7 @@
 
                         ${!isSettled
                             ? `<div style="display:flex;justify-content:flex-end;margin-top:14px;">
-                                   <button type="button" class="btn-nav-step blue" onclick="settleWheelQuestion('${curQ.id}')">🔒 Chốt & Chấm Điểm Đồng Loạt</button>
+                                   <button type="button" class="btn-nav-step blue" onclick="settleWheelQuestion('${curQ.id}')">${teacherDemo ? '🔓 Mở Đáp Án Demo (Không tính điểm)' : '🔒 Chốt & Chấm Điểm Đồng Loạt'}</button>
                                </div>`
                             : `<div style="margin-top:12px;background:#dcfce7;border:2px solid #22c55e;color:#14532d;padding:12px 16px;border-radius:14px;font-weight:800;">
                                    💡 <b>Giải thích:</b> ${curQ.explain}
@@ -3159,6 +3300,27 @@
                 if (!q || (state.wheelResults[qId] && state.wheelResults[qId].settled)) return;
 
                 const draft = ensureWheelDraft(qId);
+                const teacherDemo = isTeacherDemoMode();
+
+                if (teacherDemo) {
+                    const teamOutcomes = {};
+                    state.teams.forEach((_, idx) => {
+                        const d = draft[idx] || { bet: 0, ansIdx: null };
+                        if (d.ansIdx === null) {
+                            teamOutcomes[idx] = { bet: 0, ansIdx: null, correct: false, delta: 0 };
+                            return;
+                        }
+                        teamOutcomes[idx] = { bet: 0, ansIdx: d.ansIdx, correct: d.ansIdx === q.correctIdx, delta: 0 };
+                    });
+                    state.wheelResults[qId] = { settled: true, isDemo: true, teamOutcomes };
+                    if (window.SFX) window.SFX.correct();
+                    notify('👁️ Đã mở đáp án Demo (Không cộng/trừ điểm các tổ)!', 'info');
+                    renderTeamsSidebar();
+                    renderWheelSlide();
+                    saveState();
+                    return;
+                }
+
                 const anyPicked = state.teams.some((_, idx) => draft[idx] && draft[idx].ansIdx !== null);
                 if (!anyPicked) {
                     notify('⚠️ Hãy bấm chọn đáp án A/B/C/D cho ít nhất 1 tổ trước khi chốt!', 'warn');
