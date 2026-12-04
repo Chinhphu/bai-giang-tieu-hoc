@@ -330,6 +330,7 @@
             save,
             load,
             restore,
+            tryAutoRestore: restore,
             clear
         };
     };
@@ -345,7 +346,16 @@
      * @param {string} actionDesc - Tên hành động để hiển thị thông báo (ví dụ 'mở đáp án', 'ghi nhận đánh giá', 'bắt đầu quest')
      * @returns {boolean} true nếu hợp lệ, false nếu chưa chọn
      */
-    window.requireStudent = function (target, actionDesc = 'tiếp tục') {
+    window.requireStudent = function (target, actionDesc = 'tiếp tục', opts = {}) {
+        if (opts && opts.allowLabDemo && window.TeamHub && typeof window.TeamHub.isPracticeDemoActive === 'function' && window.TeamHub.isPracticeDemoActive()) {
+            return true;
+        }
+        if (window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team') {
+            const prof = typeof window.TeamHub.getStationProfile === 'function' ? window.TeamHub.getStationProfile() : null;
+            if (prof && Array.isArray(prof.members) && prof.members.length > 0) {
+                return true;
+            }
+        }
         let el = null;
         if (typeof target === 'string') {
             el = document.getElementById(`sel-${target}`) || document.getElementById(target);

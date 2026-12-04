@@ -2980,6 +2980,9 @@
         function isTeamStationMode() {
             return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
         }
+        function isTeacherPracticeDemo() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.isPracticeDemoActive === 'function' && window.TeamHub.isPracticeDemoActive());
+        }
         function syncK2T12Live(items, opts) {
             if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
             const bridge = {
@@ -3298,35 +3301,43 @@
             if (!container) return;
 
             const currentTeam = teams[activeTeamIndex] || teams[0];
+            const demoActive = isTeacherPracticeDemo();
 
             container.innerHTML = `
                 <div class="stage-ready-curtain">
-                    <div style="font-size: 4.8rem; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.15));">🛡️</div>
+                    <div style="font-size: 4.8rem; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.15));">${demoActive ? '👁️' : '🛡️'}</div>
                     <div style="font-size: 2.2rem; font-weight: 900; color: #0284c7; text-align: center;">
                         ĐẤU TRƯỜNG TIẾNG ANH - BÀI 7 (TIẾT 2)
                     </div>
-                    <div style="font-size: 1.45rem; font-weight: 800; color: #334155; text-align: center;">
-                        🎯 Lượt thi thuộc về: 
-                        <span id="curtainActiveTeamName" style="color: ${currentTeam.color}; font-weight: 900;">
-                            ${currentTeam.name.toUpperCase()}
-                        </span>
-                    </div>
+                    ${demoActive
+                        ? `<div style="background:#e0f2fe;border:2px solid #38bdf8;color:#075985;padding:10px 20px;border-radius:16px;font-size:1.15rem;font-weight:900;">
+                               👁️ Chế độ Giáo viên Làm mẫu trên TV (Không tính điểm ảo vào Tổ · Các máy HS tự làm tại hoc-sinh.html)
+                           </div>
+                           <button type="button" class="btn-start-hero" style="font-size:1.45rem;padding:16px 34px;" onclick="startCurrentTurn()">
+                               <span>▶</span> BẮT ĐẦU LÀM MẪU CHO CẢ LỚP XEM ❯
+                           </button>`
+                        : `<div style="font-size: 1.45rem; font-weight: 800; color: #334155; text-align: center;">
+                               🎯 Lượt thi thuộc về: 
+                               <span id="curtainActiveTeamName" style="color: ${currentTeam.color}; font-weight: 900;">
+                                   ${currentTeam.name.toUpperCase()}
+                               </span>
+                           </div>
 
-                    <div class="priority-pill-banner" id="curtainPriorityBanner"></div>
+                           <div class="priority-pill-banner" id="curtainPriorityBanner"></div>
 
-                    <div style="background: #ffffff; border: 2.5px solid #cbd5e1; border-radius: 20px; padding: 18px 26px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; max-width: 580px; width: 100%; box-shadow: var(--shadow-sm);">
-                        <span style="font-size: 1.25rem; font-weight: 800; color: #334155;">👤 Chọn học sinh lên máy:</span>
-                        <select class="student-select-box" id="curtainStudentSelect" onchange="onStudentSelect(this.value)" style="flex: 1; min-width: 220px;">
-                            ${buildStudentOptionsHtml(activeStudentName, '-- Mời bạn đại diện lên máy --')}
-                        </select>
-                        <button type="button" class="btn-gacha-dice" onclick="spinGachaStudent()" title="Bốc thăm ngẫu nhiên / Gọi tên">
-                            🎲
-                        </button>
-                    </div>
+                           <div style="background: #ffffff; border: 2.5px solid #cbd5e1; border-radius: 20px; padding: 18px 26px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; max-width: 580px; width: 100%; box-shadow: var(--shadow-sm);">
+                               <span style="font-size: 1.25rem; font-weight: 800; color: #334155;">👤 Chọn học sinh lên máy:</span>
+                               <select class="student-select-box" id="curtainStudentSelect" onchange="onStudentSelect(this.value)" style="flex: 1; min-width: 220px;">
+                                   ${buildStudentOptionsHtml(activeStudentName, '-- Mời bạn đại diện lên máy --')}
+                               </select>
+                               <button type="button" class="btn-gacha-dice" onclick="spinGachaStudent()" title="Bốc thăm ngẫu nhiên / Gọi tên">
+                                   🎲
+                               </button>
+                           </div>
 
-                    <button type="button" class="btn-start-hero" id="btnCurtainStartTurn" style="font-size: 1.55rem; padding: 16px 36px;" onclick="startCurrentTurn()">
-                        <span>▶</span> ${activeStudentName ? `BẠN <b>${activeStudentName.toUpperCase()}</b> BẮT ĐẦU LÀM BÀI ❯` : `BẮT ĐẦU LÀM BÀI ❯`}
-                    </button>
+                           <button type="button" class="btn-start-hero" id="btnCurtainStartTurn" style="font-size: 1.55rem; padding: 16px 36px;" onclick="startCurrentTurn()">
+                               <span>▶</span> ${activeStudentName ? `BẠN <b>${activeStudentName.toUpperCase()}</b> BẮT ĐẦU LÀM BÀI ❯` : `BẮT ĐẦU LÀM BÀI ❯`}
+                           </button>`}
                 </div>
             `;
 
@@ -3334,6 +3345,12 @@
         }
 
         function startCurrentTurn() {
+            if (isTeacherPracticeDemo()) {
+                isGameActive = true;
+                nextRandomQuestion(false);
+                showToast('👁️ Đang mở câu hỏi Làm mẫu cho cả lớp quan sát (Không cộng điểm vào Tổ)!');
+                return;
+            }
             if (!activeStudentName) {
                 showToast("⚠️ Vui lòng chọn học sinh đại diện lên máy (hoặc bấm 🎲 Gacha) trước khi bắt đầu!");
                 const sel = document.getElementById('studentSelectBox');
@@ -4007,6 +4024,12 @@
             playSuccessChime();
             launchConfetti();
 
+            if (isTeacherPracticeDemo()) {
+                showToast('👁️ Hoàn thành câu Làm mẫu! (Không cộng điểm vào Tổ)');
+                setTimeout(() => renderReadyCurtain(), 900);
+                return;
+            }
+
             const currentTeam = teams[activeTeamIndex];
             currentTeam.score += 100;
 
@@ -4677,7 +4700,9 @@
                     lessonTitle: 'Tin học 2 · Bài 7 (Tiết 2): Vui học Tiếng Anh',
                     classId: currentClass,
                     storagePrefix: STORAGE_PREFIX,
+                    hasStudentPage: true,
                     activityType: 'quiz',
+                    onDemoModeChanged: () => { if (currentSlide === 3 && !activeQuest) renderReadyCurtain(); },
                     studentShell: {
                         layout: 'full-focus',
                         hideSelectors: ['#slide-1', '#slide-4']
@@ -4713,7 +4738,8 @@
             if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
                 window.TeamHub.mountSetup({
                     lessonKey: LESSON_KEY,
-                    classSelectId: 'setupClassSel'
+                    classSelectId: 'setupClassSel',
+                    hasStudentPage: true
                 });
             }
         });

@@ -1544,6 +1544,9 @@
             }
 
             function isTeacherDemoMode() {
+                if (window.TeamHub && typeof window.TeamHub.isPracticeDemoActive === 'function') {
+                    return window.TeamHub.isPracticeDemoActive();
+                }
                 return getTeamHubRole() === 'teacher';
             }
 
@@ -1554,7 +1557,7 @@
                     const safeSt = String(prof.stationName || 'team').replace(/[^a-zA-Z0-9_-]/g, '-');
                     return `bgtieu_hoc_k4_tiet_13_v3_${safeCls}_station_${safeSt}_state`;
                 }
-                if (isTeacherDemoMode()) {
+                if (getTeamHubRole() === 'teacher') {
                     return `bgtieu_hoc_k4_tiet_13_v3_${safeCls}_teacher_state`;
                 }
                 return `bgtieu_hoc_k4_tiet_13_v3_${safeCls}_state`;
@@ -1655,7 +1658,8 @@
                     window.TeamHub.mountSetup({
                         lessonKey: 'K4_T13',
                         lessonTitle: QDATA.title || 'Tin học 4 - Bài 7 (Tiết 2)',
-                        storagePrefix: 'bgtieu_hoc_k4_tiet_13_'
+                        storagePrefix: 'bgtieu_hoc_k4_tiet_13_',
+                        hasStudentPage: true
                     });
                 }
                 initRelayDropzone();
@@ -2896,15 +2900,26 @@
             window.inspectAiSlide = function (promptId, slideNo) {
                 const key = `${promptId}_${slideNo}`;
                 if (state.aiChecked[key]) return;
-                if (!window.requireStudent('sel-ai-student', 'bắt lỗi sản phẩm AI')) return;
+                const demo = isTeacherDemoMode();
+                if (!demo && !window.requireStudent('sel-ai-student', 'bắt lỗi sản phẩm AI')) return;
 
                 const { prompt } = getAiTopicAndPrompt();
                 const sl = (prompt && prompt.id === promptId) ? prompt.slides.find(s => s.no === slideNo) : null;
                 if (!sl) return;
 
+                state.aiChecked[key] = true;
+                if (demo) {
+                    playSfx(sl.hasBug ? 'correct' : 'click');
+                    window.showToast(sl.hasBug
+                        ? `👁️ [Làm mẫu] Phát hiện lỗi AI ở Trang ${slideNo}! (Không cộng điểm tổ)`
+                        : `👁️ [Làm mẫu] Trang ${slideNo} hợp lý!`, sl.hasBug ? 'ok' : 'info');
+                    renderAiStudio();
+                    saveState();
+                    return;
+                }
+
                 const studentName = document.getElementById('sel-ai-student').value;
                 const team = state.teams[state.activeTeamIdx] || state.teams[0];
-                state.aiChecked[key] = true;
 
                 if (sl.hasBug) {
                     if (team) team.score += 100;
@@ -3080,7 +3095,9 @@
                     lessonTitle: QDATA.title || 'Tin học 4 - Bài 7 (Tiết 2)',
                     storagePrefix: 'bgtieu_hoc_k4_tiet_13_',
                     classId: state.classId,
+                    hasStudentPage: true,
                     activityType: 'office_file',
+                    onDemoModeChanged: () => renderAll(),
                     studentShell: {
                         layout: 'split-screen',
                         hideSelectors: ['#slide-1', '#slide-2', '#slide-5', '#slide-6', '#slide-7']

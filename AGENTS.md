@@ -472,31 +472,32 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
   * Cơ chế chuẩn áp dụng cho **100% các dạng hoạt động** (trắc nghiệm, ghép chuột, luyện gõ phím WPM/Telex, Visual Novel/tình huống, trò chơi tương tác, và thực hành Office `.docx`/`.pptx`):
     **Trình duyệt máy học sinh chấm cục bộ (`Local Grade`) → Tự động gửi JSON kết quả (`Auto-Sync`) về máy Giáo viên → Máy Giáo viên chiếu bảng Live chung cho cả lớp quan sát → Chỉ máy Giáo viên rà soát (Slide 6–7) và xuất CSV lên Google Drive.**
   * Luồng chuẩn mang tên **`Local Grade → Auto-Sync`** (chỉ riêng bài thực hành Office mới có thêm bước kéo thả tệp `.docx`/`.pptx` vào `OoxmlCore.setupOfficeDropzone`).
-* **2. Kiến trúc 3 chế độ dùng chung (`shared/js/team-hub.js`, `vao/index.html`, `backend-gas/TeamHub.gs`):**
-  * **`legacy` (`📺 1 Máy TV`):** Giữ nguyên 100% luồng dạy học truyền thống (mặc định).
-  * **`teacher` (`👨‍🏫 Máy Giáo Viên` — khóa PIN):** **LUÔN là chế độ Demo thuần (TUYỆT ĐỐI KHÔNG cộng/trừ điểm các tổ hay ghi log học sinh khi GV thao tác thử trên các slide)**, có nút `🔄 Làm lại Demo` (giữ nguyên điểm các tổ), nút `📢 Mở cổng HS` phát link ra `/vao/`, và modal **Bảng Chiếu Live (`📡 Thu Bài Live`)** hiển thị to rõ ở cự ly 8–10m để cả lớp quan sát tiến độ và thi đua.
-  * **`team` (`🛡️ Máy Học Sinh / Máy Tổ`):**
-    * Khi vào bài ở chế độ `team` (PC Học sinh), áp dụng trọn bộ **Quy chuẩn Vỏ Học Sinh Tối Giản (`Student Shell` — Mục 25, áp dụng cho 100% tiết dạy toàn repo)**: vào thẳng khu thực hành, ẩn toàn bộ slide TV (Khởi động, Ghi bài, Vòng Quay, Bảng vàng, Rà soát), bỏ Sidebar `355px` & thanh nhiều tab để hỗ trợ 2 kiểu sân khấu (Toàn màn hình Full-focus hoặc 1 cột hẹp chia đôi màn hình `500px–600px`), không khóa cứng `100vh; overflow: hidden` (giảm tối đa chữ & element để tự vừa khung; lỡ tràn cho cuộn bình thường).
+* **2. Kiến trúc V3 — Tách Bạch 2 Role (`Giáo viên` vs `Học sinh`) & 2 Mode Dạy Học (`1 TV` vs `Phòng máy Hybrid`):**
+  * **Tách hẳn 2 Cổng & 2 Trang độc lập (Triệt tiêu rò rỉ UI/đáp án GV sang máy HS):**
+    * **Cổng Giáo Viên (`gv/index.html` + `shared/js/lesson-catalog.js`):** Bảng điều phối khóa PIN cho GV chọn nhanh Lớp (48 lớp) + Chế độ dạy (`📺 1 Laptop + 1 TV` hoặc `💻 Dạy trên Phòng máy`) + Danh sách 55 tiết đã phát hành (chặn 100% mở nhầm thư mục 0KB).
+    * **Trang Giáo Viên (`khoi-X/tiet-YY/index.html`):** Màn Setup chỉ hiển thị 2 Mode dạy dành cho GV (`1 Laptop + 1 TV` và `Dạy trên Phòng máy`), tích hợp chốt chặn tự động (`Student-PC Guard`) nếu học sinh trên máy trạm gõ nhầm sang `index.html`.
+    * **Cổng Học Sinh (`vao/index.html`) & Trang Học Sinh Độc Lập (`khoi-X/tiet-YY/hoc-sinh.html` + `shared/js/student-shell.js`):** Học sinh vào từ `/vao/` sẽ đi thẳng vào `hoc-sinh.html` (dùng chung dữ liệu `quests.js`, nhẹ tênh, **không nạp bất kỳ code/DOM/đáp án nào của Giáo viên**; các tiết cũ chưa tách `hoc-sinh.html` vẫn tương thích lùi qua `?role=team`). Khung nhập mã tiết thủ công trên `/vao/` bắt buộc kèm chọn Lớp và kiểm tra `LessonCatalog`.
+  * **Luồng Giáo Viên Hybrid trong `Mode Phòng máy` (`mode = 'lab'` / `role = 'teacher'`):**
+    * Tự động phát cổng `/vao/` (`publishActiveRoomToPortal`) ngay khi GV bấm vào tiết học (và tự cập nhật khi GV đổi lớp).
+    * **Kết hợp linh hoạt (Hybrid):** Các chặng chung trên TV (Khởi động, Ghi bài, Vòng quay / Chốt kiến thức 5 phút cuối) vẫn cho phép GV gọi Gacha và cộng điểm Tổ cả lớp như bình thường; riêng **chặng Thực hành chính** mặc định bật công tắc **`👁️ Làm mẫu: BẬT`** (`TeamHub.isPracticeDemoActive()`, không đòi chọn HS và không cộng điểm/log ảo vào Tổ, có thể gạt sang `🎯 Chấm trên TV` bất cứ lúc nào) kết hợp **`📡 Bảng Đua Live`** chiếu to ở cự ly 8–10m.
+  * **Định danh 2 Tầng (`Máy 01..35` + `Tổ 1..6` + `Thành viên`) & Gộp Điểm Tổ Công Bằng:**
+    * Tầng 1 (`LS_PC_STATION_KEY`): Ghim cố định **Số Máy vật lý (`Máy 01`..`Máy 35`)** trên từng PC (`stationType: 'machine'`) để 35 máy nộp cùng lúc **tuyệt đối không bao giờ ghi đè dòng nhau** trên Google Sheets.
+    * Tầng 2 (`(lessonKey, classId, todayIso)`): Học sinh chạm chọn **`Tổ 1..6`** (`teamName`) và **Thẻ tên các bạn ngồi chung máy** (`members`).
+    * Khi nạp Live (`TeamHub.applyLiveSubmissions`), hệ thống **gộp điểm thực hành về đúng `Tổ 1..6` theo trung bình cộng các máy thuộc Tổ đó** (công bằng giữa tổ đông máy và ít máy, bảo toàn 100% điểm Khởi động/Củng cố trên TV và điểm phạt ồn `manualOffset`, không làm vỡ danh sách Tổ thành 35 thẻ máy), đồng thời ghi nhận đầy đủ TT27/nhật ký cho **100% thành viên ngồi chung máy**.
     * **Chuẩn Payload kết quả chung & Bảng Chiếu Live (`getStageItems` / `TeamHub` Payload):**
       ```javascript
       {
         activityType: 'mouse' | 'typing' | 'quiz' | 'story' | 'office_file',
+        teamName: 'Tổ 1' .. 'Tổ 6',
         progress: { done, total },
         score,
         summaryMetric, // Chuỗi ngắn tự thích ứng, VD: "46 WPM • 95%", "8/10 câu", "3/4 bước ✅"
         passed,
-        items: [{ id, label, shortLabel, performer, done, passed, score, note }]
+        items: [{ id, label, shortLabel, performer, teamName, done, passed, score, note }]
       }
       ```
-      `summaryMetric` được **Bảng Chiếu Live trên máy GV** hiển thị to rõ (cự ly 8–10m) cho cả lớp theo dõi tiến độ/thi đua, rồi đổ thẳng sang `ReviewExport` (Slide 6–7) để GV xuất CSV lên Google Drive.
-    * **Quy tắc kích hoạt `Auto-Sync` (chống nghẽn Google Apps Script khi 20–35 máy nộp cùng lúc):**
-      * **Không bắn request theo từng cú click/phím lẻ;** luôn lưu liên tục vào `localStorage` và tự động đồng bộ (bắt buộc có hàng đợi `pendingResubmit` + debounce + retry) **tại mỗi mốc chốt**: hoàn thành 1 màn gõ phím, xong 1 chặng/bộ câu hỏi trắc nghiệm/chuột/truyện, hoặc ngay sau khi bộ chấm XML trả kết quả (**gửi cả Đạt lẫn Chưa đạt** để máy GV nắm tiến độ và có đủ dữ liệu phân loại `T / H / C`).
-    * **Sạch sẽ tuyệt đối trên máy học sinh (`role === 'team'`):**
-      * Bỏ nút nộp thủ công ở sidebar và **KHÔNG hiển thị nút/link tải file `.csv` dự phòng trước mặt học sinh** (khi rớt mạng chỉ lưu tạm `localStorage`, hiện chấm cam nhỏ và tự gửi lại ngầm; nút xuất cứu hộ nếu cần chỉ giấu qua phím tắt/menu ẩn dành riêng cho GV).
-      * Cấu hình `gameReward` / mở kho game thưởng là **tùy chọn mở rộng (optional)**, mặc định không bắt buộc. Các slide phụ không cộng điểm vào `getTotalScore()`.
-    * **Không chặn bước bằng chọn tên lặp lại:** Đã chọn tên ở bước vào cửa thì không bắt chọn lại `<select>` ở từng chặng (nếu nhiều HS ngồi chung 1 máy thì dùng pill tên 1 chạm gồm đúng các bạn ngồi máy đó, hoặc mặc định đại diện máy).
-    * **Lưu trữ 2 tầng & Chống ghi đè dòng Sheet:** Tầng 1 (`LS_PC_STATION_KEY`) cố định tên máy vật lý (`Máy 01`..`Máy 35`) trên trình duyệt máy đó; lưu ý trên `TeamHub.gs`, `stationType === 'team'` gộp theo tên Tổ (`TEAM|tổ X`) còn `machine`/`custom` gộp theo `clientId`, nên khi chạy 20–35 PC cùng lúc BẮT BUỘC định danh theo `Máy XX` (hoặc kèm `clientId`) để các máy cùng tổ không ghi đè nhau. Tầng 2 (`(lessonKey, classId, todayIso)`) gắn danh sách thành viên và tiến độ theo lớp + ngày, tự dọn giữa các ca/ngày khác nhau.
-  * **Cổng vào `vao/index.html`:** Thẻ `<details>` nhập mã thủ công mặc định **đóng** (bỏ `open`), gom thành dòng chữ nhỏ ở chân trang; khi `get_room` có phòng mở, màn hình chỉ nổi bật nút trung tâm `🚀 VÀO TIẾT HỌC NGAY`.
+    * **Quy tắc kích hoạt `Auto-Sync` (chống nghẽn Google Apps Script khi 20–35 máy nộp cùng lúc):** Không bắn request theo từng cú click/phím lẻ; lưu liên tục `localStorage` và tự động đồng bộ (`pendingResubmit` + debounce + retry, **gửi cả Đạt lẫn Chưa đạt**) tại mỗi mốc chốt chặng hoặc ngay sau khi chấm tệp Office.
+    * **Sạch sẽ tuyệt đối trên máy học sinh:** Không nút nộp thủ công ở sidebar, **không hiển thị nút/link tải `.csv` dự phòng trước mặt học sinh**, không bắt chọn lại `<select>` tên ở từng chặng.
 * **3. Nạp bài Live & Bảo toàn điểm chỉnh tay (`TeamHub.applyLiveSubmissions` & `recordManualOffset`):**
   * Gọi hàm dùng chung `TeamHub.applyLiveSubmissions(state, items, opts)` thay vì viết lại trong HTML từng bài.
   * Mọi thao tác phạt ồn (`-10%`) hoặc chỉnh điểm tay (Sidebar / Slide 7) phải gọi `TeamHub.recordManualOffset(state, teamName, delta)` để công thức `startingScore + liveScore + manualOffset` không làm mất điểm phạt/thưởng khi GV nạp Live lại.

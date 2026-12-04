@@ -26,6 +26,7 @@
     const LS_GAS_URL_KEY = 'bgtieu_hoc_teamhub_gas_url_v1';
     const LS_PROFILE_PREFIX = 'bgtieu_hoc_teamhub_profile_';
     const LS_PC_STATION_KEY = 'bgtieu_hoc_teamhub_pc_station_v1';
+    const LS_TRUSTED_TEACHER_KEY = 'bgtieu_hoc_trusted_teacher_device_v1';
     const SS_CLIENT_ID_KEY = 'bgtieu_hoc_teamhub_client_id_v1';
     const SS_TEACHER_UNLOCKED_KEY = 'bgtieu_hoc_teamhub_teacher_unlocked_v1';
 
@@ -98,26 +99,36 @@
         }
     }
 
-    function savePcStationProfile(stationName, stationType) {
+    function savePcStationProfile(stationName, stationType, extra = {}) {
         try {
+            const prev = loadPcStationProfile() || {};
+            const pcNumber = extra.pcNumber || (/^Máy\s+\d+/i.test(stationName || '') ? stationName : (prev.pcNumber || ''));
+            const teamName = extra.teamName !== undefined ? extra.teamName : (prev.teamName || '');
             localStorage.setItem(LS_PC_STATION_KEY, JSON.stringify({
+                pcNumber,
                 stationName,
                 stationType,
+                teamName,
                 updatedAt: new Date().toISOString()
             }));
         } catch (_) {}
     }
 
-    function loadScopedMembers(lessonKey, classId) {
+    function loadScopedProfile(lessonKey, classId) {
         try {
             const saved = JSON.parse(localStorage.getItem(LS_PROFILE_PREFIX + lessonKey) || 'null');
-            if (!saved) return [];
+            if (!saved) return null;
             const today = getTodayIso();
-            if (saved.date === today && saved.classId === classId && Array.isArray(saved.members)) {
-                return saved.members;
+            if (saved.date === today && saved.classId === classId) {
+                return saved;
             }
         } catch (_) {}
-        return [];
+        return null;
+    }
+
+    function loadScopedMembers(lessonKey, classId) {
+        const prof = loadScopedProfile(lessonKey, classId);
+        return (prof && Array.isArray(prof.members)) ? prof.members : [];
     }
 
     function purgeStaleLessonStorage(storagePrefix) {
@@ -281,9 +292,11 @@
     const hubState = {
         setupMounted: false,
         runtimeInitialized: false,
-        role: 'legacy', // 'legacy' | 'teacher' | 'team'
-        stationType: 'team', // 'team' | 'machine' | 'custom'
-        stationName: 'Tổ 1',
+        role: 'legacy', // 'legacy' (1 TV) | 'teacher' (Phòng máy - GV) | 'team' (Máy HS)
+        stationType: 'machine', // 'machine' | 'team' | 'custom'
+        pcNumber: 'Máy 01',
+        stationName: 'Máy 01',
+        teamName: 'Tổ 1',
         members: [],
         clientId: getOrCreateClientId(),
         lessonKey: '',
@@ -303,7 +316,9 @@
         isSubmitting: false,
         cameFromStudentPortal: false,
         studentShellActive: false,
-        // Phía Giáo viên
+        // Phía Giáo viên (Hybrid Lab Mode)
+        practiceDemoActive: true,
+        autoPublishedOnce: false,
         liveItems: [],
         liveLoading: false,
         liveError: '',
@@ -354,8 +369,49 @@
             .th-gas-btn:hover { background: #dbeafe; }
             .th-role-grid {
                 display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 8px;
+            }
+            .th-role-grid.three-cols {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .th-team-standings-strip {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+                gap: 10px;
+                margin-bottom: 14px;
+            }
+            .th-team-stand-card {
+                background: linear-gradient(135deg, #14213d, #1e3a8a);
+                color: #ffffff;
+                border-radius: 16px;
+                padding: 12px 14px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                border: 2px solid #38bdf8;
+                box-shadow: 0 6px 16px rgba(20, 33, 61, 0.16);
+            }
+            .th-live-metric-hero {
+                background: #eff6ff;
+                border: 1.5px solid #93c5fd;
+                color: #1e3a8a;
+                border-radius: 10px;
+                padding: 6px 10px;
+                font-size: 1rem;
+                font-weight: 900;
+                text-align: center;
+            }
+            .th-student-guard-overlay {
+                position: fixed;
+                inset: 0;
+                background: radial-gradient(circle at 20% 20%, #0f172a 0%, #1e293b 100%);
+                z-index: 99999;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 20px;
             }
             .th-role-btn {
                 background: #ffffff;
@@ -894,7 +950,8 @@
     /* ================= GẮN CẤU HÌNH VÀO MÀN HÌNH SETUP ================= */
     function isTeacherUnlocked() {
         try {
-            return sessionStorage.getItem(SS_TEACHER_UNLOCKED_KEY) === '1';
+            return localStorage.getItem(LS_TRUSTED_TEACHER_KEY) === '1' ||
+                sessionStorage.getItem(SS_TEACHER_UNLOCKED_KEY) === '1';
         } catch (_) {
             return false;
         }
@@ -974,8 +1031,16 @@
         try {
             const params = new URLSearchParams(window.location.search || '');
             const r = (params.get('role') || '').toLowerCase();
-            if (r === 'teacher' && isTeacherUnlocked()) hubState.role = 'teacher';
-            else if (r === 'team' || r === 'machine' || r === 'student') {
+            const mode = (params.get('mode') || '').toLowerCase();
+
+            if (mode === 'lab') {
+                hubState.role = isTeacherUnlocked() ? 'teacher' : 'legacy';
+                hubState.wantLabModeFromUrl = true;
+            } else if (mode === 'tv') {
+                hubState.role = 'legacy';
+            } else if (r === 'teacher' && isTeacherUnlocked()) {
+                hubState.role = 'teacher';
+            } else if (r === 'team' || r === 'machine' || r === 'student') {
                 hubState.role = 'team';
                 hubState.cameFromStudentPortal = true;
             }
@@ -987,24 +1052,26 @@
                 hubState.urlClassId = classParam.trim();
             }
             if (stationParam) {
-                hubState.stationType = 'custom';
+                hubState.pcNumber = stationParam.trim();
                 hubState.stationName = stationParam.trim();
-            } else if (teamParam && /^\d+$/.test(teamParam)) {
-                hubState.stationType = 'team';
-                hubState.stationName = `Tổ ${teamParam}`;
+                hubState.stationType = 'machine';
+            }
+            if (teamParam && /^\d+$/.test(teamParam)) {
+                hubState.teamName = `Tổ ${teamParam}`;
             }
         } catch (_) {}
     }
 
-    function buildStationOptionsHtml(selectedName) {
-        const groups = [];
-        const teams = Array.from({ length: 6 }, (_, i) => `Tổ ${i + 1}`);
+    function buildPcNumberOptionsHtml(selectedPc) {
         const machines = Array.from({ length: 35 }, (_, i) => `Máy ${String(i + 1).padStart(2, '0')}`);
-        groups.push(`<optgroup label="Theo Tổ (4-6 tổ)">${teams.map(t => `<option value="${t}" ${selectedName === t ? 'selected' : ''}>${t}</option>`).join('')}</optgroup>`);
-        groups.push(`<optgroup label="Theo Số Máy (Nhóm 2-3 em)">${machines.map(m => `<option value="${m}" ${selectedName === m ? 'selected' : ''}>${m}</option>`).join('')}</optgroup>`);
-        const isPreset = teams.includes(selectedName) || machines.includes(selectedName);
-        groups.push(`<option value="__CUSTOM__" ${!isPreset ? 'selected' : ''}>✏️ Tự nhập tên Tổ / Nhóm...</option>`);
-        return groups.join('');
+        const fallback = machines.includes(selectedPc) ? selectedPc : 'Máy 01';
+        return machines.map(m => `<option value="${m}" ${fallback === m ? 'selected' : ''}>🖥️ ${m}</option>`).join('');
+    }
+
+    function buildTeamOptionsHtml(selectedTeam) {
+        const teams = Array.from({ length: 6 }, (_, i) => `Tổ ${i + 1}`);
+        const fallback = teams.includes(selectedTeam) ? selectedTeam : 'Tổ 1';
+        return teams.map(t => `<option value="${t}" ${fallback === t ? 'selected' : ''}>🚩 ${t}</option>`).join('');
     }
 
     let _pickerClassStudents = [];
@@ -1121,6 +1188,69 @@
         renderStudentPickerList();
     }
 
+    function resolveStudentRedirectForCurrentLesson() {
+        try {
+            const path = detectLessonPath().replace(/\/+$/, '');
+            const cls = hubState.urlClassId || hubState.classId || '';
+            if (window.LessonCatalog && path) {
+                const found = window.LessonCatalog.findByPath(path) || window.LessonCatalog.findByKey(hubState.lessonKey);
+                if (found && found.hasStudentPage) {
+                    return `hoc-sinh.html${cls ? '?class=' + encodeURIComponent(cls) : ''}`;
+                }
+            }
+            if (hubState.hasStudentPage) {
+                return `hoc-sinh.html${cls ? '?class=' + encodeURIComponent(cls) : ''}`;
+            }
+            const q = new URLSearchParams(window.location.search || '');
+            q.set('role', 'team');
+            if (cls) q.set('class', cls);
+            return `${window.location.pathname}?${q.toString()}`;
+        } catch (_) {
+            return '../../vao/index.html';
+        }
+    }
+
+    function mountStudentPcGuardIfNeeded() {
+        if (hubState.role === 'team' || isTeacherUnlocked()) return false;
+        if (/hoc-sinh\.html/i.test(window.location.pathname || '')) return false;
+        const pcProf = loadPcStationProfile();
+        if (!pcProf || !pcProf.pcNumber) return false;
+
+        let guard = document.getElementById('th-student-pc-guard');
+        if (guard) return true;
+        guard = document.createElement('div');
+        guard.id = 'th-student-pc-guard';
+        guard.className = 'th-student-guard-overlay';
+        const studentUrl = resolveStudentRedirectForCurrentLesson();
+        guard.innerHTML = `
+            <div style="background:#ffffff;border:4px solid #38bdf8;border-radius:26px;padding:30px 28px;max-width:500px;width:100%;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+                <div style="font-size:2.6rem;">🖥️</div>
+                <div style="display:inline-block;background:#eff6ff;color:#1d4ed8;border:1.5px solid #93c5fd;padding:4px 14px;border-radius:999px;font-weight:900;font-size:0.86rem;margin:6px 0 10px;">
+                    Máy trạm Học sinh: ${esc(pcProf.pcNumber)}
+                </div>
+                <h2 style="margin:0 0 8px;color:#0f172a;font-size:1.45rem;font-weight:900;">Khu vực này dành cho Giáo viên</h2>
+                <p style="margin:0 0 18px;color:#475569;font-weight:700;font-size:0.96rem;line-height:1.45;">
+                    Các con bấm nút màu xanh bên dưới để vào đúng trang làm bài của Học sinh nhé!
+                </p>
+                <a href="${esc(studentUrl)}" style="display:block;width:100%;padding:15px 20px;border-radius:15px;background:linear-gradient(135deg,#16a34a,#15803d);color:#ffffff;font-weight:900;font-size:1.18rem;text-decoration:none;box-shadow:0 5px 0 #14532d;margin-bottom:14px;">
+                    🚀 VÀO TRANG LÀM BÀI CỦA HỌC SINH
+                </a>
+                <button type="button" id="th-guard-teacher-unlock" style="background:transparent;border:0;color:#64748b;font-size:0.84rem;font-weight:800;cursor:pointer;text-decoration:underline;">
+                    🔒 Tôi là Giáo viên đang kiểm tra máy này (Nhập PIN)
+                </button>
+            </div>
+        `;
+        document.body.appendChild(guard);
+        document.getElementById('th-guard-teacher-unlock').addEventListener('click', () => {
+            requestTeacherPin(() => {
+                guard.remove();
+                if (hubState.wantLabModeFromUrl) hubState.role = 'teacher';
+                syncSetupRoleUi();
+            });
+        });
+        return true;
+    }
+
     function syncSetupRoleUi() {
         document.querySelectorAll('.th-role-btn').forEach(b => {
             b.classList.toggle('active', b.dataset.role === hubState.role);
@@ -1136,7 +1266,7 @@
             if (row) row.style.display = hideForTeam ? 'none' : '';
         });
 
-        // Student Shell cửa vào: khi mở qua vao/index.html (?role=team), ẩn sạch cửa ải Setup 3 vai trò & nút GV
+        // Student Shell cửa vào: khi mở qua vao/index.html (?role=team), ẩn sạch cửa ải Setup & nút GV
         const isPortalStudent = hubState.cameFromStudentPortal && hubState.role === 'team';
         const setupHead = document.querySelector('#th-setup-box .th-setup-head');
         const roleGrid = document.querySelector('#th-setup-box .th-role-grid');
@@ -1164,8 +1294,21 @@
         readUrlRoleHints();
         hubState.lessonKey = opts.lessonKey || 'LESSON';
         hubState.lessonTitle = opts.lessonTitle || document.title;
+        hubState.hasStudentPage = !!opts.hasStudentPage;
         if (opts.storagePrefix) hubState.storagePrefix = opts.storagePrefix;
         if (opts.classSelectId) hubState.classSelectId = opts.classSelectId;
+
+        mountStudentPcGuardIfNeeded();
+
+        // Nếu bài đã có hoc-sinh.html riêng mà URL lại mở index.html?role=team -> chuyển thẳng sang hoc-sinh.html!
+        if (hubState.role === 'team' && !/hoc-sinh\.html/i.test(window.location.pathname || '')) {
+            const catItem = window.LessonCatalog && (window.LessonCatalog.findByKey(hubState.lessonKey) || window.LessonCatalog.findByPath(detectLessonPath()));
+            if (opts.hasStudentPage || (catItem && catItem.hasStudentPage)) {
+                const cls = hubState.urlClassId || getSetupClassId();
+                window.location.replace(`hoc-sinh.html${cls ? '?class=' + encodeURIComponent(cls) : ''}`);
+                return;
+            }
+        }
 
         const setupCard = document.querySelector('#setup-screen .setup-card, #setup-screen .setup-box');
         if (!setupCard) return;
@@ -1180,19 +1323,37 @@
         const activeClassId = getSetupClassId();
         hubState.classId = activeClassId;
 
-        // 1. Giữ cố định tên Máy/Tổ vật lý trên PC (trừ khi URL truyền ?team= hoặc ?station= riêng)
-        const hasUrlStation = !!(new URLSearchParams(window.location.search).get('team') || new URLSearchParams(window.location.search).get('station'));
-        if (!hasUrlStation) {
-            const pcProf = loadPcStationProfile();
-            if (pcProf && pcProf.stationName) {
-                hubState.stationName = pcProf.stationName;
-                if (pcProf.stationType) hubState.stationType = pcProf.stationType;
-            }
+        // 1. Giữ cố định Số Máy vật lý + Tổ gần nhất trên PC
+        const pcProf = loadPcStationProfile();
+        if (pcProf) {
+            if (pcProf.pcNumber) hubState.pcNumber = pcProf.pcNumber;
+            else if (/^Máy\s+\d+/i.test(pcProf.stationName || '')) hubState.pcNumber = pcProf.stationName;
+            if (pcProf.teamName) hubState.teamName = pcProf.teamName;
+            else if (/^Tổ\s+\d+/i.test(pcProf.stationName || '')) hubState.teamName = pcProf.stationName;
         }
+        hubState.stationName = hubState.pcNumber;
+        hubState.stationType = 'machine';
 
-        // 2. Chỉ khôi phục danh sách thành viên nếu ĐÚNG LỚP & ĐÚNG NGÀY HÔM NAY (chống mất khi sập nguồn, tự sạch khi đổi lớp/sang ngày mới)
-        hubState.members = loadScopedMembers(hubState.lessonKey, activeClassId);
+        // 2. Chỉ khôi phục danh sách thành viên nếu ĐÚNG LỚP & ĐÚNG NGÀY HÔM NAY
+        const scopedProf = loadScopedProfile(hubState.lessonKey, activeClassId);
+        if (scopedProf) {
+            if (Array.isArray(scopedProf.members)) hubState.members = scopedProf.members;
+            if (scopedProf.teamName) hubState.teamName = scopedProf.teamName;
+            if (scopedProf.pcNumber) {
+                hubState.pcNumber = scopedProf.pcNumber;
+                hubState.stationName = scopedProf.pcNumber;
+            }
+        } else {
+            hubState.members = [];
+        }
         if (hubState.storagePrefix) purgeStaleLessonStorage(hubState.storagePrefix);
+
+        if (hubState.wantLabModeFromUrl && !isTeacherUnlocked()) {
+            requestTeacherPin(() => {
+                hubState.role = 'teacher';
+                syncSetupRoleUi();
+            });
+        }
 
         const startBtn = setupCard.querySelector('.btn-start-lesson, .btn-setup, button[onclick*="start"]');
         const box = document.createElement('div');
@@ -1200,44 +1361,43 @@
         box.id = 'th-setup-box';
         box.innerHTML = `
             <div class="th-setup-head">
-                <span class="th-setup-title">🌐 Hình thức dạy học hôm nay</span>
-                <button type="button" class="th-gas-btn" id="th-gas-badge" title="Cấu hình link Google Apps Script (TeamHub.gs)">⚙️ Cài Link Thu Bài</button>
+                <span class="th-setup-title">🎛️ Chế độ giảng dạy (Giáo viên)</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                    <a href="../../gv/index.html" class="th-gas-btn" style="text-decoration:none;" title="Về Cổng Điều Hành Giáo Viên (/gv/)">🏠 Cổng GV</a>
+                    <button type="button" class="th-gas-btn" id="th-gas-badge" title="Cấu hình link Google Apps Script (TeamHub.gs)">⚙️ Cài Link Thu Bài</button>
+                </div>
             </div>
             <div class="th-role-grid">
                 <button type="button" class="th-role-btn" data-role="legacy">
                     <span class="th-role-ico">📺</span>
-                    <span class="th-role-name">1 Máy TV</span>
-                    <span class="th-role-sub">Luồng cũ mặc định</span>
+                    <span class="th-role-name">1 Laptop + 1 TV</span>
+                    <span class="th-role-sub">Dạy trình chiếu tại lớp</span>
                 </button>
                 <button type="button" class="th-role-btn" data-role="teacher">
-                    <span class="th-role-ico">👨‍🏫</span>
-                    <span class="th-role-name">Máy Giáo Viên</span>
-                    <span class="th-role-sub">Demo + Thu bài Live</span>
-                </button>
-                <button type="button" class="th-role-btn" data-role="team">
-                    <span class="th-role-ico">🛡️</span>
-                    <span class="th-role-name">Máy Tổ / Nhóm</span>
-                    <span class="th-role-sub">Làm & nộp kết quả</span>
+                    <span class="th-role-ico">💻</span>
+                    <span class="th-role-name">Dạy trên Phòng máy</span>
+                    <span class="th-role-sub">Mở cổng /vao/ + Thu bài Live</span>
                 </button>
             </div>
             <div class="th-team-fields" id="th-team-fields" style="display:none;">
                 <div class="th-field-row">
-                    <label for="th-station-sel">Chọn Tổ / Số Máy:</label>
-                    <select id="th-station-sel" class="th-select">${buildStationOptionsHtml(hubState.stationName)}</select>
+                    <label for="th-pc-sel">1. Số máy tính này:</label>
+                    <select id="th-pc-sel" class="th-select">${buildPcNumberOptionsHtml(hubState.pcNumber)}</select>
                 </div>
-                <div class="th-field-row" id="th-station-custom-row" style="display:none;">
-                    <label for="th-station-custom">Tên Tổ / Nhóm:</label>
-                    <input id="th-station-custom" class="th-input" type="text" placeholder="VD: Nhóm Hoa Mai hoặc Máy 08" value="${esc(hubState.stationName)}">
+                <div class="th-field-row">
+                    <label for="th-team-sel">2. Thuộc Tổ thi đua:</label>
+                    <select id="th-team-sel" class="th-select">${buildTeamOptionsHtml(hubState.teamName)}</select>
                 </div>
                 <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
-                        <label for="th-members-input" style="font-weight:800;font-size:0.92rem;color:#1e293b;">👥 Tên các bạn ngồi máy này:</label>
-                        <button type="button" class="th-btn-pick-big" id="th-btn-toggle-pick">📋 Mở danh sách lớp để chọn</button>
+                        <label for="th-members-input" style="font-weight:800;font-size:0.92rem;color:#1e293b;">3. 👥 Tên các bạn ngồi máy này:</label>
+                        <button type="button" class="th-btn-pick-big" id="th-btn-toggle-pick">📋 Chạm chọn tên trong lớp</button>
                     </div>
-                    <textarea id="th-members-input" class="th-textarea" style="min-height:68px;font-size:0.96rem;" placeholder="Bấm nút xanh ở trên để chọn tên, hoặc tự gõ tên các bạn (cách nhau dấu phẩy)...">${esc(hubState.members.join(', '))}</textarea>
+                    <textarea id="th-members-input" class="th-textarea" style="min-height:62px;font-size:0.95rem;" placeholder="Bấm nút xanh ở trên để chạm chọn tên...">${esc(hubState.members.join(', '))}</textarea>
                 </div>
             </div>
-            <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;flex-wrap:wrap;">
+                <a id="th-preview-student-link" href="${esc(opts.hasStudentPage ? 'hoc-sinh.html' : '?role=team')}" target="_blank" style="color:#2563eb;font-size:0.76rem;font-weight:800;text-decoration:none;">👁️ Xem thử giao diện Học sinh</a>
                 <button type="button" id="th-setup-clear-data" style="background:transparent;border:0;color:#94a3b8;font-size:0.74rem;font-weight:700;cursor:pointer;padding:2px 4px;" title="Dành cho Giáo viên (cần mật khẩu): Xóa dữ liệu đã lưu trên trình duyệt máy này">🔒 Dọn dữ liệu máy</button>
             </div>
         `;
@@ -1263,18 +1423,21 @@
             });
         });
 
-        const stSel = document.getElementById('th-station-sel');
-        const customRow = document.getElementById('th-station-custom-row');
-        const customInp = document.getElementById('th-station-custom');
-        const checkCustom = () => {
-            const isCustom = stSel.value === '__CUSTOM__';
-            customRow.style.display = isCustom ? 'flex' : 'none';
-            hubState.stationName = isCustom ? (customInp.value.trim() || 'Nhóm') : stSel.value;
-            hubState.stationType = hubState.stationName.startsWith('Máy') ? 'machine' : (isCustom ? 'custom' : 'team');
+        const pcSel = document.getElementById('th-pc-sel');
+        const tmSel = document.getElementById('th-team-sel');
+        const syncStationFields = () => {
+            if (pcSel) {
+                hubState.pcNumber = pcSel.value || 'Máy 01';
+                hubState.stationName = hubState.pcNumber;
+                hubState.stationType = 'machine';
+            }
+            if (tmSel) {
+                hubState.teamName = tmSel.value || 'Tổ 1';
+            }
         };
-        stSel.addEventListener('change', checkCustom);
-        customInp.addEventListener('input', checkCustom);
-        checkCustom();
+        if (pcSel) pcSel.addEventListener('change', syncStationFields);
+        if (tmSel) tmSel.addEventListener('change', syncStationFields);
+        syncStationFields();
 
         document.getElementById('th-btn-toggle-pick').addEventListener('click', openStudentPickerModal);
 
@@ -1288,12 +1451,21 @@
         document.getElementById('th-setup-clear-data').addEventListener('click', clearStationLocalData);
         const classSelEl = resolveSetupClassSelect();
         if (classSelEl) {
+            const updateStudentPreviewHref = (cls) => {
+                const lnk = document.getElementById('th-preview-student-link');
+                if (!lnk) return;
+                lnk.href = opts.hasStudentPage
+                    ? `hoc-sinh.html?class=${encodeURIComponent(cls)}`
+                    : `?role=team&class=${encodeURIComponent(cls)}`;
+            };
+            updateStudentPreviewHref(activeClassId);
             classSelEl.addEventListener('change', () => {
                 const nextCls = classSelEl.value || hubState.classId || '4_1';
                 hubState.classId = nextCls;
                 hubState.members = loadScopedMembers(hubState.lessonKey, nextCls);
                 const memInput = document.getElementById('th-members-input');
                 if (memInput) memInput.value = hubState.members.join(', ');
+                updateStudentPreviewHref(nextCls);
             });
         }
         syncSetupRoleUi();
@@ -1309,42 +1481,41 @@
         }
         if (hubState.role !== 'team') {
             hubState.classId = currentChosenClass;
-            return { valid: true, classId: currentChosenClass };
+            return { valid: true, classId: currentChosenClass, mode: hubState.role === 'teacher' ? 'lab' : 'tv' };
         }
-        const stSel = document.getElementById('th-station-sel');
-        const customInp = document.getElementById('th-station-custom');
-        const rawStation = stSel && stSel.value === '__CUSTOM__'
-            ? (customInp ? customInp.value.trim() : '')
-            : (stSel ? stSel.value : 'Tổ 1');
+        const pcSel = document.getElementById('th-pc-sel');
+        const tmSel = document.getElementById('th-team-sel');
+        const chosenPc = pcSel ? pcSel.value : (hubState.pcNumber || 'Máy 01');
+        const chosenTeam = tmSel ? tmSel.value : (hubState.teamName || 'Tổ 1');
         const members = parseMembersInput(document.getElementById('th-members-input')?.value || '');
 
-        if (!rawStation) {
-            notify('⚠️ Vui lòng chọn hoặc nhập tên Tổ / Số Máy!', 'warn');
-            return { valid: false };
-        }
         if (members.length === 0) {
-            notify('⚠️ Vui lòng nhập ít nhất 1 tên học sinh ngồi máy này!', 'warn');
-            document.getElementById('th-members-input')?.focus();
-            return { valid: false };
+            notify('⚠️ Vui lòng chạm chọn ít nhất 1 tên học sinh ngồi máy này!', 'warn');
+            openStudentPickerModal();
+            return { valid: false, classId: currentChosenClass };
         }
 
         const activeClassId = getSetupClassId();
         hubState.classId = activeClassId;
-        hubState.stationName = rawStation;
-        hubState.stationType = rawStation.startsWith('Máy') ? 'machine' : (rawStation.startsWith('Tổ') ? 'team' : 'custom');
+        hubState.pcNumber = chosenPc;
+        hubState.stationName = chosenPc;
+        hubState.stationType = 'machine';
+        hubState.teamName = chosenTeam;
         hubState.members = members;
 
-        savePcStationProfile(hubState.stationName, hubState.stationType);
+        savePcStationProfile(chosenPc, 'machine', { pcNumber: chosenPc, teamName: chosenTeam });
         try {
             localStorage.setItem(LS_PROFILE_PREFIX + hubState.lessonKey, JSON.stringify({
                 date: getTodayIso(),
                 classId: activeClassId,
-                stationName: hubState.stationName,
+                pcNumber: chosenPc,
+                stationName: chosenPc,
+                teamName: chosenTeam,
                 members: hubState.members
             }));
         } catch (_) {}
 
-        return { valid: true, classId: activeClassId };
+        return { valid: true, classId: activeClassId, mode: 'student' };
     }
 
     /* ================= MODAL CÀI ĐẶT LINK APPS SCRIPT ================= */
@@ -1485,12 +1656,19 @@
     }
 
     function updateStudentTopbar(syncState, syncText) {
+        const stEl = document.getElementById('th-st-station-label');
+        if (stEl) {
+            stEl.textContent = `🖥️ ${hubState.pcNumber || hubState.stationName} · 🚩 ${hubState.teamName || 'Tổ 1'}`;
+        }
         const progEl = document.getElementById('th-st-progress-label');
         const pillEl = document.getElementById('th-st-sync-pill');
         const textEl = document.getElementById('th-st-sync-text');
         if (progEl && hubState.runtimeCfg) {
             const payload = buildUniversalMetrics();
             progEl.textContent = payload.summaryMetric || `${payload.passedCount}/${payload.totalCount} xong`;
+        }
+        if (syncState && hubState.runtimeCfg && typeof hubState.runtimeCfg.onSyncStatusChange === 'function') {
+            try { hubState.runtimeCfg.onSyncStatusChange(syncState, syncText); } catch (_) {}
         }
         if (pillEl && textEl && syncState) {
             pillEl.classList.remove('ok', 'pending');
@@ -1635,18 +1813,47 @@
         }
 
         hubState.attempts += 1;
-        const submissionClientId = buildStationClientId(hubState.clientId, hubState.stationName);
+        const effectiveStationName = hubState.pcNumber || hubState.stationName || 'Máy 01';
+        const effectiveTeamName = hubState.teamName || 'Tổ 1';
+        const submissionClientId = buildStationClientId(hubState.clientId, effectiveStationName);
         const salt = (window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.SECRET_SALT) || DEFAULT_CONFIG.SECRET_SALT;
-        const signInput = `${hubState.lessonKey}|${hubState.classId}|${submissionClientId}|${hubState.stationName}|${totalScore}|${salt}`;
+        const signInput = `${hubState.lessonKey}|${hubState.classId}|${submissionClientId}|${effectiveStationName}|${totalScore}|${salt}`;
         const signature = await computeSha256Hex(signInput);
+
+        const mappedDetails = items.length > 0
+            ? items.map(it => ({
+                id: it.id,
+                label: it.shortLabel || it.label,
+                student: it.performer || it.student || (hubState.members[0] || ''),
+                teamName: effectiveTeamName,
+                done: !!it.done,
+                pass: !!(it.pass || it.passed),
+                score: Number(it.score) || 0,
+                fileName: it.fileName || '',
+                note: it.note || '',
+                summaryMetric,
+                rules: it.details || []
+            }))
+            : [{
+                id: 'meta_0',
+                label: 'Khởi tạo máy trạm',
+                student: hubState.members[0] || '',
+                teamName: effectiveTeamName,
+                done: false,
+                pass: false,
+                score: 0,
+                summaryMetric,
+                rules: []
+            }];
 
         const payload = {
             lessonKey: hubState.lessonKey,
             sessionDate: getTodayIso(),
             classId: hubState.classId,
             clientId: submissionClientId,
-            stationName: hubState.stationName,
-            stationType: hubState.stationType,
+            stationName: effectiveStationName,
+            stationType: 'machine',
+            teamName: effectiveTeamName,
             members: hubState.members,
             activityType,
             progress: { done: doneCount, total: totalCount },
@@ -1657,18 +1864,7 @@
             pass: allPass,
             passed: allPass,
             attempts: hubState.attempts,
-            details: items.map(it => ({
-                id: it.id,
-                label: it.shortLabel || it.label,
-                student: it.performer || it.student || '',
-                done: !!it.done,
-                pass: !!(it.pass || it.passed),
-                score: Number(it.score) || 0,
-                fileName: it.fileName || '',
-                note: it.note || '',
-                summaryMetric,
-                rules: it.details || []
-            })),
+            details: mappedDetails,
             slidesPreview,
             signature
         };
@@ -1791,27 +1987,31 @@
             return String(hubState.runtimeCfg.lessonPath).replace(/^\/+/, '');
         }
         try {
-            const m = String(window.location.pathname || '').match(/((?:khoi-\d+|games|arena)\/[^/]+(?:\/[^/]+)*?)(?:\/index\.html)?\/?$/i);
+            const m = String(window.location.pathname || '').match(/((?:khoi-\d+|games|arena)\/[^/]+(?:\/[^/]+)*?)(?:\/(?:index|hoc-sinh)\.html)?\/?$/i);
             if (m && m[1]) return m[1].replace(/\/?$/, '/');
         } catch (_) {}
         return '';
     }
 
-    async function publishActiveRoomToPortal() {
+    async function publishActiveRoomToPortal(opts = {}) {
+        const silent = !!(opts && opts.silent);
         syncRuntimeClassIdFromDom();
         const gasUrl = getGasUrl();
         if (!gasUrl) {
-            notify('⚠️ Chưa có Link Google Sheet (TeamHub.gs)!', 'warn');
-            return;
+            if (!silent) notify('⚠️ Chưa có Link Google Sheet (TeamHub.gs)!', 'warn');
+            return false;
         }
         const lessonPath = detectLessonPath();
         if (!lessonPath) {
-            notify('⚠️ Không nhận diện được đường dẫn bài học!', 'warn');
-            return;
+            if (!silent) notify('⚠️ Không nhận diện được đường dẫn bài học!', 'warn');
+            return false;
         }
+        const catItem = window.LessonCatalog && (window.LessonCatalog.findByKey(hubState.lessonKey) || window.LessonCatalog.findByPath(lessonPath));
+        const hasStudentPage = Boolean(hubState.hasStudentPage || (hubState.runtimeCfg && hubState.runtimeCfg.hasStudentPage) || (catItem && catItem.hasStudentPage));
+
         const btn = document.getElementById('th-btn-open-portal');
         const oldHtml = btn ? btn.innerHTML : '';
-        if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang mở cổng...'; }
+        if (btn && !silent) { btn.disabled = true; btn.textContent = '⏳ Đang mở cổng...'; }
 
         try {
             const salt = (window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.SECRET_SALT) || DEFAULT_CONFIG.SECRET_SALT;
@@ -1826,28 +2026,78 @@
                     lessonKey: hubState.lessonKey,
                     lessonTitle: hubState.lessonTitle,
                     classId: hubState.classId,
+                    hasStudentPage,
                     signature
                 })
             });
             const json = await res.json();
             if (json && json.status === 'success') {
-                if (btn) btn.textContent = '✅ Đã mở cổng HS';
-                if (window.SFX && window.SFX.click) window.SFX.click();
-                notify(`📢 Đã phát link ${hubState.lessonKey} (Lớp ${String(hubState.classId).replace('_', '/')}) ra trang /vao/!`, 'ok', 4200);
-                setTimeout(() => { if (btn) btn.innerHTML = oldHtml; }, 3500);
-            } else {
-                throw new Error((json && json.message) || 'Không mở được cổng');
+                if (btn) btn.textContent = '✅ Cổng /vao/ đang mở';
+                if (!silent && window.SFX && window.SFX.click) window.SFX.click();
+                notify(`📢 Đã mở cổng /vao/ cho Lớp ${String(hubState.classId).replace('_', '/')} (${hubState.lessonKey})!`, 'ok', 3600);
+                setTimeout(() => { if (btn && oldHtml) btn.innerHTML = oldHtml; }, 3500);
+                return true;
             }
+            throw new Error((json && json.message) || 'Không mở được cổng');
         } catch (err) {
-            if (btn) btn.innerHTML = oldHtml;
-            notify(`❌ Lỗi mở cổng HS: ${err.message}`, 'bad');
+            if (btn && oldHtml) btn.innerHTML = oldHtml;
+            if (!silent) notify(`❌ Lỗi mở cổng HS: ${err.message}`, 'bad');
+            return false;
         } finally {
             if (btn) btn.disabled = false;
         }
     }
 
-    /* ================= RUNTIME: CHẾ ĐỘ MÁY GIÁO VIÊN (DEMO + THU BÀI LIVE) ================= */
+    async function closePortalRoom() {
+        const gasUrl = getGasUrl();
+        if (!gasUrl) return false;
+        try {
+            const salt = (window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.SECRET_SALT) || DEFAULT_CONFIG.SECRET_SALT;
+            const signature = await computeSha256Hex(`CLOSE_ROOM|${salt}`);
+            const res = await fetch(gasUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'close_room', signature })
+            });
+            const json = await res.json();
+            if (json && json.status === 'success') {
+                notify('🔕 Đã đóng cổng học sinh (/vao/)!', 'ok');
+                return true;
+            }
+        } catch (_) {}
+        return false;
+    }
+
+    function setPracticeDemoActive(nextVal) {
+        hubState.practiceDemoActive = !!nextVal;
+        const btn = document.getElementById('th-btn-demo-toggle');
+        if (btn) {
+            btn.textContent = hubState.practiceDemoActive ? '👁️ Làm mẫu: BẬT' : '🎯 Chấm trên TV';
+            btn.style.background = hubState.practiceDemoActive ? '#e0f2fe' : '#fef3c7';
+            btn.style.color = hubState.practiceDemoActive ? '#075985' : '#92400e';
+            btn.style.borderColor = hubState.practiceDemoActive ? '#38bdf8' : '#f59e0b';
+        }
+        if (hubState.runtimeCfg && typeof hubState.runtimeCfg.onDemoModeChanged === 'function') {
+            try { hubState.runtimeCfg.onDemoModeChanged(hubState.practiceDemoActive); } catch (_) {}
+        }
+    }
+
+    /* ================= RUNTIME: CHẾ ĐỘ MÁY GIÁO VIÊN (HYBRID LAB + THU BÀI LIVE) ================= */
     function buildTeacherActionButtons(extraClass = '') {
+        const demoToggleBtn = document.createElement('button');
+        demoToggleBtn.type = 'button';
+        demoToggleBtn.id = 'th-btn-demo-toggle';
+        demoToggleBtn.className = `th-top-badge demo ${extraClass}`.trim();
+        demoToggleBtn.style.cursor = 'pointer';
+        demoToggleBtn.title = 'Khi BẬT Làm mẫu: Giáo viên thao tác thử chặng Thực hành trên TV sẽ không đòi chọn HS và không cộng điểm ảo vào Tổ';
+        demoToggleBtn.textContent = hubState.practiceDemoActive ? '👁️ Làm mẫu: BẬT' : '🎯 Chấm trên TV';
+        demoToggleBtn.addEventListener('click', () => {
+            setPracticeDemoActive(!hubState.practiceDemoActive);
+            notify(hubState.practiceDemoActive
+                ? '👁️ Đã bật Chế độ Làm mẫu cho chặng Thực hành (Không cộng điểm ảo vào Tổ)!'
+                : '🎯 Đã chuyển sang Chấm điểm trực tiếp trên màn chiếu TV!', 'info');
+        });
+
         const portalBtn = document.createElement('button');
         portalBtn.type = 'button';
         portalBtn.id = 'th-btn-open-portal';
@@ -1856,16 +2106,16 @@
         portalBtn.style.borderColor = '#93c5fd';
         portalBtn.title = 'Phát bài & lớp này sang trang /vao/ để máy HS bấm 1 cái là vào thẳng';
         portalBtn.textContent = '📢 Mở cổng HS';
-        portalBtn.addEventListener('click', publishActiveRoomToPortal);
+        portalBtn.addEventListener('click', () => publishActiveRoomToPortal({ silent: false }));
 
         const liveBtn = document.createElement('button');
         liveBtn.type = 'button';
         liveBtn.id = 'th-btn-open-live';
         liveBtn.className = `th-btn-live ${extraClass}`.trim();
-        liveBtn.innerHTML = '📡 Thu Bài Live (<span id="th-live-count">0</span>)';
+        liveBtn.innerHTML = '📡 Bảng Đua Live (<span id="th-live-count">0</span>)';
         liveBtn.addEventListener('click', openTeacherLiveModal);
 
-        return { portalBtn, liveBtn };
+        return { demoToggleBtn, portalBtn, liveBtn };
     }
 
     function bindRuntimeClassChangeWatcher() {
@@ -1877,6 +2127,7 @@
             if (CLASS_SELECT_CANDIDATE_IDS.includes(el.id) && /^[1-5]_\d+$/.test(String(el.value || '').trim())) {
                 hubState.classId = el.value.trim();
                 if (hubState.role === 'teacher' && getGasUrl()) {
+                    publishActiveRoomToPortal({ silent: true });
                     fetchLiveSubmissions(true);
                 }
             }
@@ -1885,22 +2136,14 @@
 
     function initTeacherRuntimeUI() {
         bindRuntimeClassChangeWatcher();
-        const topMeta = document.querySelector('.top-lesson-meta') || document.querySelector('.top-nav > div');
-        if (topMeta && !document.getElementById('th-teacher-demo-badge')) {
-            const demoBadge = document.createElement('span');
-            demoBadge.id = 'th-teacher-demo-badge';
-            demoBadge.className = 'th-top-badge demo';
-            demoBadge.style.marginLeft = '8px';
-            demoBadge.textContent = '👁️ Demo y chang HS';
-            topMeta.appendChild(demoBadge);
-        }
 
         const topNav = document.querySelector('.top-nav');
         if (!document.getElementById('th-btn-open-live')) {
             if (topNav) {
                 const wrap = document.createElement('div');
                 wrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
-                const { portalBtn, liveBtn } = buildTeacherActionButtons();
+                const { demoToggleBtn, portalBtn, liveBtn } = buildTeacherActionButtons();
+                wrap.appendChild(demoToggleBtn);
                 wrap.appendChild(portalBtn);
                 wrap.appendChild(liveBtn);
                 const navTabs = topNav.querySelector('.nav-tabs');
@@ -1911,11 +2154,7 @@
                 dock.id = 'th-teacher-floating-bar';
                 dock.className = 'th-floating-teacher-bar';
 
-                const demoPill = document.createElement('span');
-                demoPill.className = 'th-top-badge demo th-ft-item';
-                demoPill.textContent = '👁️ Máy GV';
-
-                const { portalBtn, liveBtn } = buildTeacherActionButtons('th-ft-item');
+                const { demoToggleBtn, portalBtn, liveBtn } = buildTeacherActionButtons('th-ft-item');
 
                 const toggleBtn = document.createElement('button');
                 toggleBtn.type = 'button';
@@ -1927,7 +2166,7 @@
                     toggleBtn.textContent = isCol ? '📡 Phòng máy' : '➖';
                 });
 
-                dock.appendChild(demoPill);
+                dock.appendChild(demoToggleBtn);
                 dock.appendChild(portalBtn);
                 dock.appendChild(liveBtn);
                 dock.appendChild(toggleBtn);
@@ -1936,6 +2175,10 @@
         }
 
         ensureTeacherLiveModal();
+        if (!hubState.autoPublishedOnce && getGasUrl()) {
+            hubState.autoPublishedOnce = true;
+            publishActiveRoomToPortal({ silent: true });
+        }
         fetchLiveSubmissions(true);
 
         if (hubState.pollTimer) clearInterval(hubState.pollTimer);
@@ -2059,6 +2302,52 @@
         }
     }
 
+    function extractItemTeamName(it) {
+        if (!it) return '';
+        if (it.teamName && /^Tổ\s*\d+/i.test(String(it.teamName).trim())) {
+            return String(it.teamName).trim();
+        }
+        if (Array.isArray(it.details) && it.details.length > 0 && it.details[0] && it.details[0].teamName) {
+            return String(it.details[0].teamName).trim();
+        }
+        if (/^Tổ\s*\d+/i.test(String(it.stationName || '').trim())) {
+            return String(it.stationName).trim();
+        }
+        const m = String(it.stationName || '').match(/(Tổ\s*\d+)/i);
+        return m ? m[1] : '';
+    }
+
+    function extractItemSummaryMetric(it) {
+        if (!it) return '';
+        if (it.summaryMetric) return String(it.summaryMetric);
+        if (Array.isArray(it.details) && it.details.length > 0 && it.details[0] && it.details[0].summaryMetric) {
+            return String(it.details[0].summaryMetric);
+        }
+        return `${it.passedCount || 0}/${it.totalCount || 0} bước ✅`;
+    }
+
+    function computeTeamRollups(items) {
+        const byTeam = new Map();
+        (items || []).forEach(it => {
+            const tName = extractItemTeamName(it);
+            if (!tName) return;
+            const normKey = tName.toLowerCase();
+            if (!byTeam.has(normKey)) {
+                byTeam.set(normKey, { name: tName, pcCount: 0, passCount: 0, sumScore: 0, avgScore: 0 });
+            }
+            const bucket = byTeam.get(normKey);
+            bucket.pcCount += 1;
+            if (it.pass) bucket.passCount += 1;
+            bucket.sumScore += (Number(it.score) || 0);
+        });
+        const list = Array.from(byTeam.values()).map(b => {
+            b.avgScore = b.pcCount > 0 ? Math.round((b.sumScore / b.pcCount) / 5) * 5 : 0;
+            return b;
+        });
+        list.sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true }));
+        return list;
+    }
+
     function renderTeacherLiveModal() {
         const contentEl = document.getElementById('th-live-content');
         const statsEl = document.getElementById('th-live-stats');
@@ -2074,13 +2363,13 @@
 
         if (statsEl) {
             statsEl.innerHTML = `
-                <span class="th-stat-pill">📥 Đã nộp: ${all.length}</span>
+                <span class="th-stat-pill">🖥️ Máy đang làm/nộp: ${all.length}</span>
                 <span class="th-stat-pill" style="background:#dcfce7;color:#166534;">✅ Đạt hết: ${passAllCount}</span>
                 <span class="th-stat-pill" style="background:#fef3c7;color:#92400e;">⚠️ Cần hỗ trợ: ${needHelpCount}</span>
             `;
         }
 
-        const useMatrix = hubState.liveViewMode === 'matrix' || (hubState.liveViewMode === 'auto' && all.length > 6);
+        const useMatrix = hubState.liveViewMode === 'matrix' || (hubState.liveViewMode === 'auto' && all.length > 9);
         document.getElementById('th-view-cards')?.classList.toggle('active', !useMatrix);
         document.getElementById('th-view-matrix')?.classList.toggle('active', useMatrix);
         document.getElementById('th-filter-fail')?.classList.toggle('active', hubState.liveFilterOnlyFail);
@@ -2091,7 +2380,9 @@
             if (!target) {
                 inspEl.innerHTML = '';
             } else {
-                const rulesHtml = (target.details || []).map(d => `
+                const tTeam = extractItemTeamName(target);
+                const visibleDetails = (target.details || []).filter(d => d && d.id !== 'meta_0');
+                const rulesHtml = visibleDetails.map(d => `
                     <div style="padding:6px 8px;border-radius:8px;background:${d.pass ? '#f0fdf4' : '#fef2f2'};border:1.5px solid ${d.pass ? '#86efac' : '#fca5a5'};margin-bottom:6px;">
                         <div style="font-weight:900;font-size:0.86rem;color:${d.pass ? '#166534' : '#991b1b'};">
                             ${d.pass ? '✅' : '❌'} ${esc(d.label)} (${d.score || 0} Xu)${d.student ? ` · 👤 ${esc(d.student)}` : ''}${d.fileName ? ` • 📎 ${esc(d.fileName)}` : ''}
@@ -2112,11 +2403,11 @@
                 inspEl.innerHTML = `
                     <div class="th-inspect-box">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                            <strong style="color:#1e3a8a;font-size:1rem;">🔍 Chi tiết bài làm: ${esc(target.stationName)} (${esc(target.members.join(', '))})</strong>
+                            <strong style="color:#1e3a8a;font-size:1rem;">🔍 Chi tiết: ${esc(target.stationName)}${tTeam ? ` · ${esc(tTeam)}` : ''} (${esc(target.members.join(', '))})</strong>
                             <button type="button" class="th-btn-sm" id="th-close-inspect">Đóng soi</button>
                         </div>
                         ${rulesHtml}
-                        <div style="font-weight:900;font-size:0.86rem;color:#0f172a;margin-top:8px;">📄 Nội dung trích xuất từ tệp bài làm trên máy học sinh:</div>
+                        <div style="font-weight:900;font-size:0.86rem;color:#0f172a;margin-top:8px;">📄 Nội dung trích xuất từ bài làm trên máy học sinh:</div>
                         ${slidesHtml}
                     </div>
                 `;
@@ -2138,62 +2429,90 @@
 
         const filtered = hubState.liveFilterOnlyFail ? all.filter(it => !it.pass) : all;
         if (filtered.length === 0) {
-            contentEl.innerHTML = `<div style="text-align:center;padding:32px;background:#ffffff;border:2px dashed #cbd5e1;border-radius:16px;font-weight:800;color:#64748b;">Chưa có máy nào nộp bài cho Lớp ${esc(String(hubState.classId).replace('_', '/'))} hôm nay.</div>`;
+            contentEl.innerHTML = `<div style="text-align:center;padding:32px;background:#ffffff;border:2px dashed #cbd5e1;border-radius:16px;font-weight:800;color:#64748b;">Chưa có máy nào gửi tiến độ cho Lớp ${esc(String(hubState.classId).replace('_', '/'))} hôm nay.</div>`;
             return;
         }
 
+        const rollups = computeTeamRollups(all);
+        const standingsHtml = rollups.length > 0
+            ? `<div class="th-team-standings-strip">
+                ${rollups.map(r => `
+                    <div class="th-team-stand-card">
+                        <div>
+                            <div style="font-size:1.1rem;font-weight:900;color:#ffd84d;">🚩 ${esc(r.name)}</div>
+                            <div style="font-size:0.78rem;font-weight:800;color:#cbd5e1;">${r.passCount}/${r.pcCount} máy xong</div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-size:1.35rem;font-weight:900;color:#4ade80;">+${r.avgScore}</div>
+                            <div style="font-size:0.72rem;font-weight:800;color:#94a3b8;">Xu TB</div>
+                        </div>
+                    </div>
+                `).join('')}
+               </div>`
+            : '';
+
         if (useMatrix) {
-            contentEl.innerHTML = `
+            contentEl.innerHTML = standingsHtml + `
                 <table class="th-matrix-table">
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>Tổ / Máy</th>
+                            <th>Máy · Tổ</th>
                             <th>Thành viên</th>
-                            <th>Tiến độ</th>
+                            <th>Kết quả</th>
                             <th>Điểm</th>
-                            <th>Giờ nộp</th>
+                            <th>Giờ gửi</th>
                             <th>Chi tiết</th>
                         </tr>
                     </thead>
                     <tbody>
-                        ${filtered.map((it, idx) => `
+                        ${filtered.map((it, idx) => {
+                            const tTeam = extractItemTeamName(it);
+                            const metric = extractItemSummaryMetric(it);
+                            const realDetails = (it.details || []).filter(d => d && d.id !== 'meta_0');
+                            return `
                             <tr>
                                 <td>${idx + 1}</td>
-                                <td><b>${esc(it.stationName)}</b><div style="font-size:0.72rem;color:#64748b;">${esc(it.clientId)}</div></td>
+                                <td><b>🖥️ ${esc(it.stationName)}</b>${tTeam ? ` <span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:999px;font-size:0.76rem;font-weight:900;">🚩 ${esc(tTeam)}</span>` : ''}</td>
                                 <td>${esc(it.members.join(', '))}</td>
                                 <td>
+                                    <div style="font-weight:900;color:#1e3a8a;margin-bottom:3px;">${esc(metric)}</div>
                                     <div class="th-stage-pills">
-                                        ${(it.details || []).map((d, i) => `<span class="th-sp ${d.done ? (d.pass ? 'pass' : 'fail') : ''}">C${i + 1} ${d.done ? (d.pass ? '✓' : '✗') : '·'}</span>`).join('')}
+                                        ${realDetails.map((d, i) => `<span class="th-sp ${d.done ? (d.pass ? 'pass' : 'fail') : ''}">B${i + 1} ${d.done ? (d.pass ? '✓' : '✗') : '·'}</span>`).join('')}
                                     </div>
                                 </td>
-                                <td style="color:#ea580c;font-weight:900;">${it.score} Xu</td>
+                                <td style="color:#ea580c;font-weight:900;font-size:1rem;">${it.score} Xu</td>
                                 <td>${esc(it.displayTime)}</td>
                                 <td><button type="button" class="th-btn-sm primary th-btn-inspect" data-cid="${esc(it.clientId)}">👁️ Soi</button></td>
-                            </tr>
-                        `).join('')}
+                            </tr>`;
+                        }).join('')}
                     </tbody>
                 </table>
             `;
         } else {
-            contentEl.innerHTML = `
+            contentEl.innerHTML = standingsHtml + `
                 <div class="th-cards-grid">
-                    ${filtered.map(it => `
+                    ${filtered.map(it => {
+                        const tTeam = extractItemTeamName(it);
+                        const metric = extractItemSummaryMetric(it);
+                        const realDetails = (it.details || []).filter(d => d && d.id !== 'meta_0');
+                        return `
                         <div class="th-live-card ${it.pass ? 'pass' : 'fail'}">
-                            <div style="display:flex;justify-content:space-between;align-items:center;">
-                                <strong style="font-size:1.08rem;color:#14213d;">🛡️ ${esc(it.stationName)}</strong>
-                                <span style="font-weight:900;color:#ea580c;font-size:1.05rem;">${it.score} Xu</span>
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                                <strong style="font-size:1.06rem;color:#14213d;">🖥️ ${esc(it.stationName)}${tTeam ? ` · <span style="color:#b45309;">🚩 ${esc(tTeam)}</span>` : ''}</strong>
+                                <span style="font-weight:900;color:#ea580c;font-size:1.08rem;">${it.score} Xu</span>
                             </div>
-                            <div style="font-size:0.84rem;font-weight:700;color:#334155;">👥 ${esc(it.members.join(', ') || 'Chưa ghi tên')}</div>
+                            <div style="font-size:0.86rem;font-weight:800;color:#334155;">👤 ${esc(it.members.join(', ') || 'Chưa ghi tên')}</div>
+                            <div class="th-live-metric-hero">${esc(metric)}</div>
                             <div class="th-stage-pills">
-                                ${(it.details || []).map((d, i) => `<span class="th-sp ${d.done ? (d.pass ? 'pass' : 'fail') : ''}">Chặng ${i + 1} ${d.done ? (d.pass ? '✅' : '❌') : '⏳'}</span>`).join('')}
+                                ${realDetails.map((d, i) => `<span class="th-sp ${d.done ? (d.pass ? 'pass' : 'fail') : ''}">Bước ${i + 1} ${d.done ? (d.pass ? '✅' : '❌') : '⏳'}</span>`).join('')}
                             </div>
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-                                <span style="font-size:0.76rem;color:#64748b;font-weight:700;">🕒 ${esc(it.displayTime)} · Nộp ${it.submitCount || 1} lần</span>
+                                <span style="font-size:0.76rem;color:#64748b;font-weight:700;">🕒 ${esc(it.displayTime)}</span>
                                 <button type="button" class="th-btn-sm primary th-btn-inspect" data-cid="${esc(it.clientId)}">👁️ Soi chi tiết</button>
                             </div>
-                        </div>
-                    `).join('')}
+                        </div>`;
+                    }).join('')}
                 </div>
             `;
         }
@@ -2221,7 +2540,7 @@
         const prefix = String(basePrefix || 'bgtieu_hoc_lesson_').replace(/_+$/, '');
         const safeCls = String(classId || '4_1').replace(/[^a-zA-Z0-9_-]/g, '-');
         if (hubState.role === 'team') {
-            const safeSt = String(hubState.stationName || 'team').replace(/[^a-zA-Z0-9_-]/g, '-');
+            const safeSt = String(hubState.pcNumber || hubState.stationName || 'team').replace(/[^a-zA-Z0-9_-]/g, '-');
             return `${prefix}_${safeCls}_station_${safeSt}_state`;
         }
         if (hubState.role === 'teacher') {
@@ -2241,6 +2560,7 @@
     function applyLiveSubmissions(state, items, opts = {}) {
         if (!state || !Array.isArray(items) || items.length === 0) return [];
         state.appliedLiveByClient = state.appliedLiveByClient || {};
+        state.appliedLiveByTeam = state.appliedLiveByTeam || {};
         state.manualOffsetByStation = state.manualOffsetByStation || {};
         state.studentTeamMap = state.studentTeamMap || {};
         state.students = Array.isArray(state.students) ? state.students : [];
@@ -2248,39 +2568,26 @@
         state.logs = Array.isArray(state.logs) ? state.logs : [];
         state.teams = Array.isArray(state.teams) ? state.teams : [];
 
-        const allAreTeams = items.every(it => /^Tổ\s+\d+/i.test(it.stationName || ''));
-        let effectiveItems = items;
-        if (allAreTeams) {
-            const byTeamName = new Map();
-            items.forEach(it => {
-                const key = String(it.stationName || '').trim().toLowerCase();
-                const prev = byTeamName.get(key);
-                if (!prev || String(it.submittedAt || '') >= String(prev.submittedAt || '')) {
-                    byTeamName.set(key, it);
-                }
-            });
-            effectiveItems = Array.from(byTeamName.values());
-        }
-
-        const isPureTeams = allAreTeams && effectiveItems.length <= 6;
-        if (isPureTeams) {
-            effectiveItems.forEach(it => {
-                const key = String(it.stationName || '').trim().toLowerCase();
-                const trackKey = `team:${key}`;
-                const prevApplied = Number(state.appliedLiveByClient[trackKey]) || 0;
+        // 1. Gộp điểm công bằng về các Tổ (Tổ 1..6) theo trung bình cộng điểm các Máy thuộc Tổ đó
+        //    (Bảo toàn 100% điểm Khởi động/Củng cố trên TV và điểm phạt ồn manualOffset, KHÔNG xóa danh sách Tổ thành 35 thẻ Máy!)
+        const rollups = computeTeamRollups(items);
+        if (rollups.length > 0) {
+            rollups.forEach(r => {
+                const key = r.name.toLowerCase();
+                const prevApplied = Number(state.appliedLiveByTeam[key]) || 0;
                 let team = state.teams.find(t => String(t.name || '').trim().toLowerCase() === key);
                 if (!team) {
                     const nextId = state.teams.reduce((m, t) => Math.max(m, t.id || 0), 0) + 1;
-                    team = { id: nextId, name: it.stationName, score: Number(state.startingScore) || 1000 };
+                    team = { id: nextId, name: r.name, score: Number(state.startingScore) || 1000 };
                     state.teams.push(team);
                 }
-                const liveScore = Number(it.score) || 0;
-                team.score = Math.max(0, (Number(team.score) || 0) - prevApplied + liveScore);
-                state.appliedLiveByClient[trackKey] = liveScore;
+                team.score = Math.max(0, (Number(team.score) || 0) - prevApplied + r.avgScore);
+                state.appliedLiveByTeam[key] = r.avgScore;
             });
         } else {
+            // Fallback hiếm gặp nếu các máy tự đặt tên nhóm không gắn Tổ 1..6
             const baseScore = Number(state.startingScore) || 1000;
-            state.teams = effectiveItems.map((it, idx) => {
+            state.teams = items.map((it, idx) => {
                 const key = String(it.stationName || '').trim().toLowerCase();
                 const manualOffset = Number(state.manualOffsetByStation[key]) || 0;
                 const liveScore = Number(it.score) || 0;
@@ -2290,96 +2597,118 @@
                     score: Math.max(0, baseScore + liveScore + manualOffset)
                 };
             });
-            effectiveItems.forEach(it => {
-                state.appliedLiveByClient[it.clientId] = Number(it.score) || 0;
-            });
         }
 
-        const logTags = new Set(effectiveItems.map(it => isPureTeams
-            ? `[LiveTeam:${String(it.stationName || '').trim().toLowerCase()}]`
-            : `[Live:${it.clientId}]`));
+        // 2. Xóa các dòng log Live cũ của các máy này trước khi cập nhật bản mới nhất
+        const logTags = new Set(items.map(it => `[Live:${it.clientId}]`));
         state.logs = state.logs.filter(l => !logTags.has(l.liveTag));
 
-        const stageLabel = opts.stageLabel || 'Thu bài Live';
-        const defaultItemLabel = opts.defaultItemLabel || 'Nhiệm vụ';
+        const stageLabel = opts.stageLabel || 'Thu bài Phòng máy (Live)';
+        const defaultItemLabel = opts.defaultItemLabel || 'Thực hành trên máy';
 
-        effectiveItems.forEach(it => {
-            const members = (Array.isArray(it.members) && it.members.length > 0) ? it.members : [];
-            members.forEach(m => {
-                if (!state.students.includes(m)) state.students.push(m);
-                state.studentTeamMap[m] = it.stationName;
-            });
+        // 3. Ghi nhận đầy đủ TT27 / Nhật ký cho TẤT CẢ các bạn ngồi chung trên từng máy!
+        items.forEach(it => {
+            const tTeam = extractItemTeamName(it);
+            const teamDisplay = tTeam ? `${tTeam} (${it.stationName})` : it.stationName;
+            const members = (Array.isArray(it.members) && it.members.length > 0)
+                ? it.members.map(m => String(m || '').trim()).filter(Boolean)
+                : [`Đại diện ${it.stationName}`];
 
-            const liveTag = isPureTeams
-                ? `[LiveTeam:${String(it.stationName || '').trim().toLowerCase()}]`
-                : `[Live:${it.clientId}]`;
+            const realDetails = Array.isArray(it.details)
+                ? it.details.filter(d => d && d.id !== 'meta_0' && d.done)
+                : [];
+            const metricSummary = extractItemSummaryMetric(it);
+            const stationTt27 = it.pass
+                ? 'T'
+                : ((Number(it.passedCount) || 0) > 0 || (Number(it.score) || 0) > 0 ? 'H' : (realDetails.length > 0 ? 'C' : 'H'));
 
-            const stageDetails = Array.isArray(it.details) ? it.details.filter(d => d && d.done) : [];
-            if (stageDetails.length > 0) {
-                stageDetails.forEach(d => {
-                    const performer = String(d.student || '').trim();
-                    if (performer) {
-                        if (!state.students.includes(performer)) state.students.push(performer);
-                        if (!state.doneStudents.includes(performer)) state.doneStudents.push(performer);
-                        state.studentTeamMap[performer] = it.stationName;
-                    }
-                    state.logs.push({
-                        time: it.displayTime || new Date().toLocaleTimeString('vi-VN'),
-                        stage: stageLabel,
-                        teamName: it.stationName,
-                        studentName: performer || `Đại diện ${it.stationName}`,
-                        content: d.label || defaultItemLabel,
-                        result: d.pass ? 'Đạt' : 'Chưa đạt',
-                        deltaScore: Number(d.score) || 0,
-                        tt27: d.pass ? 'T' : 'C',
-                        liveTag
-                    });
-                });
-            } else {
+            const liveTag = `[Live:${it.clientId}]`;
+            const activityText = realDetails.length > 0
+                ? realDetails.map(d => `${d.pass ? '✓' : '✗'} ${d.label || defaultItemLabel}`).join('; ')
+                : `${defaultItemLabel} (${metricSummary})`;
+
+            members.forEach(memberName => {
+                if (!memberName.startsWith('Đại diện ')) {
+                    const hasAlready = state.students.some(s => (typeof s === 'string' ? s : (s && (s.displayName || s.name))) === memberName);
+                    if (!hasAlready) state.students.push(memberName);
+                    if (!state.doneStudents.includes(memberName)) state.doneStudents.push(memberName);
+                    state.studentTeamMap[memberName] = teamDisplay;
+                }
                 state.logs.push({
                     time: it.displayTime || new Date().toLocaleTimeString('vi-VN'),
                     stage: stageLabel,
-                    teamName: it.stationName,
-                    studentName: `Đại diện ${it.stationName}`,
-                    content: `Đạt ${it.passedCount}/${it.totalCount} (${it.score} Xu)`,
-                    result: it.pass ? 'Đạt' : 'Chưa hoàn thành',
+                    teamName: tTeam || it.stationName,
+                    studentName: memberName,
+                    content: activityText,
+                    result: it.pass ? `Đạt (${metricSummary})` : `Đang làm / Cần rèn thêm (${metricSummary})`,
                     deltaScore: Number(it.score) || 0,
-                    tt27: it.pass ? 'T' : 'H',
+                    tt27: stationTt27,
                     liveTag
                 });
-            }
+            });
         });
 
         if (!opts.silent) {
-            notify(`⚡ Đã cập nhật kết quả ${effectiveItems.length} Tổ/Máy vào Bảng Vàng & Nhật Ký!`, 'ok');
+            notify(`⚡ Đã gộp điểm ${items.length} máy vào Bảng Vàng các Tổ & cập nhật TT27 cho học sinh!`, 'ok');
         }
         if (typeof opts.onAfterApply === 'function') {
-            opts.onAfterApply(effectiveItems, opts);
+            opts.onAfterApply(items, opts);
         }
-        return effectiveItems;
+        return items;
+    }
+
+    function mountStandaloneStudent(cfg = {}) {
+        injectStyles();
+        hubState.role = 'team';
+        hubState.cameFromStudentPortal = true;
+        hubState.runtimeCfg = cfg;
+        hubState.lessonKey = cfg.lessonKey || 'LESSON';
+        hubState.lessonTitle = cfg.lessonTitle || document.title;
+        hubState.classId = cfg.classId || '4_1';
+        hubState.pcNumber = cfg.pcNumber || 'Máy 01';
+        hubState.stationName = hubState.pcNumber;
+        hubState.stationType = 'machine';
+        hubState.teamName = cfg.teamName || 'Tổ 1';
+        hubState.members = Array.isArray(cfg.members) ? cfg.members.slice() : [];
+        if (cfg.storagePrefix) {
+            hubState.storagePrefix = cfg.storagePrefix;
+            purgeStaleLessonStorage(cfg.storagePrefix);
+        }
+        hubState.runtimeInitialized = true;
+        bindHiddenEmergencyShortcut();
     }
 
     /* ================= API PUBLIC ================= */
     window.TeamHub = {
         mountSetup,
+        mountStandaloneStudent,
         readSetupProfile,
         getGasUrl,
         buildStorageKey: buildScopedStorageKey,
         recordManualOffset,
         applyLiveSubmissions,
         getRole: () => hubState.role,
+        getTeachingMode: () => (hubState.role === 'teacher' ? 'lab' : 'tv'),
+        isLabMode: () => hubState.role === 'teacher',
+        isPracticeDemoActive: () => hubState.role === 'teacher' && !!hubState.practiceDemoActive,
+        setPracticeDemoActive,
+        publishActiveRoom: publishActiveRoomToPortal,
+        closePortalRoom,
         getLiveItems: () => [...(hubState.liveItems || [])],
         getStationProfile: () => ({
             role: hubState.role,
             clientId: hubState.clientId,
+            pcNumber: hubState.pcNumber,
             stationName: hubState.stationName,
             stationType: hubState.stationType,
+            teamName: hubState.teamName,
             members: [...hubState.members]
         }),
         initRuntime(cfg) {
             hubState.runtimeCfg = cfg || {};
             hubState.lessonKey = cfg.lessonKey || hubState.lessonKey || 'LESSON';
             if (cfg.lessonTitle) hubState.lessonTitle = cfg.lessonTitle;
+            if (cfg.hasStudentPage !== undefined) hubState.hasStudentPage = !!cfg.hasStudentPage;
             hubState.classId = cfg.classId || hubState.classId || '4_1';
             if (cfg.storagePrefix) {
                 hubState.storagePrefix = cfg.storagePrefix;

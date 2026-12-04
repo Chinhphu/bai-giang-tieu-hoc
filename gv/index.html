@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cổng Điều Hành Giáo Viên – Tin Học Tiểu Học</title>
+    <link rel="stylesheet" href="../shared/css/core.css">
+    <script src="../assets/data/students_all_2026_2027.js"></script>
+    <script src="../shared/js/core.js"></script>
+    <script src="../shared/js/lesson-catalog.js"></script>
+    <script src="../shared/js/team-hub.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+        button, select, input { font-family: inherit; }
+        button { cursor: pointer; border: 0; }
+
+        /* PIN Gate */
+        #pinGate {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at 20% 20%, #0f172a 0%, #1e293b 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 9999;
+        }
+        .pin-card {
+            width: 100%;
+            max-width: 440px;
+            background: #ffffff;
+            border: 4px solid #38bdf8;
+            border-radius: 26px;
+            padding: 32px 28px;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        }
+        .pin-input {
+            width: 100%;
+            padding: 13px 16px;
+            border-radius: 14px;
+            border: 2.5px solid #94a3b8;
+            font-size: 1.35rem;
+            font-weight: 900;
+            text-align: center;
+            letter-spacing: 6px;
+            margin: 14px 0 8px;
+            color: #0f172a;
+        }
+        .pin-input:focus { outline: none; border-color: #2563eb; }
+        .btn-pin-unlock {
+            width: 100%;
+            padding: 14px 20px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #ffffff;
+            font-size: 1.1rem;
+            font-weight: 900;
+            box-shadow: 0 4px 0 #1e3a8a;
+            margin-top: 8px;
+        }
+
+        /* Dashboard Layout */
+        .gv-shell {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 20px 20px 60px;
+            display: none;
+        }
+        .gv-shell.unlocked { display: block; }
+
+        .gv-header {
+            background: #14213d;
+            color: #ffffff;
+            border-radius: 24px;
+            padding: 22px 26px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            box-shadow: 0 12px 30px rgba(20, 33, 61, 0.18);
+            margin-bottom: 18px;
+        }
+        .gv-title {
+            margin: 0;
+            font-size: clamp(1.45rem, 2.4vw, 1.95rem);
+            font-weight: 900;
+            color: #ffd84d;
+        }
+        .gv-sub {
+            margin: 4px 0 0;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #cbd5e1;
+        }
+        .gv-head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .btn-head {
+            padding: 9px 14px;
+            border-radius: 12px;
+            font-size: 0.88rem;
+            font-weight: 800;
+            background: rgba(255, 255, 255, 0.12);
+            color: #f8fafc;
+            border: 1.5px solid rgba(255, 255, 255, 0.24);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-head:hover { background: rgba(255, 255, 255, 0.22); }
+
+        /* Control Bar: Class + Teaching Mode */
+        .control-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.35fr;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        @media (max-width: 900px) {
+            .control-grid { grid-template-columns: 1fr; }
+        }
+        .ctrl-card {
+            background: #ffffff;
+            border: 2.5px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 18px 20px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+        }
+        .ctrl-label {
+            font-size: 0.92rem;
+            font-weight: 900;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin-bottom: 10px;
+            display: block;
+        }
+        .class-picker-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .class-select-big {
+            flex: 1;
+            min-width: 210px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            border: 2.5px solid #2563eb;
+            font-size: 1.12rem;
+            font-weight: 900;
+            color: #0f172a;
+            background: #eff6ff;
+        }
+        .student-count-pill {
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #166534;
+            font-weight: 900;
+            font-size: 0.92rem;
+        }
+
+        .mode-switch-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .mode-card-btn {
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 2.5px solid #cbd5e1;
+            background: #f8fafc;
+            text-align: left;
+            transition: all 0.15s ease;
+            color: #1e293b;
+        }
+        .mode-card-btn:hover { border-color: #60a5fa; transform: translateY(-1px); }
+        .mode-card-btn.active.tv {
+            background: #fffbeb;
+            border-color: #f59e0b;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
+        }
+        .mode-card-btn.active.lab {
+            background: #ecfdf5;
+            border-color: #10b981;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.22);
+        }
+        .mode-card-title {
+            font-size: 1.04rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #0f172a;
+        }
+        .mode-card-desc {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #475569;
+            margin-top: 4px;
+            line-height: 1.35;
+        }
+
+        /* Active Room Banner */
+        .room-status-strip {
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 12px 18px;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 0.92rem;
+            font-weight: 800;
+        }
+        .room-status-strip.live {
+            background: #f0fdf4;
+            border-color: #22c55e;
+            color: #14532d;
+        }
+
+        /* Grade Filter & Search */
+        .filter-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .grade-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+        .grade-tab {
+            padding: 10px 18px;
+            border-radius: 14px;
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            font-weight: 900;
+            font-size: 0.96rem;
+            color: #334155;
+        }
+        .grade-tab.active {
+            background: #14213d;
+            color: #ffd84d;
+            border-color: #14213d;
+        }
+        .search-box {
+            min-width: 260px;
+            padding: 10px 15px;
+            border-radius: 14px;
+            border: 2px solid #cbd5e1;
+            font-size: 0.95rem;
+            font-weight: 700;
+            background: #ffffff;
+        }
+
+        /* Lesson Cards Grid */
+        .lessons-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+            gap: 14px;
+        }
+        .lesson-card {
+            background: #ffffff;
+            border: 2.5px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+            transition: transform 0.14s ease, border-color 0.14s ease;
+        }
+        .lesson-card:hover {
+            transform: translateY(-2px);
+            border-color: #2563eb;
+            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.1);
+        }
+        .lesson-card.v3-ready { border-color: #10b981; }
+        .lc-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .lc-code {
+            background: #14213d;
+            color: #ffd84d;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 900;
+        }
+        .lc-type {
+            background: #f1f5f9;
+            color: #334155;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 800;
+        }
+        .lc-v3-pill {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 900;
+        }
+        .lc-title {
+            margin: 6px 0 0;
+            font-size: 1.08rem;
+            font-weight: 900;
+            color: #0f172a;
+            line-height: 1.35;
+        }
+        .lc-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .btn-launch-teacher {
+            flex: 1;
+            padding: 11px 14px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #ffffff;
+            font-weight: 900;
+            font-size: 0.94rem;
+            text-align: center;
+            text-decoration: none;
+            box-shadow: 0 3px 0 #1e3a8a;
+        }
+        .btn-launch-teacher.lab {
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            box-shadow: 0 3px 0 #14532d;
+        }
+        .btn-preview-student {
+            padding: 11px 12px;
+            border-radius: 12px;
+            background: #f1f5f9;
+            border: 1.5px solid #cbd5e1;
+            color: #334155;
+            font-weight: 800;
+            font-size: 0.84rem;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .btn-preview-student:hover { background: #e2e8f0; }
+    </style>
+</head>
+
+<body>
+    <!-- Màn khóa PIN bảo vệ Cổng Giáo Viên -->
+    <div id="pinGate">
+        <div class="pin-card">
+            <div style="font-size:2.6rem;">👨‍🏫</div>
+            <h1 style="margin:8px 0 6px;font-size:1.55rem;font-weight:900;color:#0f172a;">Cổng Điều Hành Giáo Viên</h1>
+            <p style="margin:0;color:#475569;font-weight:700;font-size:0.95rem;">Nhập mã PIN Giáo viên để mở bảng điều phối tiết dạy (máy cá nhân của Thầy/Cô sẽ tự ghi nhớ):</p>
+            <form onsubmit="event.preventDefault(); unlockDashboard();">
+                <input id="pinInput" class="pin-input" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
+                <label style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:0.86rem;font-weight:800;color:#334155;margin-bottom:6px;cursor:pointer;">
+                    <input id="rememberDeviceChk" type="checkbox" checked style="width:17px;height:17px;">
+                    Ghi nhớ đây là Laptop riêng của Giáo viên
+                </label>
+                <div id="pinErr" style="color:#dc2626;font-weight:800;font-size:0.86rem;min-height:20px;"></div>
+                <button type="submit" class="btn-pin-unlock">🔓 Mở Cổng Điều Hành</button>
+            </form>
+            <div style="margin-top:14px;">
+                <a href="../vao/index.html" style="color:#2563eb;font-weight:800;font-size:0.88rem;text-decoration:none;">👉 Em là Học sinh? Bấm vào đây để sang Cổng Học Sinh (/vao/)</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Giao diện Điều hành Chính -->
+    <div id="gvShell" class="gv-shell">
+        <header class="gv-header">
+            <div>
+                <h1 class="gv-title">🎛️ TRUNG TÂM ĐIỀU HÀNH GIẢNG DẠY TIN HỌC</h1>
+                <p class="gv-sub">Tách biệt hoàn toàn Role Giáo viên &amp; Học sinh · Hỗ trợ Dạy 1 TV &amp; Dạy Phòng máy Hybrid</p>
+            </div>
+            <div class="gv-head-actions">
+                <a class="btn-head" href="../vao/index.html" target="_blank">💻 Mở thử Cổng HS (/vao/)</a>
+                <button type="button" class="btn-head" onclick="openGasModalFromPortal()">⚙️ Link Sheet Thu Bài</button>
+                <button type="button" class="btn-head" onclick="lockTeacherDevice()">🔒 Khóa cổng</button>
+            </div>
+        </header>
+
+        <div class="control-grid">
+            <div class="ctrl-card">
+                <span class="ctrl-label">1. Chọn Lớp đang dạy (Hỗ trợ đảo bài liên khối 48 lớp)</span>
+                <div class="class-picker-row">
+                    <select id="gvClassSelect" class="class-select-big"></select>
+                    <span id="gvStudentCount" class="student-count-pill">0 HS</span>
+                </div>
+            </div>
+
+            <div class="ctrl-card">
+                <span class="ctrl-label">2. Chọn Chế độ dạy học cho tiết này</span>
+                <div class="mode-switch-grid">
+                    <button type="button" id="modeBtnTv" class="mode-card-btn tv" onclick="setTeachingMode('tv')">
+                        <div class="mode-card-title">📺 1 Laptop + 1 TV</div>
+                        <div class="mode-card-desc">Dạy trình chiếu tại lớp · Gọi Gacha từng em lên bảng · Không dùng mạng thu bài</div>
+                    </button>
+                    <button type="button" id="modeBtnLab" class="mode-card-btn lab" onclick="setTeachingMode('lab')">
+                        <div class="mode-card-title">💻 Dạy trên Phòng máy</div>
+                        <div class="mode-card-desc">Tự mở cổng /vao/ cho 35 PC · Khởi động/Chốt chung + Thực hành Demo &amp; Thu bài Live</div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="roomStatusStrip" class="room-status-strip">
+            <span id="roomStatusText">📡 Đang kiểm tra trạng thái Cổng Học Sinh (/vao/)...</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" onclick="checkActiveRoom()" style="padding:7px 12px;border-radius:10px;background:#e2e8f0;color:#0f172a;font-weight:800;font-size:0.84rem;">🔄 Kiểm tra lại</button>
+                <button type="button" id="btnCloseRoom" onclick="closeActiveRoom()" style="display:none;padding:7px 12px;border-radius:10px;background:#fee2e2;color:#b91c1c;font-weight:900;font-size:0.84rem;">🔕 Đóng cổng HS</button>
+            </div>
+        </div>
+
+        <div class="filter-bar">
+            <div class="grade-tabs" id="gradeTabs">
+                <button type="button" class="grade-tab" data-grade="1" onclick="setGradeFilter(1)">Khối 1</button>
+                <button type="button" class="grade-tab" data-grade="2" onclick="setGradeFilter(2)">Khối 2</button>
+                <button type="button" class="grade-tab" data-grade="3" onclick="setGradeFilter(3)">Khối 3</button>
+                <button type="button" class="grade-tab" data-grade="4" onclick="setGradeFilter(4)">Khối 4</button>
+                <button type="button" class="grade-tab" data-grade="5" onclick="setGradeFilter(5)">Khối 5</button>
+                <button type="button" class="grade-tab" data-grade="all" onclick="setGradeFilter('all')">Tất cả (55 tiết)</button>
+            </div>
+            <input id="lessonSearch" class="search-box" type="text" placeholder="🔍 Tìm tên bài hoặc mã tiết (VD: 413, Word, Bàn phím)..." oninput="renderLessons()">
+        </div>
+
+        <div id="lessonsGrid" class="lessons-grid"></div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const LS_TRUSTED_TEACHER_KEY = 'bgtieu_hoc_trusted_teacher_device_v1';
+            const SS_TEACHER_UNLOCKED_KEY = 'bgtieu_hoc_teamhub_teacher_unlocked_v1';
+            const LS_GV_PREFS_KEY = 'bgtieu_hoc_gv_portal_prefs_v1';
+
+            const state = {
+                classId: '4_1',
+                mode: 'lab', // 'tv' | 'lab'
+                gradeFilter: 4
+            };
+
+            function esc(s) {
+                return String(s == null ? '' : s)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function loadPrefs() {
+                try {
+                    const saved = JSON.parse(localStorage.getItem(LS_GV_PREFS_KEY) || 'null');
+                    if (saved) {
+                        if (saved.classId) state.classId = saved.classId;
+                        if (saved.mode === 'tv' || saved.mode === 'lab') state.mode = saved.mode;
+                        if (saved.gradeFilter) state.gradeFilter = saved.gradeFilter;
+                    }
+                } catch (_) {}
+            }
+
+            function savePrefs() {
+                try {
+                    localStorage.setItem(LS_GV_PREFS_KEY, JSON.stringify(state));
+                } catch (_) {}
+            }
+
+            function isUnlocked() {
+                try {
+                    return localStorage.getItem(LS_TRUSTED_TEACHER_KEY) === '1' ||
+                        sessionStorage.getItem(SS_TEACHER_UNLOCKED_KEY) === '1';
+                } catch (_) {
+                    return false;
+                }
+            }
+
+            window.unlockDashboard = function () {
+                const expected = String((window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.TEACHER_PIN) || '2002');
+                const val = String(document.getElementById('pinInput').value || '').trim();
+                const errEl = document.getElementById('pinErr');
+                if (val !== expected) {
+                    errEl.textContent = '❌ Mã PIN chưa đúng!';
+                    document.getElementById('pinInput').select();
+                    return;
+                }
+                try {
+                    sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1');
+                    if (document.getElementById('rememberDeviceChk').checked) {
+                        localStorage.setItem(LS_TRUSTED_TEACHER_KEY, '1');
+                        // Nếu máy GV từng bấm thử đóng vai máy HS thì xóa nhãn máy HS để không bị khóa nhầm
+                        localStorage.removeItem('bgtieu_hoc_teamhub_pc_station_v1');
+                    }
+                } catch (_) {}
+                mountDashboard();
+            };
+
+            window.lockTeacherDevice = function () {
+                try {
+                    localStorage.removeItem(LS_TRUSTED_TEACHER_KEY);
+                    sessionStorage.removeItem(SS_TEACHER_UNLOCKED_KEY);
+                } catch (_) {}
+                window.location.reload();
+            };
+
+            window.openGasModalFromPortal = function () {
+                const cur = (window.TeamHub && window.TeamHub.getGasUrl) ? window.TeamHub.getGasUrl() : '';
+                const next = window.prompt('Nhập hoặc kiểm tra URL Web App Google Apps Script (TeamHub.gs):', cur);
+                if (next === null) return;
+                try {
+                    if (next.trim()) localStorage.setItem('bgtieu_hoc_teamhub_gas_url_v1', next.trim());
+                    else localStorage.removeItem('bgtieu_hoc_teamhub_gas_url_v1');
+                    window.showToast('✅ Đã cập nhật Link Google Sheet thu bài!', 'ok');
+                    checkActiveRoom();
+                } catch (_) {}
+            };
+
+            function updateClassCountBadge() {
+                const list = (typeof window.getClassStudents === 'function')
+                    ? window.getClassStudents(state.classId, state.classId)
+                    : [];
+                document.getElementById('gvStudentCount').textContent = `${list.length} học sinh`;
+            }
+
+            window.setTeachingMode = function (mode) {
+                state.mode = mode === 'tv' ? 'tv' : 'lab';
+                document.getElementById('modeBtnTv').classList.toggle('active', state.mode === 'tv');
+                document.getElementById('modeBtnLab').classList.toggle('active', state.mode === 'lab');
+                savePrefs();
+                renderLessons();
+            };
+
+            window.setGradeFilter = function (g) {
+                state.gradeFilter = g === 'all' ? 'all' : Number(g);
+                document.querySelectorAll('#gradeTabs .grade-tab').forEach(btn => {
+                    btn.classList.toggle('active', String(btn.dataset.grade) === String(state.gradeFilter));
+                });
+                savePrefs();
+                renderLessons();
+            };
+
+            window.renderLessons = function () {
+                const q = String(document.getElementById('lessonSearch').value || '').trim().toLowerCase();
+                const base = window.LessonCatalog.listByGrade(q ? 'all' : state.gradeFilter);
+                const list = q
+                    ? base.filter(item =>
+                        item.title.toLowerCase().includes(q) ||
+                        item.code.includes(q) ||
+                        item.key.toLowerCase().includes(q))
+                    : base;
+
+                const grid = document.getElementById('lessonsGrid');
+                if (!list.length) {
+                    grid.innerHTML = `<div style="grid-column:1/-1;background:#fff;border:2px dashed #cbd5e1;border-radius:18px;padding:32px;text-align:center;font-weight:800;color:#64748b;">Không tìm thấy tiết học phù hợp.</div>`;
+                    return;
+                }
+
+                const modeLabel = state.mode === 'lab'
+                    ? '💻 Dạy Phòng máy ▶'
+                    : '📺 Dạy 1 TV ▶';
+
+                grid.innerHTML = list.map(item => {
+                    const meta = window.LessonCatalog.getTypeMeta(item.type);
+                    const teacherHref = window.LessonCatalog.buildTeacherUrl(item, {
+                        mode: state.mode,
+                        classId: state.classId,
+                        basePrefix: '../'
+                    });
+                    const studentHref = window.LessonCatalog.buildStudentUrl(item, {
+                        classId: state.classId,
+                        basePrefix: '../'
+                    });
+                    return `
+                        <div class="lesson-card ${item.hasStudentPage ? 'v3-ready' : ''}">
+                            <div>
+                                <div class="lc-top">
+                                    <span class="lc-code">Mã: ${esc(item.code)} · Khối ${item.grade}</span>
+                                    <span class="lc-type">${meta.icon} ${esc(meta.label)}</span>
+                                    ${item.hasStudentPage ? '<span class="lc-v3-pill">✨ Tách trang HS riêng</span>' : ''}
+                                </div>
+                                <h3 class="lc-title">${esc(item.title)}</h3>
+                            </div>
+                            <div class="lc-actions">
+                                <a class="btn-launch-teacher ${state.mode}" href="${esc(teacherHref)}">${modeLabel}</a>
+                                <a class="btn-preview-student" href="${esc(studentHref)}" target="_blank" title="Xem giao diện mà Học sinh sẽ thấy trên PC">👁️ Bản HS</a>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            };
+
+            window.checkActiveRoom = async function () {
+                const strip = document.getElementById('roomStatusStrip');
+                const txt = document.getElementById('roomStatusText');
+                const closeBtn = document.getElementById('btnCloseRoom');
+                const gasUrl = (window.TeamHub && window.TeamHub.getGasUrl) ? window.TeamHub.getGasUrl() : '';
+                if (!gasUrl) {
+                    strip.className = 'room-status-strip';
+                    txt.textContent = '⚠️ Chưa cấu hình Link Google Sheet Thu bài.';
+                    closeBtn.style.display = 'none';
+                    return;
+                }
+                try {
+                    const res = await fetch(`${gasUrl}?action=get_room&_t=${Date.now()}`);
+                    const json = await res.json();
+                    const r = json && json.room;
+                    if (r && r.lessonPath) {
+                        strip.className = 'room-status-strip live';
+                        txt.innerHTML = `🟢 <b>Cổng /vao/ đang mở:</b> ${esc(r.lessonTitle || r.lessonPath)} · Lớp <b>${esc(String(r.classId || '').replace('_', '/'))}</b> (${esc(r.date || '')} ${esc(r.displayTime || '')})`;
+                        closeBtn.style.display = 'inline-block';
+                    } else {
+                        strip.className = 'room-status-strip';
+                        txt.textContent = '🕊️ Cổng /vao/ hiện đang đóng (Sẽ tự động mở ngay khi Thầy/Cô vào bài ở chế độ Dạy trên Phòng máy).';
+                        closeBtn.style.display = 'none';
+                    }
+                } catch (err) {
+                    strip.className = 'room-status-strip';
+                    txt.textContent = `⚠️ Không kiểm tra được cổng /vao/ (${err.message}). Chế độ 1 TV vẫn dạy offline bình thường.`;
+                    closeBtn.style.display = 'none';
+                }
+            };
+
+            window.closeActiveRoom = async function () {
+                if (window.TeamHub && typeof window.TeamHub.closePortalRoom === 'function') {
+                    const ok = await window.TeamHub.closePortalRoom();
+                    if (ok) checkActiveRoom();
+                }
+            };
+
+            function mountDashboard() {
+                document.getElementById('pinGate').style.display = 'none';
+                document.getElementById('gvShell').classList.add('unlocked');
+
+                loadPrefs();
+                const sel = document.getElementById('gvClassSelect');
+                if (typeof window.renderAllClassOptions === 'function') {
+                    sel.innerHTML = window.renderAllClassOptions(state.classId);
+                }
+                sel.value = state.classId;
+                sel.addEventListener('change', () => {
+                    state.classId = sel.value || '4_1';
+                    const m = state.classId.match(/^([1-5])_/);
+                    if (m && state.gradeFilter !== 'all') {
+                        state.gradeFilter = Number(m[1]);
+                        document.querySelectorAll('#gradeTabs .grade-tab').forEach(btn => {
+                            btn.classList.toggle('active', String(btn.dataset.grade) === String(state.gradeFilter));
+                        });
+                    }
+                    updateClassCountBadge();
+                    savePrefs();
+                    renderLessons();
+                });
+
+                updateClassCountBadge();
+                setTeachingMode(state.mode);
+                setGradeFilter(state.gradeFilter);
+                checkActiveRoom();
+            }
+
+            if (isUnlocked()) {
+                mountDashboard();
+            } else {
+                setTimeout(() => document.getElementById('pinInput')?.focus(), 60);
+            }
+        })();
+    </script>
+</body>
+
+</html>

@@ -58,17 +58,23 @@ bai-giang-tieu-hoc/
 │       ├── ooxml-core.js      # Lõi ZIP, màu sắc, XML & setupOfficeDropzone dùng chung (.docx/.pptx)
 │       ├── docx-grader.js     # Bộ chấm XML Word offline kế thừa OoxmlCore
 │       ├── pptx-grader.js     # Bộ chấm XML PowerPoint offline kế thừa OoxmlCore
-│       ├── team-hub.js        # Trạm thu bài Live 3 chế độ (legacy/teacher/team) & mở khóa game
+│       ├── lesson-catalog.js  # Danh mục 55 bài giảng trung tâm & định tuyến GV/HS V3
+│       ├── team-hub.js        # Trạm điều phối 2 Mode GV (1 TV / Phòng máy Hybrid) & thu bài Live
+│       ├── student-shell.js   # Bộ khung độc lập cho trang Học sinh (hoc-sinh.html)
 │       ├── review-export.js   # Render Slide 6-7 (Bảng vàng, Rà soát TT27/SMAS) & xuất CSV Multi-Section
 │       └── prevent-reload.js  # Bộ bảo vệ chống bấm nhầm phím/chuột làm mất dữ liệu
+├── gv/                        # Cổng điều hành trung tâm dành cho Giáo viên (khóa PIN)
+│   └── index.html
 ├── vao/                       # Cổng vào tiết học thống nhất cho máy HS phòng máy
 │   └── index.html
 ├── backend-gas/               # Mã nguồn Google Apps Script (Code.gs, TeamHub.gs)
 ├── khoi-1/ ... khoi-5/        # Thư mục bài giảng 5 khối lớp
 │   ├── shared/                # Giao diện/tiện ích đặc thù của khối (style.css, components.js riêng Khối 1)
 │   ├── theme/                 # Theme CSS đặc thù của khối (Khối 2, Khối 4)
-│   ├── tiet-01/               # Bài học Tiết 1
-│   │   └── index.html
+│   ├── tiet-01/               # Thư mục tiết học
+│   │   ├── quests.js          # Nguồn câu hỏi / đề bài duy nhất (DRY)
+│   │   ├── index.html         # Bản Giáo viên (Mode 1 TV & Mode Phòng máy Hybrid)
+│   │   └── hoc-sinh.html      # Bản Học sinh Phòng máy độc lập (Chuẩn V3)
 │   └── tiet-35/
 ├── arena/                     # Phân khu Đấu Trường Đua Top Toàn Trường (độc lập, xem arena/README.md)
 └── games/                     # Phân khu mini-games độc lập dùng chung cho người khác (xem games/README.md)
@@ -1220,18 +1226,20 @@ Mẫu CSS chuẩn:
   $$\text{Trình duyệt máy HS chấm cục bộ (Local Grade)} \longrightarrow \text{Tự động gửi JSON (Auto-Sync)} \longrightarrow \text{Máy GV chiếu Live} \longrightarrow \text{GV rà soát Slide 6–7 \& Xuất CSV lên Drive}$$
 * Đổi tên luồng từ `Drop → Grade → Auto-Submit` thành **`Local Grade → Auto-Sync`** (chỉ riêng bài thực hành Office mới có thêm bước kéo thả tệp `.docx`/`.pptx` vào `OoxmlCore.setupOfficeDropzone`).
 
-### 16.2 Mô Hình 3 Chế Độ & Cổng Vào (`/vao/index.html`)
-* **3 vai trò tại màn hình Setup** (tự động gắn qua `TeamHub.mountSetup({ lessonKey, lessonTitle, storagePrefix })`):
-  1. `legacy` (**📺 1 Máy TV**): Giữ nguyên 100% luồng cũ (mặc định).
-  2. `teacher` (**👨‍🏫 Máy Giáo Viên** — bảo vệ bằng PIN):
-     * **Luôn là Demo thuần:** Không cộng/trừ điểm các tổ và không ghi log học sinh khi GV làm mẫu trên bất kỳ slide nào; luôn có nút `🔄 Làm lại Demo` (giữ nguyên điểm tổ).
-     * Có nút **`📢 Mở cổng HS`** phát bài & lớp đang dạy ra trang [vao/index.html](vao/index.html) (`set_room`) và nút **`📡 Thu Bài Live`** mở **Bảng Chiếu Live** hiển thị to rõ (cự ly 8–10m) cho cả lớp quan sát tiến độ và thi đua.
-  3. `team` (**🛡️ Máy Học Sinh / Máy Tổ — Vỏ Học Sinh Tối Giản `Student Shell`, áp dụng cho 100% tiết dạy toàn repo**):
-     * **Xóa cửa ải Setup GV:** Khi vào qua `/vao/` (`role === 'team'`), tuyệt đối không hiện Setup 3 vai trò, không hiện nút `Cài Link Thu Bài`, `Điểm sàn`, `Dọn dữ liệu máy` hay công cụ GV. Chỉ có 2 bước chạm (chọn Tổ/Máy hoặc tự nhận `Máy XX` cố định + chạm chọn thẻ tên 1 chạm) rồi bấm nút trung tâm `🚀 VÀO LÀM BÀI`.
-     * **Thanh trạng thái đỉnh siêu mỏng (~48px) & 2 kiểu sân khấu:** Ẩn hoàn toàn các slide TV (Khởi động, Ghi bài, Vòng quay, Bảng vàng, Rà soát), xóa Sidebar `355px` & thanh tab nhiều slide; thay bằng 1 thanh trạng thái mảnh ~48px trên đỉnh (`[Tên Tổ/Máy | Tiến độ | ☁️ Đã gửi thầy]`). Hỗ trợ 2 kiểu sân khấu: **Toàn màn hình (Full-focus)** cho game chuột/phím/trắc nghiệm/truyện và **1 cột hẹp chia đôi màn hình (`500px–600px`)** cho bài dùng phần mềm ngoài (Word/PowerPoint/Paint). **Không khóa cứng `100vh; overflow: hidden`** (giảm chữ & element để vừa khung, nếu lỡ tràn thì cho cuộn bình thường).
-     * **Ngôn ngữ trẻ em & Checklist cục bộ:** Chuyển thuật ngữ kỹ thuật sang ngôn ngữ hành động (`Bước 1`, `Kiểm tra bài`, `1. Tải bài về máy`), cắt bỏ `lead-text` dài, `.econ-note`, `<textarea readonly>` lặp đề; tách đề thành từng dòng ngắn có checkbox tự tick.
-     * **Không chặn chọn tên lặp lại từng chặng:** Đã chọn tên lúc vào cửa thì không bắt chọn lại `<select>` ở từng bước (nếu nhiều HS chung máy thì dùng pill tên 1 chạm của đúng nhóm ngồi máy đó, hoặc mặc định đại diện máy). Tuyệt đối không cộng điểm slide phụ vào `getTotalScore()`.
-* **Cổng vào `vao/index.html`:** Mặc định **đóng** `<details>` nhập mã thủ công (bỏ `open`, gom thành dòng nhỏ ở chân trang); khi `action=get_room` có phòng mở, màn hình chỉ nổi bật nút trung tâm **`🚀 VÀO TIẾT HỌC NGAY`**.
+### 16.2 Kiến Trúc V3: Tách Bạch 2 Role (`Giáo viên` / `Học sinh`) & 2 Mode Dạy Học (`1 TV` / `Phòng máy Hybrid`)
+* **1. Tách riêng Cổng & Trang của Giáo viên và Học sinh (`gv/index.html`, `vao/index.html`, `hoc-sinh.html`):**
+  * **Cổng Giáo Viên (`gv/index.html` + `shared/js/lesson-catalog.js`):** Khóa bằng PIN Giáo viên (ghi nhớ trên Laptop riêng của GV), cho phép chọn Lớp (đủ 48 lớp hỗ trợ dạy chéo khối) + chọn Mode dạy (`📺 1 Laptop + 1 TV` hoặc `💻 Dạy trên Phòng máy`) và mở nhanh bất kỳ tiết nào trong 55 tiết đã phát hành (kèm nút `👁️ Bản HS` để xem thử giao diện học sinh).
+  * **Trang Giáo Viên (`khoi-X/tiet-YY/index.html`):** Màn hình Setup chỉ hiển thị **2 Mode dạy của Giáo viên** (`1 Laptop + 1 TV` và `Dạy trên Phòng máy`). Nếu một máy PC Học sinh (đã định danh `Máy XX` trong `LS_PC_STATION_KEY`) đi lạc vào `index.html`, hệ thống tự bật màn chắn chuyển hướng học sinh về `hoc-sinh.html`.
+  * **Cổng Học Sinh (`vao/index.html`) & Trang Học Sinh Độc Lập (`khoi-X/tiet-YY/hoc-sinh.html` + `shared/js/student-shell.js`):**
+    * Học sinh vào qua `/vao/` sẽ được định tuyến thẳng tới `hoc-sinh.html` (đối với các tiết chuẩn V3 như `K2_T12`, `K4_T13`, `K5_T13`, và tương thích lùi qua `?role=team` cho các tiết còn lại).
+    * `hoc-sinh.html` nạp dữ liệu chung từ `quests.js` và khung `student-shell.js`, **tuyệt đối không chứa bất kỳ giao diện/công cụ/đáp án nào của Giáo viên**.
+    * Khi nhập mã tiết thủ công trên `vao/index.html`, hệ thống bắt buộc kèm chọn Lớp và đối chiếu `LessonCatalog` để không bao giờ nộp nhầm lớp hoặc mở nhầm tiết 0KB.
+* **2. Luồng Giáo Viên Hybrid trong `Mode Phòng máy` (`mode = 'lab'`):**
+  * Ngay khi GV bấm vào tiết ở `Mode Phòng máy`, hệ thống tự động phát cổng `/vao/` (`publishActiveRoomToPortal`) cho lớp đang dạy.
+  * **Kết hợp linh hoạt theo chặng (Hybrid):** Các slide chung cả lớp (Khởi động, Ghi bài, Vòng quay / Chốt kiến thức cuối giờ) vẫn gọi Gacha `🎲` và tính điểm Tổ bình thường; riêng **slide Thực hành chính** mặc định bật công tắc **`👁️ Làm mẫu: BẬT`** (`TeamHub.isPracticeDemoActive()`, thao tác mẫu trên TV không đòi chọn HS và không cộng điểm/log ảo vào Tổ, có thể chuyển nhanh sang `🎯 Chấm trên TV` nếu cần) kèm nút **`📡 Bảng Đua Live`** hiển thị tiến độ các Tổ & Máy ở cự ly 8–10m.
+* **3. Định Danh 2 Tầng (`Máy 01..35` + `Tổ 1..6`) & Gộp Điểm Tổ Công Bằng:**
+  * Mỗi PC Học sinh lưu cố định **Số Máy vật lý (`Máy 01`..`Máy 35`)** (`stationType: 'machine'`) chống ghi đè dòng trên Google Sheets, đồng thời lúc vào bài học sinh chạm chọn **`Tổ 1..6`** (`teamName`) + **Thẻ tên 1 chạm của các bạn ngồi chung máy** (`members`).
+  * Khi máy GV nạp kết quả Live (`TeamHub.applyLiveSubmissions`), điểm thực hành của các máy thuộc cùng 1 Tổ được **gộp theo trung bình cộng công bằng về đúng `Tổ 1..6`** (bảo toàn 100% điểm Khởi động/Củng cố trên TV và điểm phạt ồn `manualOffset`), đồng thời ghi nhận TT27/SMAS cho **tất cả các thành viên ngồi chung trên từng máy**.
 
 ### 16.3 Chuẩn Payload Chung, Quy Tắc Kích Hoạt `Auto-Sync` & Máy Học Sinh Sạch Sẽ
 * **Chuẩn Payload kết quả chung mọi dạng bài trả về cho `TeamHub`:**

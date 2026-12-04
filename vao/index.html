@@ -7,6 +7,9 @@
     <title>Cổng Vào Tiết Học Tin Học</title>
     <link rel="stylesheet" href="../shared/css/core.css">
     <script src="../shared/js/prevent-reload.js"></script>
+    <script src="../assets/data/students_all_2026_2027.js"></script>
+    <script src="../shared/js/core.js"></script>
+    <script src="../shared/js/lesson-catalog.js"></script>
     <script src="../shared/js/team-hub.js"></script>
     <style>
         * { box-sizing: border-box; }
@@ -27,19 +30,48 @@
             background: #ffffff;
             border: 4px solid #14213d;
             border-radius: 28px;
-            padding: 30px 28px;
+            padding: 28px 28px 24px;
             box-shadow: 0 20px 50px rgba(20, 33, 61, 0.16);
             text-align: center;
+        }
+        .portal-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
         }
         .portal-badge {
             display: inline-block;
             background: #14213d;
             color: #ffd84d;
-            padding: 6px 18px;
+            padding: 6px 16px;
             border-radius: 999px;
             font-weight: 900;
-            font-size: 0.92rem;
-            margin-bottom: 12px;
+            font-size: 0.88rem;
+        }
+        .pc-station-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #eff6ff;
+            border: 2px solid #93c5fd;
+            color: #1e3a8a;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-weight: 900;
+            font-size: 0.86rem;
+        }
+        .pc-station-sel {
+            border: 0;
+            background: transparent;
+            font-family: inherit;
+            font-weight: 900;
+            font-size: 0.88rem;
+            color: #1d4ed8;
+            cursor: pointer;
+            outline: none;
         }
         h1 {
             margin: 0 0 8px;
@@ -48,7 +80,7 @@
             color: #14213d;
         }
         .portal-sub {
-            margin: 0 0 20px;
+            margin: 0 0 18px;
             color: #475569;
             font-weight: 700;
             font-size: 1rem;
@@ -58,7 +90,7 @@
             border: 3px solid #22c55e;
             border-radius: 20px;
             padding: 20px 18px;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
         }
         .room-box.waiting {
             background: #f8fafc;
@@ -95,7 +127,7 @@
             background: linear-gradient(135deg, #16a34a, #15803d);
             color: #ffffff;
             font-family: inherit;
-            font-size: 1.25rem;
+            font-size: 1.28rem;
             font-weight: 900;
             cursor: pointer;
             box-shadow: 0 5px 0 #14532d;
@@ -118,7 +150,7 @@
         .code-fallback {
             border-top: 2px dashed #cbd5e1;
             padding-top: 14px;
-            margin-top: 8px;
+            margin-top: 6px;
         }
         .code-fallback summary {
             cursor: pointer;
@@ -135,22 +167,36 @@
             display: flex;
             gap: 8px;
             margin-top: 10px;
+            flex-wrap: wrap;
         }
         .code-input {
             flex: 1;
-            padding: 12px 14px;
+            min-width: 120px;
+            padding: 11px 14px;
             border-radius: 14px;
             border: 2.5px solid #94a3b8;
             font-family: inherit;
-            font-size: 1.15rem;
+            font-size: 1.12rem;
             font-weight: 900;
             text-align: center;
             color: #14213d;
             letter-spacing: 2px;
         }
-        .code-input:focus { outline: none; border-color: #2563eb; }
+        .code-class-sel {
+            flex: 1.1;
+            min-width: 155px;
+            padding: 11px 12px;
+            border-radius: 14px;
+            border: 2.5px solid #94a3b8;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 900;
+            color: #14213d;
+            background: #ffffff;
+        }
+        .code-input:focus, .code-class-sel:focus { outline: none; border-color: #2563eb; }
         .btn-code-go {
-            padding: 12px 20px;
+            padding: 11px 20px;
             border-radius: 14px;
             border: 0;
             background: #2563eb;
@@ -173,7 +219,14 @@
 
 <body>
     <div class="portal-card">
-        <div class="portal-badge">💻 PHÒNG MÁY TIN HỌC TIỂU HỌC</div>
+        <div class="portal-top-row">
+            <span class="portal-badge">💻 PHÒNG MÁY TIN HỌC</span>
+            <label class="pc-station-pill" title="Số máy cố định của máy tính này (chỉ cần chọn 1 lần)">
+                <span>🖥️ Số máy:</span>
+                <select id="pcFixedSelect" class="pc-station-sel"></select>
+            </label>
+        </div>
+
         <h1>Cổng Vào Tiết Học</h1>
         <p class="portal-sub">Các con bấm nút xanh bên dưới để vào đúng bài Thầy / Cô đang dạy</p>
 
@@ -182,14 +235,16 @@
         </div>
 
         <details id="codeFallbackDetails" class="code-fallback">
-            <summary>🔑 Nhập mã thủ công (nếu cần)</summary>
-            <div style="font-weight:800;font-size:0.9rem;color:#475569;">
-                Nhập mã tiết học Thầy/Cô ghi trên bảng (VD: <b>413</b>, <b>513</b>):
+            <summary>🔑 Nhập mã tiết thủ công (khi mạng chậm)</summary>
+            <div style="font-weight:800;font-size:0.88rem;color:#475569;">
+                Nhập mã tiết trên bảng (VD: <b>212</b>, <b>413</b>, <b>513</b>) và chọn đúng Lớp của con:
             </div>
             <form class="code-row" onsubmit="event.preventDefault(); enterByLessonCode();">
-                <input id="codeInput" class="code-input" type="text" inputmode="numeric" maxlength="10" placeholder="VD: 413">
+                <input id="codeInput" class="code-input" type="text" inputmode="numeric" maxlength="10" placeholder="Mã: 413" oninput="onCodeInputPreview()">
+                <select id="manualClassSel" class="code-class-sel"></select>
                 <button type="submit" class="btn-code-go">Vào bài ▶</button>
             </form>
+            <div id="codePreviewHint" style="font-size:0.83rem;font-weight:800;color:#15803d;margin-top:6px;"></div>
             <div id="codeErr" class="code-err"></div>
         </details>
     </div>
@@ -198,6 +253,7 @@
         (function () {
             'use strict';
 
+            const LS_PC_STATION_KEY = 'bgtieu_hoc_teamhub_pc_station_v1';
             let activeRoom = null;
             let pollTimer = null;
             let pollCount = 0;
@@ -215,7 +271,87 @@
                 return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
             }
 
-            function buildTargetUrl(lessonPath, classId) {
+            function initFixedPcPicker() {
+                const sel = document.getElementById('pcFixedSelect');
+                if (!sel) return;
+                const pcs = Array.from({ length: 35 }, (_, i) => `Máy ${String(i + 1).padStart(2, '0')}`);
+                let currentPc = '';
+                try {
+                    const saved = JSON.parse(localStorage.getItem(LS_PC_STATION_KEY) || 'null');
+                    if (saved && saved.pcNumber) currentPc = saved.pcNumber;
+                    else if (saved && /^Máy\s+\d+/i.test(saved.stationName || '')) currentPc = saved.stationName;
+                } catch (_) {}
+
+                sel.innerHTML = `<option value="">-- Chọn số máy --</option>` +
+                    pcs.map(p => `<option value="${p}" ${currentPc === p ? 'selected' : ''}>${p}</option>`).join('');
+
+                sel.addEventListener('change', () => {
+                    const picked = sel.value;
+                    if (!picked) return;
+                    try {
+                        const prev = JSON.parse(localStorage.getItem(LS_PC_STATION_KEY) || '{}') || {};
+                        localStorage.setItem(LS_PC_STATION_KEY, JSON.stringify(Object.assign({}, prev, {
+                            pcNumber: picked,
+                            stationName: picked,
+                            stationType: 'machine',
+                            updatedAt: new Date().toISOString()
+                        })));
+                    } catch (_) {}
+                });
+            }
+
+            function initManualClassPicker(defaultCls) {
+                const sel = document.getElementById('manualClassSel');
+                if (!sel) return;
+                if (typeof window.renderAllClassOptions === 'function') {
+                    sel.innerHTML = window.renderAllClassOptions(defaultCls || '4_1');
+                } else {
+                    sel.innerHTML = `<option value="4_1">Lớp 4/1</option>`;
+                }
+            }
+
+            window.onCodeInputPreview = function () {
+                const raw = String(document.getElementById('codeInput').value || '').trim();
+                const hintEl = document.getElementById('codePreviewHint');
+                const errEl = document.getElementById('codeErr');
+                errEl.textContent = '';
+                hintEl.textContent = '';
+                if (!raw || !window.LessonCatalog) return;
+                const parsed = window.LessonCatalog.parseCodeInput(raw);
+                if (!parsed) return;
+
+                // Tự gợi ý lớp mặc định của khối vừa gõ nếu lớp hiện tại đang ở khối khác
+                const clsSel = document.getElementById('manualClassSel');
+                if (clsSel && !String(clsSel.value || '').startsWith(`${parsed.grade}_`)) {
+                    const defaultByGrade = { 1: '1_6', 2: '2_2', 3: '3_2', 4: '4_1', 5: '5_1' };
+                    const targetCls = defaultByGrade[parsed.grade] || `${parsed.grade}_1`;
+                    if (Array.from(clsSel.options).some(o => o.value === targetCls)) {
+                        clsSel.value = targetCls;
+                    }
+                }
+
+                if (parsed.lesson) {
+                    hintEl.textContent = `✅ ${parsed.lesson.title}`;
+                }
+            };
+
+            function ensurePcSelectedBeforeEnter() {
+                const sel = document.getElementById('pcFixedSelect');
+                if (sel && !sel.value) {
+                    // Không chặn cứng nhưng tự gán nếu chưa chọn lần nào hoặc nhắc nhẹ nếu người dùng muốn
+                    // Để trang làm bài (StudentShell) cho chọn nhanh 1 chạm nếu chưa gán
+                }
+            }
+
+            function resolveStudentTargetUrl(lessonPath, classId, roomMeta) {
+                if (window.LessonCatalog) {
+                    const forceStudent = Boolean(roomMeta && roomMeta.hasStudentPage);
+                    return window.LessonCatalog.buildStudentUrl(lessonPath, {
+                        classId: classId || '',
+                        basePrefix: '../',
+                        forceStudentPage: forceStudent
+                    });
+                }
                 const clean = String(lessonPath || '').replace(/^\/+|\/+$/g, '');
                 const suffix = window.location.protocol === 'file:' ? '/index.html' : '/';
                 const q = new URLSearchParams();
@@ -226,31 +362,33 @@
 
             window.enterActiveRoom = function () {
                 if (!activeRoom || !activeRoom.lessonPath) return;
-                window.location.href = buildTargetUrl(activeRoom.lessonPath, activeRoom.classId);
+                ensurePcSelectedBeforeEnter();
+                window.location.href = resolveStudentTargetUrl(activeRoom.lessonPath, activeRoom.classId, activeRoom);
             };
 
             window.enterByLessonCode = function () {
                 const raw = String(document.getElementById('codeInput').value || '').trim();
+                const classId = document.getElementById('manualClassSel')?.value || '4_1';
                 const errEl = document.getElementById('codeErr');
                 errEl.textContent = '';
 
-                // Hỗ trợ: 413, 513, 309, k4t13, 4-13
-                let grade = '';
-                let lesson = '';
-                const m3 = raw.match(/^([1-5])(\d{1,2})$/);
-                const mFlex = raw.match(/^[kK]?([1-5])[-_tT](\d{1,2})$/);
-                if (m3) {
-                    grade = m3[1];
-                    lesson = String(Number(m3[2])).padStart(2, '0');
-                } else if (mFlex) {
-                    grade = mFlex[1];
-                    lesson = String(Number(mFlex[2])).padStart(2, '0');
-                } else {
-                    errEl.textContent = '⚠️ Mã không hợp lệ. Nhập 3 số (VD: 413 cho Khối 4 Tiết 13, 513 cho Khối 5 Tiết 13).';
+                if (window.LessonCatalog) {
+                    const parsed = window.LessonCatalog.parseCodeInput(raw);
+                    if (!parsed) {
+                        errEl.textContent = '⚠️ Mã không hợp lệ. Nhập 3 số trên bảng (VD: 212, 413, 513).';
+                        return;
+                    }
+                    if (!parsed.lesson) {
+                        errEl.textContent = `⚠️ Tiết ${parsed.tiet} Khối ${parsed.grade} chưa mở nội dung. Con nhìn lại mã 3 số trên bảng nhé!`;
+                        return;
+                    }
+                    ensurePcSelectedBeforeEnter();
+                    window.location.href = window.LessonCatalog.buildStudentUrl(parsed.lesson, {
+                        classId,
+                        basePrefix: '../'
+                    });
                     return;
                 }
-
-                window.location.href = buildTargetUrl(`khoi-${grade}/tiet-${lesson}`, '');
             };
 
             async function loadActiveRoom(silent) {
@@ -261,7 +399,9 @@
 
                 if (!gasUrl) {
                     box.className = 'room-box waiting';
-                    box.innerHTML = `<div style="font-weight:800;color:#b45309;">⚠️ Chưa cấu hình link Google Sheet trong TeamHub. Dùng ô nhập mã tiết ở dưới nhé!</div>`;
+                    box.innerHTML = `<div style="font-weight:800;color:#b45309;">⚠️ Dùng ô nhập mã tiết ở dưới để vào bài nhé!</div>`;
+                    const fbDetails = document.getElementById('codeFallbackDetails');
+                    if (fbDetails) fbDetails.open = true;
                     return;
                 }
 
@@ -280,6 +420,14 @@
                         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
                         const fbDetails = document.getElementById('codeFallbackDetails');
                         if (fbDetails) fbDetails.open = false;
+
+                        if (room.classId) {
+                            const clsSel = document.getElementById('manualClassSel');
+                            if (clsSel && Array.from(clsSel.options).some(o => o.value === room.classId)) {
+                                clsSel.value = room.classId;
+                            }
+                        }
+
                         const isToday = room.date === getTodayIso();
                         const classText = room.classId ? `Lớp ${String(room.classId).replace('_', '/')}` : '';
                         box.className = 'room-box';
@@ -306,7 +454,7 @@
                         box.className = 'room-box waiting';
                         box.innerHTML = `
                             <div style="font-weight:800;color:#475569;margin-bottom:8px;">
-                                🕊️ Thầy/Cô chưa bấm <b>"📢 Mở cổng HS"</b> cho tiết hôm nay.
+                                🕊️ Đang chờ Thầy/Cô mở tiết học hôm nay...
                             </div>
                             <button type="button" class="btn-refresh" onclick="refreshRoomNow()">🔄 Kiểm tra lại</button>
                         `;
@@ -317,7 +465,7 @@
                     box.className = 'room-box waiting';
                     box.innerHTML = `
                         <div style="font-weight:800;color:#b45309;margin-bottom:8px;">
-                            ⚠️ Không kết nối được máy chủ (${esc(err.message)}). Hãy nhập mã tiết ở dưới!
+                            ⚠️ Mạng đang chậm (${esc(err.message)}). Con nhập mã 3 số trên bảng ở dưới nhé!
                         </div>
                         <button type="button" class="btn-refresh" onclick="refreshRoomNow()">🔄 Thử lại</button>
                     `;
@@ -329,11 +477,13 @@
                 loadActiveRoom(false);
             };
 
+            initFixedPcPicker();
+            initManualClassPicker('4_1');
             loadActiveRoom(false);
             pollTimer = setInterval(() => {
                 if (document.hidden) return;
                 pollCount++;
-                if (pollCount > 25) { clearInterval(pollTimer); pollTimer = null; return; }
+                if (pollCount > 30) { clearInterval(pollTimer); pollTimer = null; return; }
                 loadActiveRoom(true);
             }, 8000);
         })();

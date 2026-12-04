@@ -86,20 +86,27 @@ function doPost(e) {
     if (String(data.action || '').trim() === 'set_room') {
       return handleSetActiveRoom(data);
     }
+    if (String(data.action || '').trim() === 'close_room') {
+      return handleCloseActiveRoom(data);
+    }
 
     var lessonKey = String(data.lessonKey || '').trim();
     var sessionDate = String(data.sessionDate || '').trim();
     var classId = String(data.classId || '').trim();
     var clientId = String(data.clientId || '').trim();
     var stationName = String(data.stationName || '').trim();
-    var stationType = String(data.stationType || 'team').trim();
+    var stationType = String(data.stationType || 'machine').trim();
+    var teamName = String(data.teamName || '').trim();
     var members = Array.isArray(data.members) ? data.members : [];
     var score = Number(data.score) || 0;
     var passedCount = Number(data.passedCount) || 0;
     var totalCount = Number(data.totalCount) || 0;
     var overallPass = !!data.pass;
     var attempts = Number(data.attempts) || 1;
-    var details = data.details || [];
+    var details = Array.isArray(data.details) ? data.details : [];
+    if (teamName && details.length > 0 && !details[0].teamName) {
+      details[0].teamName = teamName;
+    }
     var slidesPreview = data.slidesPreview || [];
     var signature = String(data.signature || '').trim().toLowerCase();
 
@@ -234,7 +241,10 @@ function doGet(e) {
 
       var parsedDetails = safeJsonParse(row[12], []);
       var parsedPreview = safeJsonParse(row[13], []);
-      var rowStationType = String(row[6] || 'team').trim();
+      var rowStationType = String(row[6] || 'machine').trim();
+      var detectedTeamName = (parsedDetails.length > 0 && parsedDetails[0] && parsedDetails[0].teamName)
+        ? String(parsedDetails[0].teamName).trim()
+        : (/^Tổ\s*\d+/i.test(rowStation) ? rowStation : '');
       var groupKey = buildGroupKey(rowStationType, rowStation, rowClientId);
       var prevCount = byClientMap[groupKey] ? byClientMap[groupKey].submitCount : 0;
 
@@ -250,6 +260,8 @@ function doGet(e) {
         clientId: rowClientId,
         stationName: rowStation,
         stationType: rowStationType,
+        teamName: detectedTeamName,
+        summaryMetric: (parsedDetails.length > 0 && parsedDetails[0] && parsedDetails[0].summaryMetric) || '',
         members: membersList,
         score: Number(row[8]) || 0,
         passedCount: Number(ratioParts[0]) || 0,
@@ -327,6 +339,7 @@ function handleSetActiveRoom(data) {
     lessonKey: lessonKey,
     lessonTitle: lessonTitle,
     classId: classId,
+    hasStudentPage: !!data.hasStudentPage,
     date: Utilities.formatDate(now, tz, 'yyyy-MM-dd'),
     displayTime: Utilities.formatDate(now, tz, 'HH:mm:ss'),
     updatedAt: now.toISOString()
@@ -340,6 +353,17 @@ function handleSetActiveRoom(data) {
     message: 'Đã mở cổng vào tiết học cho học sinh!',
     room: room
   });
+}
+
+function handleCloseActiveRoom(data) {
+  var signature = String(data.signature || '').trim().toLowerCase();
+  var expectedSig = computeSha256('CLOSE_ROOM|' + TEAM_HUB_SECRET_SALT).toLowerCase();
+  if (signature !== expectedSig) {
+    return createJsonResponse({ status: 'error', message: 'Chữ ký đóng cổng không hợp lệ!' });
+  }
+  PropertiesService.getScriptProperties().deleteProperty('TEAM_HUB_ACTIVE_ROOM');
+  try { CacheService.getScriptCache().remove('TEAM_HUB_ACTIVE_ROOM'); } catch (_) {}
+  return createJsonResponse({ status: 'success', message: 'Đã đóng cổng học sinh!' });
 }
 
 function handleGetActiveRoom() {

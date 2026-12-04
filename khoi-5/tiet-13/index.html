@@ -1490,6 +1490,9 @@
             }
 
             function isTeacherDemoMode() {
+                if (window.TeamHub && typeof window.TeamHub.isPracticeDemoActive === 'function') {
+                    return window.TeamHub.isPracticeDemoActive();
+                }
                 return getTeamHubRole() === 'teacher';
             }
 
@@ -1500,7 +1503,7 @@
                     const safeSt = String(prof.stationName || 'team').replace(/[^a-zA-Z0-9_-]/g, '-');
                     return `bgtieu_hoc_k5_tiet_13_auction_${safeCls}_station_${safeSt}_state`;
                 }
-                if (isTeacherDemoMode()) {
+                if (getTeamHubRole() === 'teacher') {
                     return `bgtieu_hoc_k5_tiet_13_auction_${safeCls}_teacher_state`;
                 }
                 return `bgtieu_hoc_k5_tiet_13_auction_${safeCls}_state`;
@@ -1595,7 +1598,8 @@
                     window.TeamHub.mountSetup({
                         lessonKey: 'K5_T13',
                         lessonTitle: 'Tin học 5 – Bài 7: Thực hành soạn thảo văn bản (Tiết 1)',
-                        storagePrefix: 'bgtieu_hoc_k5_tiet_13_'
+                        storagePrefix: 'bgtieu_hoc_k5_tiet_13_',
+                        hasStudentPage: true
                     });
                 }
             }
@@ -3158,9 +3162,9 @@
                 `;
             }
 
-            /* ================= SLIDE 4: VÒNG QUAY CƯỢC & CHỌN ĐÁP ÁN ĐỒNG LOẠT ================= */
+            /* ================= SLIDE 4: VÒNG QUAY CƯỢC & CHỌN ĐÁP ÁN ĐỒNG LOẠT (HYBRID CẢ LỚP) ================= */
             function renderWheelSlide() {
-                const teacherDemo = isTeacherDemoMode();
+                const teacherDemo = false;
                 document.getElementById('wheelNumberGrid').innerHTML = QDATA.luckyWheelQuestions.map((q, idx) => {
                     const res = state.wheelResults[q.id];
                     let cls = 'wheel-box-btn';
@@ -3323,7 +3327,7 @@
                 if (!q || (state.wheelResults[qId] && state.wheelResults[qId].settled)) return;
 
                 const draft = ensureWheelDraft(qId);
-                const teacherDemo = isTeacherDemoMode();
+                const teacherDemo = false;
 
                 if (teacherDemo) {
                     const teamOutcomes = {};
@@ -3486,7 +3490,9 @@
                     lessonTitle: 'Tin học 5 – Bài 7: Thực hành soạn thảo văn bản (Tiết 1)',
                     storagePrefix: 'bgtieu_hoc_k5_tiet_13_',
                     classId: state.classId,
+                    hasStudentPage: true,
                     activityType: 'office_file',
+                    onDemoModeChanged: () => renderAll(),
                     studentShell: {
                         layout: 'split-screen',
                         hideSelectors: ['#slide-1', '#slide-2', '#slide-4', '#slide-5', '#slide-6', '#slide-7']
