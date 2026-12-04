@@ -51,9 +51,43 @@
         return toLocalIsoDate(new Date());
     }
 
+    const CLASS_SELECT_CANDIDATE_IDS = [
+        'classSel', 's-class', 'setupClassSel', 'classSelect',
+        'class-select', 'clsSel', 'setupClassSelect', 'drawerClassSelect'
+    ];
+
+    function resolveSetupClassSelect() {
+        if (hubState.classSelectId) {
+            const explicit = document.getElementById(hubState.classSelectId);
+            if (explicit && explicit.tagName === 'SELECT') return explicit;
+        }
+        const inSetup = document.querySelector('#setup-screen select[id*="class" i], #setup-screen select[id*="cls" i]');
+        if (inSetup) return inSetup;
+        for (let i = 0; i < CLASS_SELECT_CANDIDATE_IDS.length; i++) {
+            const el = document.getElementById(CLASS_SELECT_CANDIDATE_IDS[i]);
+            if (el && el.tagName === 'SELECT') return el;
+        }
+        return null;
+    }
+
     function getSetupClassId() {
-        const classSel = document.getElementById('classSel') || document.getElementById('s-class');
+        const classSel = resolveSetupClassSelect();
         return (classSel && classSel.value) || hubState.urlClassId || hubState.classId || '4_1';
+    }
+
+    function syncRuntimeClassIdFromDom() {
+        for (let i = 0; i < CLASS_SELECT_CANDIDATE_IDS.length; i++) {
+            const el = document.getElementById(CLASS_SELECT_CANDIDATE_IDS[i]);
+            if (el && el.tagName === 'SELECT' && /^[1-5]_\d+$/.test(String(el.value || '').trim())) {
+                // Ưu tiên dropdown ngoài #setup-screen nếu đã vào bài học
+                const inHiddenSetup = el.closest('#setup-screen') && el.closest('#setup-screen').style.display === 'none';
+                if (!inHiddenSetup) {
+                    hubState.classId = el.value.trim();
+                    return hubState.classId;
+                }
+            }
+        }
+        return hubState.classId;
     }
 
     function loadPcStationProfile() {
@@ -255,6 +289,7 @@
         lessonKey: '',
         lessonTitle: '',
         storagePrefix: '',
+        classSelectId: '',
         classId: '4_1',
         urlClassId: '',
         runtimeCfg: null,
@@ -798,6 +833,39 @@
                 box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
             }
             .th-btn-pick-big:hover { background: #1d4ed8; }
+            .th-floating-teacher-bar {
+                position: fixed;
+                top: 10px;
+                right: 14px;
+                z-index: 9400;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                flex-wrap: wrap;
+                background: rgba(15, 23, 42, 0.92);
+                border: 2px solid #38bdf8;
+                border-radius: 999px;
+                padding: 5px 8px;
+                box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+                backdrop-filter: blur(6px);
+            }
+            .th-floating-teacher-bar.collapsed .th-ft-item {
+                display: none !important;
+            }
+            .th-ft-toggle {
+                background: rgba(255, 255, 255, 0.14);
+                color: #f8fafc;
+                border: 1.5px solid rgba(255, 255, 255, 0.28);
+                border-radius: 999px;
+                padding: 4px 9px;
+                font-size: 0.78rem;
+                font-weight: 900;
+                cursor: pointer;
+            }
+            .th-ft-toggle:hover { background: rgba(255, 255, 255, 0.25); }
+            @media print {
+                .th-floating-teacher-bar { display: none !important; }
+            }
             @media (max-width: 640px) {
                 .th-role-grid { grid-template-columns: 1fr; }
                 .th-picker-grid { grid-template-columns: 1fr; }
@@ -983,8 +1051,8 @@
     }
 
     async function openStudentPickerModal() {
-        const classSel = document.getElementById('classSel') || document.getElementById('s-class');
-        const classId = classSel ? (classSel.value || '4_1') : '4_1';
+        const classSel = resolveSetupClassSelect();
+        const classId = classSel ? (classSel.value || hubState.classId || '4_1') : (hubState.classId || '4_1');
 
         let modal = document.getElementById('th-picker-modal');
         if (!modal) {
@@ -1060,7 +1128,7 @@
         if (roleGrid) roleGrid.style.display = isPortalStudent ? 'none' : '';
         if (clearBtnWrap) clearBtnWrap.style.display = isPortalStudent ? 'none' : 'flex';
         if (isPortalStudent) {
-            const startBtn = document.querySelector('#setup-screen .btn-start-lesson, #setup-screen .btn-setup, #setup-screen button[onclick*="start"]');
+            const startBtn = document.querySelector('#setup-screen .btn-start-lesson, #setup-screen .btn-setup, #setup-screen button[onclick*="start"], #startScreen button[onclick*="confirmStart"], #intro-slide .btn-enter, #s-welcome button[onclick*="start"]');
             if (startBtn) startBtn.textContent = '🚀 VÀO LÀM BÀI';
         }
 
@@ -1080,12 +1148,13 @@
         hubState.lessonKey = opts.lessonKey || 'LESSON';
         hubState.lessonTitle = opts.lessonTitle || document.title;
         if (opts.storagePrefix) hubState.storagePrefix = opts.storagePrefix;
+        if (opts.classSelectId) hubState.classSelectId = opts.classSelectId;
 
         const setupCard = document.querySelector('#setup-screen .setup-card, #setup-screen .setup-box');
         if (!setupCard) return;
 
         if (hubState.urlClassId) {
-            const classSel = document.getElementById('classSel') || document.getElementById('s-class');
+            const classSel = resolveSetupClassSelect();
             if (classSel && Array.from(classSel.options).some(o => o.value === hubState.urlClassId)) {
                 classSel.value = hubState.urlClassId;
             }
@@ -1200,10 +1269,10 @@
             openGasConfigModal();
         });
         document.getElementById('th-setup-clear-data').addEventListener('click', clearStationLocalData);
-        const classSelEl = document.getElementById('classSel');
+        const classSelEl = resolveSetupClassSelect();
         if (classSelEl) {
             classSelEl.addEventListener('change', () => {
-                const nextCls = classSelEl.value || '4_1';
+                const nextCls = classSelEl.value || hubState.classId || '4_1';
                 hubState.classId = nextCls;
                 hubState.members = loadScopedMembers(hubState.lessonKey, nextCls);
                 const memInput = document.getElementById('th-members-input');
@@ -1214,12 +1283,17 @@
         hubState.setupMounted = true;
     }
 
-    function readSetupProfile() {
+    function readSetupProfile(opts = {}) {
+        if (opts && opts.classSelectId) hubState.classSelectId = opts.classSelectId;
+        const currentChosenClass = getSetupClassId();
         if (hubState.role === 'teacher' && !isTeacherUnlocked()) {
             requestTeacherPin(() => syncSetupRoleUi());
-            return { valid: false };
+            return { valid: false, classId: currentChosenClass };
         }
-        if (hubState.role !== 'team') return { valid: true };
+        if (hubState.role !== 'team') {
+            hubState.classId = currentChosenClass;
+            return { valid: true, classId: currentChosenClass };
+        }
         const stSel = document.getElementById('th-station-sel');
         const customInp = document.getElementById('th-station-custom');
         const rawStation = stSel && stSel.value === '__CUSTOM__'
@@ -1253,7 +1327,7 @@
             }));
         } catch (_) {}
 
-        return { valid: true };
+        return { valid: true, classId: activeClassId };
     }
 
     /* ================= MODAL CÀI ĐẶT LINK APPS SCRIPT ================= */
@@ -1707,6 +1781,7 @@
     }
 
     async function publishActiveRoomToPortal() {
+        syncRuntimeClassIdFromDom();
         const gasUrl = getGasUrl();
         if (!gasUrl) {
             notify('⚠️ Chưa có Link Google Sheet (TeamHub.gs)!', 'warn');
@@ -1755,7 +1830,44 @@
     }
 
     /* ================= RUNTIME: CHẾ ĐỘ MÁY GIÁO VIÊN (DEMO + THU BÀI LIVE) ================= */
+    function buildTeacherActionButtons(extraClass = '') {
+        const portalBtn = document.createElement('button');
+        portalBtn.type = 'button';
+        portalBtn.id = 'th-btn-open-portal';
+        portalBtn.className = `th-btn-live ${extraClass}`.trim();
+        portalBtn.style.background = 'linear-gradient(135deg, #2563eb, #1d4ed8)';
+        portalBtn.style.borderColor = '#93c5fd';
+        portalBtn.title = 'Phát bài & lớp này sang trang /vao/ để máy HS bấm 1 cái là vào thẳng';
+        portalBtn.textContent = '📢 Mở cổng HS';
+        portalBtn.addEventListener('click', publishActiveRoomToPortal);
+
+        const liveBtn = document.createElement('button');
+        liveBtn.type = 'button';
+        liveBtn.id = 'th-btn-open-live';
+        liveBtn.className = `th-btn-live ${extraClass}`.trim();
+        liveBtn.innerHTML = '📡 Thu Bài Live (<span id="th-live-count">0</span>)';
+        liveBtn.addEventListener('click', openTeacherLiveModal);
+
+        return { portalBtn, liveBtn };
+    }
+
+    function bindRuntimeClassChangeWatcher() {
+        if (window.__TH_RUNTIME_CLASS_WATCHER__) return;
+        window.__TH_RUNTIME_CLASS_WATCHER__ = true;
+        document.addEventListener('change', e => {
+            const el = e.target;
+            if (!el || el.tagName !== 'SELECT') return;
+            if (CLASS_SELECT_CANDIDATE_IDS.includes(el.id) && /^[1-5]_\d+$/.test(String(el.value || '').trim())) {
+                hubState.classId = el.value.trim();
+                if (hubState.role === 'teacher' && getGasUrl()) {
+                    fetchLiveSubmissions(true);
+                }
+            }
+        });
+    }
+
     function initTeacherRuntimeUI() {
+        bindRuntimeClassChangeWatcher();
         const topMeta = document.querySelector('.top-lesson-meta') || document.querySelector('.top-nav > div');
         if (topMeta && !document.getElementById('th-teacher-demo-badge')) {
             const demoBadge = document.createElement('span');
@@ -1767,32 +1879,43 @@
         }
 
         const topNav = document.querySelector('.top-nav');
-        if (topNav && !document.getElementById('th-btn-open-live')) {
-            const wrap = document.createElement('div');
-            wrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
+        if (!document.getElementById('th-btn-open-live')) {
+            if (topNav) {
+                const wrap = document.createElement('div');
+                wrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
+                const { portalBtn, liveBtn } = buildTeacherActionButtons();
+                wrap.appendChild(portalBtn);
+                wrap.appendChild(liveBtn);
+                const navTabs = topNav.querySelector('.nav-tabs');
+                if (navTabs) topNav.insertBefore(wrap, navTabs);
+                else topNav.appendChild(wrap);
+            } else {
+                const dock = document.createElement('div');
+                dock.id = 'th-teacher-floating-bar';
+                dock.className = 'th-floating-teacher-bar';
 
-            const portalBtn = document.createElement('button');
-            portalBtn.type = 'button';
-            portalBtn.id = 'th-btn-open-portal';
-            portalBtn.className = 'th-btn-live';
-            portalBtn.style.background = 'linear-gradient(135deg, #2563eb, #1d4ed8)';
-            portalBtn.style.borderColor = '#93c5fd';
-            portalBtn.title = 'Phát bài & lớp này sang trang /vao/ để máy HS bấm 1 cái là vào thẳng';
-            portalBtn.textContent = '📢 Mở cổng HS';
-            portalBtn.addEventListener('click', publishActiveRoomToPortal);
+                const demoPill = document.createElement('span');
+                demoPill.className = 'th-top-badge demo th-ft-item';
+                demoPill.textContent = '👁️ Máy GV';
 
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.id = 'th-btn-open-live';
-            btn.className = 'th-btn-live';
-            btn.innerHTML = '📡 Thu Bài Live (<span id="th-live-count">0</span>)';
-            btn.addEventListener('click', openTeacherLiveModal);
+                const { portalBtn, liveBtn } = buildTeacherActionButtons('th-ft-item');
 
-            wrap.appendChild(portalBtn);
-            wrap.appendChild(btn);
-            const navTabs = topNav.querySelector('.nav-tabs');
-            if (navTabs) topNav.insertBefore(wrap, navTabs);
-            else topNav.appendChild(wrap);
+                const toggleBtn = document.createElement('button');
+                toggleBtn.type = 'button';
+                toggleBtn.className = 'th-ft-toggle';
+                toggleBtn.title = 'Thu gọn / Mở rộng thanh điều khiển Phòng máy';
+                toggleBtn.textContent = '➖';
+                toggleBtn.addEventListener('click', () => {
+                    const isCol = dock.classList.toggle('collapsed');
+                    toggleBtn.textContent = isCol ? '📡 Phòng máy' : '➖';
+                });
+
+                dock.appendChild(demoPill);
+                dock.appendChild(portalBtn);
+                dock.appendChild(liveBtn);
+                dock.appendChild(toggleBtn);
+                document.body.appendChild(dock);
+            }
         }
 
         ensureTeacherLiveModal();
@@ -1867,6 +1990,7 @@
 
     async function fetchLiveSubmissions(silent) {
         if (silent && hubState.liveLoading) return;
+        syncRuntimeClassIdFromDom();
         const gasUrl = getGasUrl();
         if (!gasUrl) {
             hubState.liveError = 'Chưa dán link Web App (TeamHub.gs). Bấm "⚙️ Link Sheet" góc trên phải để cấu hình.';
