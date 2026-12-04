@@ -471,25 +471,49 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
 * **1. Kiến trúc 3 chế độ dùng chung (`shared/js/team-hub.js`, `vao/index.html`, `backend-gas/TeamHub.gs`):**
   * **`legacy` (`📺 1 Máy TV`):** Giữ nguyên 100% luồng dạy học truyền thống (mặc định).
   * **`teacher` (`👨‍🏫 Máy Giáo Viên` — khóa PIN):** **LUÔN là chế độ Demo thuần (TUYỆT ĐỐI KHÔNG cộng/trừ điểm các tổ hay ghi log học sinh khi GV thao tác thử trên các slide)**, có nút `🔄 Làm lại Demo` (giữ nguyên điểm các tổ), nút `📢 Mở cổng HS` phát link ra `/vao/`, và modal `📡 Thu Bài Live`.
-  * **`team` (`🛡️ Máy Tổ / Nhóm`):**
-    * Khi vào bài ở chế độ `team`, **tự động nhảy thẳng sang hoạt động thực hành chính** (thường là Slide 3); các tab trò chơi lý thuyết/cá cược phụ hoặc ẩn hoặc chỉ cho xem, **tuyệt đối không cộng điểm phụ vào `getTotalScore()`**.
-    * **Submit chủ động & Hook mở khóa Kho Game:** Học sinh chủ động bấm nút **`🚀 NỘP KẾT QUẢ VỀ GIÁO VIÊN`** (không auto-submit ngầm gây nghẽn GAS và giữ cổng kiểm soát trước khi mở thưởng). Sau khi nộp xong lần đầu, nút đổi sang **`🔄 Gửi lại kết quả (Dự phòng)`**. Hỗ trợ mọi dạng bài (Word, PowerPoint, Trắc nghiệm, Gõ phím, Mô phỏng...) thông qua `getStageItems()` chung và hook `onSubmitSuccess` / `gameReward` để mở khóa kho game thưởng.
-    * **Giảm ma sát chọn tên HS ở máy Tổ:** Khi kéo thả/thực hiện nhiệm vụ ở máy Tổ mà HS quên chọn dropdown `"Em lên máy"`, không chặn lỗi cứng — tự gán mặc định `"Đại diện [Tên Tổ]"` (vẫn giữ dropdown cho chọn tên để ghi nhận TT27).
-    * **Chống mất bài khi sập nguồn & Tự sạch khi đổi lớp (2-Tầng Storage):** Lưu cố định `stationName` (số máy/tổ vật lý) trên trình duyệt máy đó; còn `members` và `lessonState` (`storagePrefix`) gắn theo bộ `(lessonKey, classId, todayIso)` — cúp điện/sập nguồn bật lại trong cùng lớp & cùng ngày tự khôi phục 100%, chuyển sang lớp khác hoặc ngày khác tự làm sạch danh sách HS cũ mà vẫn giữ đúng số máy.
-  * **Cổng vào `vao/index.html`:** Khi `get_room` trả về bài đang mở, tự động gập gọn ô nhập mã thủ công (`<details>`) để màn hình chỉ nổi bật 1 nút xanh `🚀 VÀO TIẾT HỌC NGAY`.
+  * **`team` (`🛡️ Máy Học Sinh / Máy Tổ`):**
+    * Khi vào bài ở chế độ `team` (PC Học sinh), áp dụng trọn bộ **Quy chuẩn Vỏ Học Sinh Tối Giản (`Student Shell` — Mục 25, áp dụng từ Tiết 14+)**: vào thẳng khu thực hành, ẩn toàn bộ slide TV (Khởi động, Ghi bài, Vòng Quay, Bảng vàng), bỏ Sidebar `355px` & thanh nhiều tab để hỗ trợ chia đôi màn hình (`500px–600px`), không khóa cứng `100vh` (giảm tối đa chữ & element để tự vừa khung; lỡ tràn cho cuộn bình thường).
+    * **Drop → Grade → Auto-Submit (từ Tiết 14+):** Bỏ bước bấm nút trung gian (`Chấm bài`, `Chốt chặng`, `Nộp kết quả về GV`); khi HS thả/nộp bài ĐẠT thì âm thầm tự gửi kết quả về `TeamHub` (phải có hàng đợi `pendingResubmit` + debounce chống rớt khi `isSubmitting` đang bận) và hiện trạng thái `☁️ Đã tự gửi lúc HH:mm`, vẫn giữ link nhỏ tải CSV dự phòng khi rớt mạng. Hỗ trợ mọi dạng bài qua `getStageItems()` và hook `onSubmitSuccess` / `gameReward`. Các slide phụ không cộng điểm vào `getTotalScore()`.
+    * **Không chặn bước bằng chọn tên lặp lại:** Đã chọn tên ở bước vào cửa thì không bắt chọn lại `<select>` ở từng chặng (nếu nhiều HS ngồi chung 1 máy thì dùng pill tên 1 chạm gồm đúng các bạn ngồi máy đó, hoặc mặc định đại diện máy).
+    * **Lưu trữ 2 tầng & Chống ghi đè dòng Sheet:** Tầng 1 (`LS_PC_STATION_KEY`) cố định tên máy vật lý (`Máy 01`..`Máy 35`) trên trình duyệt máy đó; lưu ý trên `TeamHub.gs`, `stationType === 'team'` gộp theo tên Tổ (`TEAM|tổ X`) còn `machine`/`custom` gộp theo `clientId`, nên khi chạy 20–35 PC cùng lúc BẮT BUỘC định danh theo `Máy XX` (hoặc kèm `clientId`) để các máy cùng tổ không ghi đè nhau. Tầng 2 (`(lessonKey, classId, todayIso)`) gắn danh sách thành viên và tiến độ theo lớp + ngày.
+  * **Cổng vào `vao/index.html`:** Thẻ `<details>` nhập mã thủ công mặc định **đóng** (bỏ `open`), gom thành dòng chữ nhỏ ở chân trang; khi `get_room` có phòng mở, màn hình chỉ nổi bật nút trung tâm `🚀 VÀO TIẾT HỌC NGAY`.
 * **2. Nạp bài Live & Bảo toàn điểm chỉnh tay (`TeamHub.applyLiveSubmissions` & `recordManualOffset`):**
   * Gọi hàm dùng chung `TeamHub.applyLiveSubmissions(state, items, opts)` thay vì viết lại trong HTML từng bài.
   * Mọi thao tác phạt ồn (`-10%`) hoặc chỉnh điểm tay (Sidebar / Slide 7) phải gọi `TeamHub.recordManualOffset(state, teamName, delta)` để công thức `startingScore + liveScore + manualOffset` không làm mất điểm phạt/thưởng khi GV nạp Live lại.
 * **3. Slide 6–7 Rà Soát TT27/SMAS & Xuất CSV (`shared/js/review-export.js`):**
   * Nhúng `../../shared/js/review-export.js` và dùng `ReviewExport.createController(...)` cho **Slide 6 (Bảng vàng đồng hạng)**, **Slide 7 (Chỉnh điểm Tổ/Máy, lọc/tìm HS, pills `T / H / C / Chưa`, sửa tay nhận xét `SMAS`, tính lại theo Nhật ký)** và **Xuất CSV Multi-Section** qua `window.uploadCsvToDrive` + `LessonExport.buildFileName` (hỗ trợ `demonConfig` cho Khối 5).
-* **4. Dropzone, Khóa Chống Spam Tải Tệp 5s & Hướng Dẫn `Downloads`:**
+* **4. Dropzone, Khóa Chống Spam Tải Tệp & Hướng Dẫn `Downloads`:**
   * Thống nhất dùng `window.OoxmlCore.setupOfficeDropzone(...)` cho mọi vùng kéo thả `.docx`/`.pptx`.
-  * Mọi nút tải tệp thực hành / ảnh mẫu cho HS BẮT BUỘC có **khóa chống bấm liên tiếp 5 giây** (`btn.disabled = true`) và đổi nhãn chỉ rõ thư mục `Downloads` (tránh tải trùng `(1), (2)...`).
-  * Ở máy Tổ có thực hành tệp Office, hiển thị hướng dẫn 3 bước ngắn gọn ngay dưới thanh tải tệp: *1. Mở tệp ở góc trên Chrome → bấm `Enable Editing` | 2. Làm xong bấm `Ctrl + S` | 3. Chọn tệp mới nhất trong `Downloads` để nộp*.
+  * Mọi nút tải tệp thực hành / ảnh mẫu cho HS BẮT BUỘC có **khóa chống bấm liên tiếp** (disable ngắn ~3–5 giây chống tải trùng `(1), (2)...`), sau đó đổi sang trạng thái `"✅ Đã tải vào Downloads"` kèm link phụ nhỏ `"Tải lại nếu lỡ xóa"`. Với bài sửa nối tiếp trên cùng 1 tệp Word/PPT, từ Bước 2 trở đi ẩn/thu gọn nút tải file gốc để HS không tải đè mất bài.
+  * Đặt dải 3 bước bằng icon ngay sát nút tải: `① Mở file góc trên Chrome → bấm nút vàng [Enable Editing] → ② Sửa xong bấm [Ctrl + S] → ③ Chọn file ở mục [Downloads]`.
 * **5. Bộ DOM Hooks Chuẩn Cho `TeamHub` & `ReviewExport` (Áp Dụng Mọi Tiết Từ Tuần 14+):**
   * **Setup:** `#setup-screen` (`.setup-card` hoặc `.setup-box`), `#classSel`, `#teamCountSel`, `#startScoreInput`, `.btn-start-lesson`.
   * **Workspace & Nav:** `.top-nav`, `.top-lesson-meta`, `.nav-tabs`, `.nav-tab[data-slide="6"]`, `.nav-tab[data-slide="7"]`, Sidebar `#sidebarPanel` hoặc `#sidebar`.
   * **Slide 6–7:** `#winnerBanner`, `#leaderboardList`, `#btn-slide6-export`, `#btn-slide6-review`, `#reviewTeamsGrid`, `#reviewStudentStats`, `#reviewSearchInput`, `.review-filter-btn[data-rfilter]`, `#reviewStudentsTbody`.
+
+### 25. Quy Chuẩn UI Tối Giản Cho Học Sinh Tự Thao Tác PC (`Student Shell` — Áp Dụng Từ Tiết 14 Trở Đi, Không Sửa Ngược Tiết 13)
+* **Nguyên tắc cốt lõi:** Học sinh tiểu học chỉ cần **tự đọc là hiểu và tự làm được, không cần nghe giảng lại**. Giữ nguyên bộ "đồ chơi" đầy đủ (Đấu giá, Cổ đông, Chấm chéo, Phe Quỷ, Gacha, Vòng Quay, Bảng vàng) cho chế độ TV của GV; khi chạy trên PC học sinh (`role === 'team'`) phải tách sang **Vỏ Học Sinh tối giản**:
+* **1. Xóa "cửa ải hành chính" trước khi vào bài:**
+  * Khi mở qua `/vao/` (`role === 'team'`), **tuyệt đối không hiển thị màn Setup 3 vai trò** (`1 Máy TV / Máy GV / Máy Tổ`), không hiện `Cài Link Thu Bài`, `Điểm sàn` hay `Dọn dữ liệu máy`.
+  * Màn vào cửa chỉ còn đúng 2 bước chạm: (1) Ô vuông lớn chọn Tổ/Máy (hoặc tự nhận cố định `Máy XX` của PC đó), (2) Chạm chọn nhanh thẻ tên 1 chạm của các bạn ngồi máy; nút **`🚀 VÀO LÀM BÀI`** nằm trung tâm duy nhất.
+* **2. Giao diện "1 Cột Thẳng" & Không khóa cứng `100vh`:**
+  * **Xóa bỏ hoàn toàn Sidebar (`310–355px`) và thanh 5–7 tab slide** khi `role === 'team'`; vào thẳng khu thực hành chính.
+  * Thay bằng **1 thanh tiến độ siêu mảnh trên đỉnh (~48px)**: `🛡️ [Tổ/Máy] | [1 ✅] — [2 🔵] — [3] — [4] | ☁️ Đã gửi thầy`.
+  * **Responsive hẹp (`500px–600px`) cho chia đôi màn hình (`Win + ⬅️ / ➡️`):** Toàn bộ bài làm xếp thành 1 cột dọc (trên là đề/checklist ngắn, dưới là nút/khung nộp) để đặt Chrome nửa trái — Word/PowerPoint nửa phải.
+  * **KHÔNG khóa cứng `height: 100vh; overflow: hidden`:** Giảm tối đa số lượng chữ và element để trang tự gọn không tràn; nếu màn hình nhỏ hoặc nội dung lỡ tràn thì **cho phép cuộn bình thường (`overflow-y: auto`)**, tuyệt đối không cắt xén làm mất nút nộp.
+* **3. "Trẻ con hóa" ngôn ngữ & Tách đề thành Checklist thị giác:**
+  * Đổi sạch từ vựng kỹ thuật/GV sang ngôn ngữ hành động của trẻ: `Hợp đồng 1 (NV1a)` → `Bước 1`, `Chấm XML tự động` → `Kiểm tra bài`, `Tải Word thô` → `1. Tải bài về máy`; bỏ chữ `Prompt`, `Cổ đông`, `Đấu giá`, `TT27`, `SMAS`, `Tệp thực hành trên máy GV`.
+  * Cắt bỏ hoàn toàn đoạn `lead-text` 3–4 dòng, `.econ-note`, chip mã bài và `<textarea readonly>` lặp lại đề.
+  * Biến yêu cầu dài thành **từng dòng ngắn 1 ý có ô checkbox cục bộ** kèm ký hiệu phím (`✂️ Ctrl+X`, `📋 Ctrl+V`) để HS làm xong ý nào tự tick ý đó.
+* **4. Vòng lặp Tải – Sửa – Nộp 1 chạm (`Drop → Grade → Auto-Submit`):**
+  * Không dùng các nút trung gian (`Chấm bài`, `Chốt chặng`, `Nộp về GV` ở sidebar). Kéo thả/chọn file xong → chấm ngay lập tức:
+    * Chưa đạt: hiện khung đỏ thật ngắn ngay trên vùng nộp, chỉ ghi đúng dòng cần sửa + nhắc `Ctrl + S` rồi nộp lại.
+    * Đạt: khen ngắn gọn + nút xanh `Sang Bước tiếp ▶` (nếu còn bước), đồng thời **âm thầm auto-submit** về máy GV.
+* **5. Quy hoạch riêng theo từng Khối khi ở chế độ PC tự làm:**
+  * **Khối 1 & 2:** Full-screen sân chơi trực quan (1 bài tập chuột/phím ở giữa + thanh tiến độ `3/10` ở trên); bỏ Tổ, Gacha, đồng hồ đếm giây, modal chuyển lượt; phải tự hiểu bằng hình/icon + 2–5 chữ (không phụ thuộc `speechSynthesis` vì phòng máy hay tắt loa).
+  * **Khối 3:** Chế độ đọc truyện độc lập (khung minh họa + thoại ngắn + 3 nút chọn lớn); bỏ bảng Tâm trạng 4 tổ, bỏ chọn HS từng lượt, bỏ thanh giải cứu & xếp hạng ở sidebar.
+  * **Khối 4:** 1 cột chia đôi được màn hình (ảnh mẫu Slide thu gọn + 2–3 gạch đầu dòng ngắn + khung thả `.pptx` chấm tức thì & tự gửi). Mục AI bắt lỗi: bỏ `<textarea readonly>`, bấm chọn thẻ lệnh là AI chạy và hiện luôn 4 slide để bấm tìm lỗi.
+  * **Khối 5:** 1 cột Checklist 4 bước Word có checkbox cục bộ + dải hướng dẫn `Enable Editing / Ctrl+S / Downloads` + khóa nút tải + khung thả `.docx` tự chấm & tự gửi ngay.
 
 ---
 
@@ -560,8 +584,9 @@ Trước khi gửi phản hồi hoàn thành cho Giáo viên, AI phải tự rà
 - [ ] Giao diện đã tinh lọc tối đa chữ mô tả (Zero-Clutter), không nhồi nhét văn bản giải thích cơ chế ngầm, nhãn thừa thãi hay câu chữ kỹ thuật lê thê làm rác màn chiếu?
 - [ ] Thanh điều khiển/chọn tổ có thiết kế thoáng đãng, hợp nhất (`min-height: 54px - 58px; overflow: visible;`), tuyệt đối KHÔNG bị lỗi scrollbar Windows chém cụt nút bấm?
 - [ ] Bố cục chia đôi Khay làm bài & Kho tài nguyên có tuân thủ chuẩn 2 cột cố định tỉ lệ 1/3 - 2/3 (CẤM dùng media query sập thành 1 cột dọc)?
-- [ ] **Phòng máy `TeamHub` & `ReviewExport` (từ Tuần 14+):** Đã nhúng `team-hub.js` và `review-export.js`, giữ đủ bộ DOM hooks chuẩn, để `role === 'teacher'` là Demo thuần (không cộng/trừ điểm tổ), giữ Submit chủ động + `applyLiveSubmissions` + `recordManualOffset` + lưu trữ 2 tầng chống sập nguồn?
-- [ ] **Dropzone & Tải tệp thực hành:** Đã thống nhất dùng `OoxmlCore.setupOfficeDropzone(...)`, gắn khóa chống bấm liên tiếp 5 giây cho mọi nút tải tệp/ảnh mẫu và có hướng dẫn 3 bước (`Enable Editing` → `Ctrl + S` → nộp từ `Downloads`) ở máy Tổ chưa?
+- [ ] **Phòng máy `TeamHub` & `ReviewExport` (từ Tiết 14+):** Đã nhúng `team-hub.js` và `review-export.js`, giữ đủ bộ DOM hooks chuẩn, để `role === 'teacher'` là Demo thuần (không cộng/trừ điểm tổ), giữ `applyLiveSubmissions` + `recordManualOffset` + lưu trữ 2 tầng chống sập nguồn chưa?
+- [ ] **Vỏ Học Sinh Tối Giản PC (`role === 'team'`, từ Tiết 14+):** Đã bỏ Setup 3 vai trò / nút GV ở cửa vào, bỏ Sidebar & tab slide TV, dùng thanh tiến độ mảnh ~48px ở đỉnh, bố cục 1 cột hỗ trợ chia đôi màn hình `500–600px` không khóa cứng `100vh` (tràn thì cho cuộn), ngôn ngữ hành động + checklist có checkbox cục bộ, khóa nút tải chống trùng + dải 3 icon `Enable Editing / Ctrl+S / Downloads`, và luồng `Drop → Grade → Auto-Submit` (có queue chống rớt)?
+- [ ] **Dropzone & Tải tệp thực hành:** Đã thống nhất dùng `OoxmlCore.setupOfficeDropzone(...)`, gắn khóa chống bấm liên tiếp cho mọi nút tải tệp/ảnh mẫu và giữ link phụ tải lại khi cần chưa?
 
 ---
 
