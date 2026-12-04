@@ -678,6 +678,8 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 </head>
 
@@ -689,6 +691,9 @@
             <div id="intro-date" class="intro-date"></div>
             <div class="intro-subject">Tin học</div>
             <div class="intro-title">BÀI 4: HÀNG PHÍM DƯỚI</div>
+            <div id="setup-screen" style="margin:0 auto 16px; max-width:520px; width:100%;">
+                <div class="setup-card" style="padding:0; background:transparent; box-shadow:none; border:none;"></div>
+            </div>
             <button class="btn-enter" onclick="enterGame()">Bắt đầu bài học 🐸</button>
         </div>
     </div>
@@ -737,8 +742,9 @@
                 <button class="btn-ctrl btn-green" onclick="skipStudent()"
                     title="Đẩy bạn hiện tại xuống cuối và gọi bạn kế tiếp">⏭ Qua bạn kế</button>
                 <button class="btn-ctrl btn-orange" onclick="showEndGameModal()">🏆 Bảng Vinh Danh</button>
+                <button class="btn-ctrl" style="background:#0284c7;color:#fff;" onclick="if(window.openReviewOverlay)window.openReviewOverlay();" title="Rà soát TT27 & Xuất CSV">📋 Rà soát & CSV</button>
                 <button class="btn-ctrl btn-red" onclick="clearSavedData()"
-                    title="Xóa dữ liệu đã lưu của lớp này để chơi lại từ đầu">🗑️ Xóa Data</button>
+                    title="Dạy Lớp Mới">🔄 Dạy Lớp Mới</button>
             </div>
         </div>
 
@@ -813,6 +819,8 @@
             <h2 style="font-size:38px; color:#d84315; margin:0 0 10px;">🏆 BẢNG XẾP HẠNG CHUNG CUỘC 🏆</h2>
             <div class="endgame-list" id="endgame-list"></div>
             <div style="margin-top:14px; display:flex; justify-content:center; gap:12px;">
+                <button class="btn-ctrl" style="font-size:20px; padding:10px 24px; background:#0284c7; color:#fff;"
+                    onclick="if(window.openReviewOverlay)window.openReviewOverlay();">📋 Rà soát TT27 & CSV</button>
                 <button class="btn-ctrl btn-green" style="font-size:20px; padding:10px 30px;"
                     onclick="closeEndGameModal()">Đóng bảng</button>
             </div>
@@ -857,6 +865,70 @@
         let speedAnimFrame = null;
         let queueSearchKeyword = "";
 
+        const LESSON_KEY = 'K2_T07';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k2_tiet_07_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: [],
+            logs: []
+        };
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+        function syncK2T07Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const totalSc = Object.values(studentScores).reduce((a, b) => a + (Number(b) || 0), 0);
+            const bridge = {
+                startingScore: 0,
+                teams: [{ id: 1, name: 'Cả lớp', score: totalSc }],
+                students: currentClassList.map(s => s.name || s),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: __hubState.logs
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Hàng phím dưới Tốc độ (Live)',
+                defaultItemLabel: 'Gõ từ 3 chữ cái',
+                onNotify: (msg, type) => window.showToast && window.showToast(msg, type),
+                onAfterApply: () => {
+                    __hubState.logs = bridge.logs;
+                    saveStateToLocal();
+                }
+            }, opts || {}));
+        }
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '2',
+                lessonNo: '07',
+                getState: () => {
+                    const playedObjs = currentClassList.filter(s => playedStudentIds.includes(s.id));
+                    const totalSc = Object.values(studentScores).reduce((a, b) => a + (Number(b) || 0), 0);
+                    return {
+                        classId: selectedClass,
+                        teams: [{ id: 1, name: 'Gõ tốc độ Hàng phím dưới', score: totalSc }],
+                        students: currentClassList.map(s => s.name),
+                        doneStudents: Array.from(new Set([...playedObjs.map(s => s.name), ...__hubState.doneStudents])),
+                        logs: playedObjs.map(s => ({
+                            team: 'Cả lớp',
+                            student: s.name,
+                            action: 'Gõ từ 3 chữ cái hàng dưới',
+                            result: `${studentScores[s.id] || 0} điểm tốc độ`,
+                            delta: studentScores[s.id] || 0
+                        })).concat(__hubState.logs),
+                        studentTeamMap: __hubState.studentTeamMap,
+                        studentOverrides: __hubState.studentOverrides
+                    };
+                },
+                onSave: () => saveStateToLocal(),
+                onToast: (msg, type) => window.showToast && window.showToast(msg, type)
+            })
+            : null;
+
         /* =========================================================================
            2. KHỞI TẠO & LƯU TRỮ LOCALSTORAGE (CHỐNG F5 MẤT DỮ LIỆU)
            ========================================================================= */
@@ -866,15 +938,7 @@
             document.getElementById("intro-date").innerText =
                 `${days[today.getDay()]}, ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
 
-            try {
-                const res = await fetch('../../assets/data/students_2_2026_2027.json');
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data && Object.keys(data).length) classLists = data;
-                }
-            } catch (e) {
-                console.log("Dùng danh sách dự phòng tích hợp sẵn.");
-            }
+            classLists = FALLBACK_CLASSES;
 
             let lastClass = localStorage.getItem("bgtieu_hoc_k2_tiet_07_active_class_state");
             if (!lastClass) {
@@ -887,6 +951,12 @@
             if (lastClass) {
                 selectedClass = lastClass;
                 document.getElementById("class-select").value = selectedClass;
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    classSelectId: 'class-select'
+                });
             }
         };
 
@@ -909,6 +979,10 @@
             };
             localStorage.setItem("bgtieu_hoc_k2_tiet_07_active_class_state", selectedClass);
             localStorage.setItem(getStorageKey(selectedClass), JSON.stringify(payload));
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
+            }
         }
 
         function loadStateFromLocal(cls) {
@@ -978,9 +1052,43 @@
         }
 
         function enterGame() {
+            const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+                ? window.TeamHub.readSetupProfile({ classSelectId: 'class-select' })
+                : null;
+            if (profile && profile.classId) {
+                document.getElementById("class-select").value = profile.classId;
+            }
             document.getElementById("intro-slide").style.display = "none";
             document.getElementById("app-container").style.display = "flex";
             switchClass(document.getElementById("class-select").value);
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 2 · Bài 4 (Tiết 2): Gõ tốc độ Hàng phím dưới',
+                    classId: selectedClass,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'game',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: ['#intro-slide']
+                    },
+                    getStageItems: () => playedStudentIds.map((id, idx) => {
+                        const stu = currentClassList.find(s => s.id === id);
+                        return {
+                            id: `turn_${idx + 1}`,
+                            label: 'Gõ từ 3 chữ cái',
+                            done: true,
+                            pass: true,
+                            score: studentScores[id] || 0,
+                            student: stu ? stu.name : ''
+                        };
+                    }),
+                    getTotalScore: () => Object.values(studentScores).reduce((a, b) => a + (Number(b) || 0), 0),
+                    getSummaryMetric: () => `${playedStudentIds.length} HS hoàn thành`,
+                    onApplySubmissions: (items) => syncK2T07Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK2T07Live(items, { silent: true })
+                });
+            }
         }
 
         function shuffleArray(array) {
@@ -1367,6 +1475,13 @@
 
         function banStudent(studentId) {
             if (!bannedStudentIds.includes(studentId)) bannedStudentIds.push(studentId);
+            const stuObj = currentClassList.find(s => s.id === studentId);
+            if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, 'Cả lớp', -50);
+            }
+            if (typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(stuObj ? stuObj.name : 'Học sinh', 1, 'lượt chơi');
+            }
             const idx = remainingStudents.findIndex(s => s.id === studentId);
             if (idx > -1) {
                 remainingStudents.splice(idx, 1);

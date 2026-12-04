@@ -807,6 +807,8 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 </head>
 
@@ -856,7 +858,8 @@
 
     <!-- Màn hình Setup -->
     <div id="setup" class="show">
-        <div class="mbox" style="text-align:center; max-width: 580px;">
+        <div id="setup-screen" style="display:contents;">
+        <div class="mbox setup-card" style="text-align:center; max-width: 600px;">
             <h2 style="color: #7dffd4; font-size: 2rem; margin-top: 0">CÀI ĐẶT TRÒ CHƠI</h2>
             <div style="text-align: left; margin-bottom: 20px;">
                 <label style="font-weight: bold; margin-bottom: 8px; display: block;">1. Chọn lớp:</label>
@@ -907,8 +910,8 @@
                 </select>
             </div>
 
-            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
-                <button class="btn good" style="font-size: 1.2rem; flex: 1; padding: 15px;"
+            <div class="btn-start-lesson-wrap" style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <button class="btn good btn-start-lesson" style="font-size: 1.2rem; flex: 1; padding: 15px;"
                     onclick="loadAndStart(false)">▶ TIẾP TỤC VÁN CŨ</button>
                 <button class="btn yellow" style="font-size: 1.2rem; flex: 1; padding: 15px;"
                     onclick="loadAndStart(true)">🔄 TẠO VÁN MỚI</button>
@@ -920,8 +923,9 @@
                     bản đồ và điểm số.</p>
                 <button class="btn outline"
                     style="font-size: 0.9rem; padding: 8px 12px; border-color: #ff5c6c; color: #ff5c6c;"
-                    onclick="clearLocalData()">🗑️ Xóa sạch dữ liệu</button>
+                    onclick="clearLocalData()">🔄 Dạy Lớp Mới</button>
             </div>
+        </div>
         </div>
     </div>
 
@@ -1013,9 +1017,9 @@
             }
             const d = new Date(), pad = n => String(n).padStart(2, '0');
             const c = String(classId || '4_1').replace(/[\/_]/g, '-');
+            const dateStr = `Ngay_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
             const timeStr = `${pad(d.getHours())}h${pad(d.getMinutes())}p${pad(d.getSeconds())}s`;
-            const dateStr = `Ngay_${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
-            return `KetQua_TinHoc4_Lop_${c}_Tiet_06_${timeStr}_${dateStr}.csv`;
+            return `KetQua_TinHoc4_Lop_${c}_Tiet_06_${dateStr}_${timeStr}.csv`;
         }
 
         // Các biến Đồ thị
@@ -1084,16 +1088,22 @@
                 QZ = window.QUESTS_DATA.QZ || [];
             }
 
-            // LOAD DANH SÁCH LỚP
-            let studentNames;
+            // LOAD DANH SÁCH LỚP (từ students_all_2026_2027.js / core.js)
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
+            let studentNames = [];
             try {
-                const res = await fetch('../../assets/data/students_4_2026_2027.json');
-                if (!res.ok) throw new Error(`HTTP ${res.status} khi tải danh sách lớp`);
-                const data = await res.json();
-                studentNames = data[currentClassID] || FALLBACK_JSON[currentClassID] || FALLBACK_JSON["4_1"];
+                if (typeof window.loadLessonStudents === 'function') {
+                    const loaded = await window.loadLessonStudents(currentClassID, '../../assets/data/');
+                    if (Array.isArray(loaded) && loaded.length) studentNames = loaded.map(s => s.displayName || s.name);
+                }
             } catch (err) {
                 console.error("Lỗi tải danh sách lớp", err);
-                studentNames = FALLBACK_JSON[currentClassID] || FALLBACK_JSON["4_1"];
+            }
+            if (!studentNames.length) {
+                studentNames = (typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassID, '4_1') : null)
+                    || FALLBACK_JSON[currentClassID] || FALLBACK_JSON["4_1"];
             }
 
             // Khôi phục HS bổ sung bằng tay
@@ -1117,6 +1127,138 @@
             studentTeamMap = migrateStudentValues(savedStudentTeamMap);
 
             init(forceNew);
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: 'K4_T06',
+                    lessonTitle: 'Tin học 4 · Bài 3 (Tiết 2): Mạng Nhện An Toàn',
+                    classId: currentClassID,
+                    storagePrefix: 'bgtieu_hoc_k4_tiet_06_',
+                    activityType: 'interactive_lab',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: []
+                    },
+                    getStageItems: () => (gameLog || []).map((l, idx) => ({
+                        id: `web_${idx + 1}`,
+                        label: l.question || 'Chiếm nút mạng',
+                        done: true,
+                        pass: l.result === 'ĐÚNG',
+                        score: l.result === 'ĐÚNG' ? 100 : 0,
+                        student: l.student || ''
+                    })),
+                    getTotalScore: () => (gameLog || []).filter(l => l.result === 'ĐÚNG').length * 100,
+                    getSummaryMetric: () => `${(gameLog || []).filter(l => l.result === 'ĐÚNG').length} nút đúng / ${(gameLog || []).length} lượt`,
+                    onApplySubmissions: (items) => syncK4T06Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK4T06Live(items, { silent: true })
+                });
+            }
+        }
+
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+        let __liveTeams = [];
+
+        function getK4T06Teams() {
+            if (__liveTeams.length > 0) return __liveTeams;
+            return Array.from({ length: numT || 4 }, (_, i) => ({
+                id: i + 1,
+                name: (TEAMS[i] && TEAMS[i].n) || `Tổ ${i + 1}`,
+                score: 1000 + ((owned && owned[i]) ? (owned[i].size * 100) : 0) + (Number(__hubState.manualOffsetByStation[((TEAMS[i] && TEAMS[i].n) || `Tổ ${i + 1}`).toLowerCase()]) || 0)
+            }));
+        }
+
+        function syncK4T06Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 1000,
+                teams: getK4T06Teams(),
+                students: classStudents.map(s => s.displayName || s.name),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: gameLog.map(l => ({
+                    time: l.time || '', stage: 'Mạng Nhện An Toàn', teamName: l.team || '',
+                    studentName: l.student || '', content: l.question || '', result: l.result || '',
+                    deltaScore: l.result === 'ĐÚNG' ? 100 : 0, tt27: l.result === 'ĐÚNG' ? 'T' : 'H',
+                    liveTag: l.liveTag
+                }))
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Mạng Nhện An Toàn (Live)',
+                defaultItemLabel: 'Câu hỏi an toàn web',
+                onNotify: (msg, type) => toast(msg, type === 'bad' ? 'bad' : 'good'),
+                onAfterApply: () => {
+                    __liveTeams = bridge.teams;
+                    const nonLive = gameLog.filter(l => !l.liveTag);
+                    const liveOnly = bridge.logs.filter(l => l.liveTag).map(l => ({
+                        time: l.time, team: l.teamName, student: l.studentName,
+                        question: l.content, result: l.tt27 === 'T' ? 'ĐÚNG' : 'SAI', liveTag: l.liveTag
+                    }));
+                    gameLog = nonLive.concat(liveOnly);
+                    saveGameState();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '4',
+                lessonNo: '06',
+                getState: () => ({
+                    classId: currentClassID,
+                    startingScore: 1000,
+                    teams: getK4T06Teams(),
+                    students: classStudents.map(s => s.displayName || s.name),
+                    logs: gameLog.map(l => ({
+                        time: l.time || '', stage: 'Mạng Nhện An Toàn', teamName: l.team || '',
+                        studentName: l.student || '', content: l.question || '', result: l.result || '',
+                        deltaScore: l.result === 'ĐÚNG' ? 100 : 0, tt27: l.result === 'ĐÚNG' ? 'T' : 'H'
+                    })),
+                    doneStudents: __hubState.doneStudents,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => saveGameState(),
+                renderTeamsSidebar: () => {},
+                onNotify: (msg, type) => toast(msg, type === 'bad' ? 'bad' : 'good'),
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Nhận biết tốt thông tin có hại và cách phòng tránh an toàn khi xem trang web.';
+                    if (tt27 === 'H') return 'Hoàn thành các tình huống nhận diện an toàn trên Internet theo hướng dẫn.';
+                    if (tt27 === 'C') return 'Cần rèn thêm kỹ năng nhận biết và tránh các nội dung không phù hợp trên web.';
+                    return 'Tham gia trò chơi Mạng Nhện An Toàn tại lớp.';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG MẠNG NHỆN AN TOÀN',
+                    logTitle: 'NHẬT KÝ MẠNG NHỆN AN TOÀN (TIẾT 06)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: 'K4_T06',
+                    lessonTitle: 'Tin học 4 · Bài 3 (Tiết 2): Mạng Nhện An Toàn',
+                    storagePrefix: 'bgtieu_hoc_k4_tiet_06_'
+                });
+            }
+        });
+
+        function applyManualOffsetHelper(teamName, delta) {
+            if (delta && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, teamName, delta);
+            }
+            if (delta < 0 && typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(teamName, Math.abs(delta), 'điểm');
+            }
         }
 
         /* ===== LƯU TRỮ VÀ KHÔI PHỤC TRẠNG THÁI GAME ===== */
@@ -1136,6 +1278,10 @@
             };
             saveValue('gameState', JSON.stringify(state));
             saveValue('gameLog', JSON.stringify(gameLog));
+            if (window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team') {
+                if (typeof window.TeamHub.refreshProgress === 'function') window.TeamHub.refreshProgress();
+                if (typeof window.TeamHub.scheduleAutoSync === 'function') window.TeamHub.scheduleAutoSync();
+            }
         }
 
         /* ===== MAP N  BƯỚC ===== */
@@ -1792,6 +1938,10 @@
 
         // XUẤT CSV THEO DẠNG DANH SÁCH LỚP (1 HÀNG / HS)
         window.exportCSV = function () {
+            if (__reviewCtrl && typeof __reviewCtrl.openReviewOverlay === 'function') {
+                __reviewCtrl.openReviewOverlay();
+                return;
+            }
             let csvContent = "\uFEFFSTT,Mã học sinh,Họ tên,Tổ,Số lượt ĐÚNG,Số lượt SAI,Chi tiết câu hỏi\n";
 
             const stats = new Map();

@@ -18,6 +18,8 @@
     <script src="../../shared/js/docx-grader.js"></script>
     <script src="../../shared/js/ui-components.js"></script>
     <script src="../../shared/js/demon-mode.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 
     <style>
@@ -3605,6 +3607,9 @@
             const penalty = Math.max(10, Math.round(team.score * 0.1));
             team.score = Math.max(0, team.score - penalty);
             const actualDeduct = prevScore - team.score;
+            if (!team.isDemon && actualDeduct > 0 && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, team.name, -actualDeduct);
+            }
             if (typeof window.announcePointDeduction === 'function') {
                 window.announcePointDeduction(team.name, actualDeduct, 'xu');
             }
@@ -3633,7 +3638,13 @@
                 const val = parseInt(input.value, 10);
                 if (!isNaN(val)) {
                     const team = teams.find(t => t.id === teamId);
-                    if (team) team.score = Math.max(0, val);
+                    if (team) {
+                        const prev = team.score;
+                        team.score = Math.max(0, val);
+                        if (!team.isDemon && team.score !== prev && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                            window.TeamHub.recordManualOffset(__hubState, team.name, team.score - prev);
+                        }
+                    }
                 }
                 span.style.display = 'block';
                 input.style.display = 'none';
@@ -3783,14 +3794,187 @@
             document.querySelectorAll('.notebookDateDisplay').forEach(el => el.textContent = dateStr);
         }
 
+        const LESSON_KEY = 'K5_T12';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k5_tiet_12_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+
+        function syncLiveSubmissions(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const humanTeams = teams.filter(t => !t.isDemon);
+            const bridge = {
+                startingScore: configuredStartingScore || STARTING_SCORE,
+                teams: humanTeams.map(t => ({ id: t.id, name: t.name, score: t.score })),
+                students: studentsList.map(s => s.name),
+                doneStudents: Array.from(calledStudents || []),
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: telemetryLogs.map(l => ({
+                    time: l.time || l.timestamp || '', stage: l.stage || l.type || 'Đua Tốc Độ Word',
+                    teamName: l.teamName || '', studentName: l.studentName || '',
+                    content: l.content || l.stepTitle || l.detail || l.type || 'Thực hành .docx',
+                    result: l.result || (l.pass ? 'Đạt' : ''), deltaScore: Number(l.delta || l.score || 0),
+                    tt27: l.pass ? 'T' : '', liveTag: l.liveTag
+                }))
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Xưởng Đề & Đua Tốc Độ Word (Live)',
+                defaultItemLabel: 'Bước thực hành .docx',
+                onNotify: (msg, type) => window.toast && window.toast(msg, 2800, type === 'bad' ? 'var(--coral)' : 'var(--mint)'),
+                onAfterApply: () => {
+                    teams = bridge.teams.map((t, idx) => ({
+                        id: idx + 1,
+                        name: t.name,
+                        score: t.score,
+                        isDemon: false
+                    }));
+                    bridge.students.forEach(name => {
+                        if (!studentsList.some(s => s.name === name)) {
+                            studentsList.push({ id: studentsList.length + 1, name, isDemon: false });
+                        }
+                    });
+                    const nonLive = telemetryLogs.filter(l => !l.liveTag);
+                    const liveOnly = bridge.logs.filter(l => l.liveTag).map(l => ({
+                        type: 'live_docx',
+                        stage: l.stage,
+                        teamName: l.teamName,
+                        studentName: l.studentName,
+                        content: l.content,
+                        result: l.result,
+                        pass: l.tt27 === 'T',
+                        score: l.deltaScore,
+                        time: l.time,
+                        liveTag: l.liveTag
+                    }));
+                    telemetryLogs = nonLive.concat(liveOnly);
+                    renderTeams();
+                    if (currentSlide === 7) renderLeaderboard();
+                    saveLocalStorage();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '5',
+                lessonNo: '12',
+                getState: () => ({
+                    classId: currentClass,
+                    startingScore: configuredStartingScore || STARTING_SCORE,
+                    isDemonMode: Boolean(isDemonMode),
+                    demons: demonRecords,
+                    teams: teams.filter(t => !t.isDemon),
+                    students: studentsList.map(s => s.name),
+                    doneStudents: Array.from(calledStudents || []),
+                    logs: telemetryLogs.map(l => ({
+                        time: l.time || l.timestamp || '',
+                        stage: l.stage || l.type || 'Thực hành Word',
+                        teamName: l.teamName || '',
+                        studentName: l.studentName || '',
+                        content: l.content || l.stepTitle || l.detail || l.type || 'Bài Word .docx',
+                        result: l.result || (l.pass ? 'Đạt' : ''),
+                        deltaScore: Number(l.delta || l.score || 0),
+                        tt27: l.pass ? 'T' : ''
+                    })),
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => saveLocalStorage(),
+                renderTeamsSidebar: () => renderTeams(),
+                onNotify: (msg, type) => window.toast && window.toast(msg, 2600, type === 'bad' ? 'var(--coral)' : 'var(--mint)'),
+                isTeamStationMode: isTeamStationMode,
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Thiết kế và thực hành thành thạo định dạng kí tự, bố trí hình ảnh trong Word.';
+                    if (tt27 === 'H') return 'Hoàn thành nhiệm vụ thực hành định dạng văn bản và hình ảnh theo hướng dẫn.';
+                    if (tt27 === 'C') return 'Cần rèn thêm thao tác định dạng văn bản và căn chỉnh ảnh trong Word.';
+                    return 'Tham gia thực hành định dạng văn bản Word tại lớp.';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG CÁC TỔ LOÀI NGƯỜI',
+                    logTitle: 'NHẬT KÝ XƯỞNG ĐỀ & ĐUA TỐC ĐỘ WORD (TIẾT 12)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                },
+                demonConfig: {
+                    excludeDemons: true,
+                    sectionTitle: 'THEO DÕI HÀNH VI & KỶ LUẬT (PHE QUỶ)'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 5 · Bài 6 (Tiết 2): Xưởng Thiết Kế Đề & Đua Tốc Độ Word',
+                    storagePrefix: STORAGE_PREFIX
+                });
+            }
+        });
+
         async function startGame() {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
             const classSelect = document.getElementById('s-class');
             currentClass = classSelect ? classSelect.value : '5_1';
-            STORAGE_KEY = buildStorageKey(currentClass);
+            STORAGE_KEY = (window.TeamHub && typeof window.TeamHub.buildStorageKey === 'function')
+                ? window.TeamHub.buildStorageKey(STORAGE_PREFIX, currentClass)
+                : buildStorageKey(currentClass);
+
+            const initHubForLesson = (startScoreVal) => {
+                if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                    window.TeamHub.initRuntime({
+                        lessonKey: LESSON_KEY,
+                        lessonTitle: 'Tin học 5 · Bài 6 (Tiết 2): Xưởng Thiết Kế Đề & Đua Tốc Độ Word',
+                        classId: currentClass,
+                        storagePrefix: STORAGE_PREFIX,
+                        activityType: 'office_file',
+                        studentShell: {
+                            layout: 'split-screen',
+                            hideSelectors: ['#slide-1', '#slide-2', '#slide-6', '#slide-7']
+                        },
+                        getStageItems: () => {
+                            const items = [];
+                            Object.keys(arenaState || {}).forEach(tid => {
+                                const st = arenaState[tid];
+                                if (!st || !Array.isArray(st.steps)) return;
+                                st.steps.forEach(step => {
+                                    items.push({
+                                        id: `t${tid}_${step.key}`,
+                                        label: step.title || step.key,
+                                        done: step.status === 'submitted' || step.status === 'peer_review',
+                                        pass: Boolean(step.finalPass),
+                                        score: step.finalPass ? (Number(step.scorePreview) || 100) : 0,
+                                        student: step.studentName || ''
+                                    });
+                                });
+                            });
+                            return items;
+                        },
+                        getTotalScore: () => Math.max(0, ((teams[0] && teams[0].score) || startScoreVal) - startScoreVal),
+                        getSummaryMetric: () => `${Math.max(0, ((teams[0] && teams[0].score) || startScoreVal) - startScoreVal)} Xu thực hành Word`,
+                        onApplySubmissions: (items) => syncLiveSubmissions(items, { silent: false }),
+                        onLiveUpdated: (items) => syncLiveSubmissions(items, { silent: true })
+                    });
+                }
+            };
 
             const existingState = loadLocalStorage(currentClass);
             if (existingState && existingState.teams && existingState.teams.length > 0) {
                 await restoreSession(existingState);
+                initHubForLesson(configuredStartingScore || STARTING_SCORE);
+                if (isTeamStationMode()) { currentSlide = 3; updateSlideView(); }
                 if (window.toast) {
                     window.toast(`⚡ Đã tự động khôi phục dữ liệu phiên của Lớp ${currentClass.replace('_', '/')}`, 2500, 'var(--mint)');
                 }
@@ -3838,6 +4022,8 @@
             if (classDisplay) classDisplay.textContent = `Lớp ${currentClass.replace('_', '/')}`;
 
             await loadStudentsForClass(currentClass);
+            initHubForLesson(baseScore);
+            if (isTeamStationMode()) currentSlide = 3;
             renderTeams();
             renderWarmupMatcher();
             renderBuilderTeamTabs();
@@ -3866,21 +4052,8 @@
                     }
                 } catch (e) { }
             }
-            try {
-                const res = await fetch(`../../assets/data/students_5_2026_2027.json`);
-                if (res.ok) {
-                    const data = await res.json();
-                    const list = data[classKey] || data['5_1'] || [];
-                    studentsList = list.map((item, idx) => ({
-                        id: idx + 1,
-                        name: typeof item === 'string' ? item : item.name,
-                        isDemon: false
-                    }));
-                }
-            } catch (e) {
-                const fb = typeof window.getClassStudents === 'function' ? window.getClassStudents(classKey, '5_1') : [];
-                studentsList = fb.map((name, idx) => ({ id: idx + 1, name, isDemon: false }));
-            }
+            const fb = typeof window.getClassStudents === 'function' ? window.getClassStudents(classKey, '5_1') : [];
+            studentsList = fb.map((name, idx) => ({ id: idx + 1, name, isDemon: false }));
             populateStudentDropdowns();
         }
 
@@ -5824,7 +5997,7 @@
                     step.peerVotes = {};
                     step.peerResults = {};
 
-                    const hasOtherTeams = getArenaOtherTeams(arenaActiveTeamId).length > 0;
+                    const hasOtherTeams = !isTeamStationMode() && getArenaOtherTeams(arenaActiveTeamId).length > 0;
                     if (hasOtherTeams) {
                         step.status = 'peer_review';
                         AudioSys.playBeep();
@@ -5843,6 +6016,10 @@
 
                     renderStepArena();
                     saveLocalStorage();
+                    if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                        window.TeamHub.refreshProgress();
+                        window.TeamHub.scheduleAutoSync();
+                    }
                 }
             });
         }
@@ -6676,6 +6853,10 @@
 
         /* ================= XUẤT CSV BÁO CÁO (UTF-8 BOM & DRIVE SYNC) ================= */
         function exportCsvReport() {
+            if (__reviewCtrl && typeof __reviewCtrl.exportLessonCsv === 'function') {
+                __reviewCtrl.exportLessonCsv();
+                return;
+            }
             const now = new Date();
             const YYYY = now.getFullYear();
             const MM = String(now.getMonth() + 1).padStart(2, '0');
@@ -6747,55 +6928,65 @@
             renderDemonSection();
         }
 
+        let selectedPunishDemonName = null;
+
+        function splitPenaltyToHumans(amount) {
+            const humanTeams = teams.filter(t => !t.isDemon);
+            if (!humanTeams.length || amount <= 0) return 0;
+            const share = Math.floor(amount / humanTeams.length);
+            humanTeams.forEach(t => { t.score += share; });
+            return share;
+        }
+
         function renderDemonSection() {
             const sec = document.getElementById('sidebar-demon-section');
             if (!sec) return;
+            const rows = (demonRecords || []).map(d => {
+                if (typeof d.score !== 'number') d.score = 1000;
+                const isSlime = d.status === 'slime';
+                const safeName = d.name.replace(/'/g, "\\'");
+                return `
+                    <div style="display:flex;flex-direction:column;gap:5px;padding:7px 9px;background:#1e1b4b;border:1.5px solid ${isSlime ? '#22c55e' : '#a855f7'};border-radius:8px;margin-top:6px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                            <span style="font-size:13px;font-weight:900;color:${isSlime ? '#86efac' : '#fef08a'};">${isSlime ? '🟢 ' + d.name + ' 🔇' : '😈 ' + d.name}</span>
+                            <span style="font-size:13.5px;font-weight:900;color:#c084fc;">${d.score} Xu</span>
+                        </div>
+                        <div style="display:flex;gap:4px;">
+                            ${isSlime ? '' : `<button type="button" class="btn-score-quick minus" style="flex:1;font-size:11.5px;padding:4px 6px;" onclick="openDemonPunishModal('${safeName}')">⚡ Phạt</button>`}
+                            ${isSlime ? '' : `<button type="button" class="btn-score-quick" style="flex:1;font-size:11.5px;padding:4px 6px;background:#991b1b;color:#fff;" onclick="explodeDemonStudent('${safeName}')">💥 Nổ</button>`}
+                            <button type="button" class="btn-score-quick" style="flex:1;font-size:11.5px;padding:4px 6px;background:#047857;color:#fff;" onclick="pardonDemonStudent('${safeName}')">🕊️ Trả về</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
             sec.innerHTML = `
                 <div style="background:#2e1065; border:1.5px solid #c084fc; border-radius:10px; padding:10px 12px; margin-top:8px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <span style="font-size:13px; font-weight:900; color:#fef08a;">😈 QUỸ MA VƯƠNG:</span>
-                        <span style="font-size:15px; font-weight:900; color:#c084fc;">${demonReliefFund} Xu</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                        <span style="font-size:13px; font-weight:900; color:#fef08a;">😈 PHE QUỶ (${(demonRecords || []).length})</span>
+                        <button type="button" class="btn-score-quick" style="background:#581c87; color:#fef08a; padding:4px 8px; font-size:12px;" onclick="openDemonManagerModal()">+ Quản lý</button>
                     </div>
-                    <div style="display:flex; gap:6px; margin-top:8px;">
-                        <button type="button" class="btn-score-quick" style="flex:1; background:#581c87; color:#fef08a;" onclick="openDemonManagerModal()">+ Điều Phối</button>
-                        <button type="button" class="btn-score-quick minus" style="flex:1;" onclick="openDemonPunishModal()">⚡ Phạt</button>
-                    </div>
-                    <div style="margin-top:8px;">
-                        <button type="button" class="btn-sb-tool gold" style="width:100%; justify-content:center; font-size:13px; padding:6px 8px; background:linear-gradient(135deg, #f59e0b, #d97706); color:#ffffff; border:none; font-weight:900;" onclick="disburseDemonFund()" title="Chia đều toàn bộ Xu phạt trong Quỹ cho các tổ Loài Người">
-                            🎁 Giải Ngân Quỹ (+Chia Xu)
-                        </button>
-                    </div>
+                    ${rows || '<div style="font-size:12px;color:#cbd5e1;margin-top:6px;">Chưa có học sinh nào ở Phe Quỷ.</div>'}
                 </div>
             `;
         }
 
-        function disburseDemonFund() {
-            if (demonReliefFund <= 0) {
-                if (window.toast) {
-                    window.toast('⚠️ Quỹ Ma Vương hiện đang trống (0 Xu), chưa có xu nào để giải ngân!', 2500, 'var(--coral)');
-                }
-                return;
-            }
-            const humanTeams = teams.filter(t => !t.isDemon);
-            if (humanTeams.length === 0) return;
-
-            const sharePerTeam = Math.floor(demonReliefFund / humanTeams.length);
-            const totalDisbursed = sharePerTeam * humanTeams.length;
-
-            humanTeams.forEach(t => {
-                t.score += sharePerTeam;
-            });
-
-            demonReliefFund -= totalDisbursed;
+        function explodeDemonStudent(sName) {
+            const d = demonRecords.find(item => item.name === sName);
+            if (!d || d.status === 'slime') return;
+            const burst = Math.max(0, Number(d.score) || 0);
+            d.score = 0;
+            d.status = 'slime';
+            const share = splitPenaltyToHumans(burst);
             renderDemonSection();
             renderTeams();
             if (currentSlide === 7) renderLeaderboard();
             saveLocalStorage();
-
-            AudioSys.playWin();
-            if (window.confetti) window.confetti({ particleCount: 70, spread: 80 });
+            AudioSys.playFail();
+            if (typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(d.name, burst, 'xu', { skipSound: true });
+            }
             if (window.toast) {
-                window.toast(`🎁 ĐÃ GIẢI NGÂN ${totalDisbursed} XU TỪ QUỸ MA VƯƠNG! Mỗi tổ Loài Người nhận được +${sharePerTeam} Xu! 🎉`, 3500, 'var(--gold)');
+                window.toast(`💥 ${d.name} ĐÃ NỔ TUNG (-${burst} Xu → +${share} Xu/tổ Loài Người)! Hóa Slime Câm Lặng 🟢🔇`, 4000, 'var(--coral)');
             }
         }
 
@@ -6807,15 +6998,16 @@
             if (!modal || !list) return;
 
             list.innerHTML = studentsList.map(s => {
-                const isDemon = demonRecords.some(d => d.name === s.name && d.status !== 'pardon');
+                const rec = demonRecords.find(d => d.name === s.name && d.status !== 'pardon');
+                const isDemon = !!rec;
                 const safeName = s.name.replace(/'/g, "\\'");
                 return `
-                    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#1e293b; border-radius:8px;">
-                        <span style="font-weight:800; font-size:14.5px; color:${isDemon ? '#c084fc' : '#f8fafc'};">${isDemon ? '😈' : '👤'} ${s.name}</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:${isDemon ? '#3b0764' : '#1e293b'}; border-radius:8px;">
+                        <span style="font-weight:800; font-size:14.5px; color:${isDemon ? '#e9d5ff' : '#f8fafc'};">${isDemon ? `😈 ${s.name} (${rec.score ?? 1000} Xu)` : `👤 ${s.name}`}</span>
                         ${isDemon ? `
-                            <button type="button" class="btn-mini-tb minus" onclick="pardonDemonStudent('${safeName}')">✕ Gỡ</button>
+                            <button type="button" class="btn-mini-tb minus" onclick="pardonDemonStudent('${safeName}')">✕ Xóa khỏi Quỷ</button>
                         ` : `
-                            <button type="button" class="btn-mini-tb plus" onclick="addStudentToDemon('${safeName}')">+ Đày</button>
+                            <button type="button" class="btn-mini-tb plus" onclick="addStudentToDemon('${safeName}')">+ Thêm vào Quỷ</button>
                         `}
                     </div>
                 `;
@@ -6830,7 +7022,7 @@
 
         function addStudentToDemon(sName) {
             if (!demonRecords.some(d => d.name === sName)) {
-                demonRecords.push({ name: sName, violations: 0, status: 'demon' });
+                demonRecords.push({ name: sName, score: 1000, violations: 0, status: 'demon' });
             }
             openDemonManagerModal();
             renderDemonSection();
@@ -6844,15 +7036,19 @@
             saveLocalStorage();
         }
 
-        function openDemonPunishModal() {
+        function openDemonPunishModal(sName) {
+            selectedPunishDemonName = sName || null;
             const modal = document.getElementById('demon-punish-modal');
             const listEl = document.getElementById('punish-demon-list');
             if (listEl) {
-                const activeDemons = demonRecords.filter(d => d.status !== 'pardon');
+                const activeDemons = demonRecords.filter(d => d.status !== 'pardon' && d.status !== 'slime');
+                if (!selectedPunishDemonName && activeDemons.length > 0) {
+                    selectedPunishDemonName = activeDemons[0].name;
+                }
                 if (activeDemons.length === 0) {
-                    listEl.innerHTML = `<div style="font-size:13.5px; color:#cbd5e1; background:#1e293b; padding:10px 12px; border-radius:8px;">Hiện chưa có học sinh nào trong Phe Quỷ. Xu phạt sẽ cộng thẳng vào Quỹ Ma Vương.</div>`;
+                    listEl.innerHTML = `<div style="font-size:13.5px; color:#cbd5e1; background:#1e293b; padding:10px 12px; border-radius:8px;">Chưa có học sinh hoạt động trong Phe Quỷ. Vui lòng thêm học sinh ở mục Quản lý Phe Quỷ trước.</div>`;
                 } else {
-                    listEl.innerHTML = `<div style="font-size:13.5px; color:#fef08a; background:#1e293b; padding:10px 12px; border-radius:8px;">😈 Thành viên Phe Quỷ: <b>${activeDemons.map(d => d.name).join(', ')}</b></div>`;
+                    listEl.innerHTML = `<div style="font-size:13.5px; color:#fef08a; background:#1e293b; padding:10px 12px; border-radius:8px;">😈 Đang xử phạt: <b>${selectedPunishDemonName}</b></div>`;
                 }
             }
             if (modal) modal.classList.add('active');
@@ -6864,34 +7060,45 @@
         }
 
         function executeDemonPunish(type, penalty) {
-            demonReliefFund += penalty;
-            renderDemonSection();
+            const activeDemons = demonRecords.filter(d => d.status !== 'pardon' && d.status !== 'slime');
+            const target = activeDemons.find(d => d.name === selectedPunishDemonName) || activeDemons[0];
             closeDemonPunishModal();
+            if (!target) {
+                if (window.toast) window.toast('⚠️ Chưa có học sinh nào trong Phe Quỷ để phạt!', 2200, 'var(--coral)');
+                return;
+            }
+            if (typeof target.score !== 'number') target.score = 1000;
+            target.score = Math.max(0, target.score - penalty);
+            target.violations = (target.violations || 0) + 1;
+            const share = splitPenaltyToHumans(penalty);
+
+            if (target.violations >= 3 || target.score < 800) {
+                explodeDemonStudent(target.name);
+                return;
+            }
+
+            renderDemonSection();
+            renderTeams();
+            if (currentSlide === 7) renderLeaderboard();
             AudioSys.playFail();
             if (typeof window.announcePointDeduction === 'function') {
-                const activeDemons = demonRecords.filter(d => d.status !== 'pardon');
-                const targetLabel = activeDemons.length === 1 ? activeDemons[0].name : 'Phe Quỷ';
-                window.announcePointDeduction(targetLabel, penalty, 'xu', { skipSound: true });
+                window.announcePointDeduction(target.name, penalty, 'xu', { skipSound: true });
             }
             saveLocalStorage();
             if (window.toast) {
-                window.toast(`⚡ Đã phạt vi phạm (+${penalty} Xu nạp vào Quỹ Ma Vương)!`, 2200, 'var(--coral)');
+                window.toast(`⚡ Phạt ${target.name} (-${penalty} Xu → chia ngay +${share} Xu/tổ Loài Người)! Lỗi ${target.violations}/3`, 3000, 'var(--coral)');
             }
         }
 
         /* ================= CÁC HÀM TƯƠNG THÍCH MODAL KHỐI 5 ================= */
         function openAddHs() {
+            const modalEl = document.getElementById('hs-modal');
+            if (modalEl) {
+                modalEl.style.display = 'flex';
+                return;
+            }
             const modal = document.querySelector('khoi5-student-modal');
             if (modal && typeof modal.open === 'function') modal.open();
-            else {
-                const name = prompt('Nhập họ và tên học sinh cần thêm:');
-                if (name && name.trim()) {
-                    studentsList.push({ id: studentsList.length + 1, name: name.trim(), isDemon: false });
-                    populateStudentDropdowns();
-                    saveLocalStorage();
-                    if (window.toast) window.toast(`✅ Đã thêm học sinh: ${name.trim()}`, 2000, 'var(--mint)');
-                }
-            }
         }
 
         function openEnd() {

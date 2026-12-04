@@ -37,9 +37,9 @@ Sự khác biệt của Khối 2 so với các khối khác là chủ đích thi
    - Key chuẩn duy nhất: `bgtieu_hoc_k2_tiet_{Tiet}_{Lop}_state` *(Ví dụ: `bgtieu_hoc_k2_tiet_09_2-2_state`)*.
    - Tự động nhận diện phiên học dở dang và phục hồi nguyên vẹn kèm Toast thông báo xanh ngọc.
    - BẮT BUỘC có duy nhất 1 nút **"🔄 Dạy Lớp Mới"** trong Sidebar (kèm xác nhận `confirm()`, chỉ xóa đúng key của bài).
-4. **Dữ liệu học sinh & Phòng máy (Từ Tuần 14+):**
+4. **Dữ liệu học sinh & Phòng máy (100% tiết dạy):**
    - Nạp danh sách học sinh toàn trường (48 lớp) từ tệp tập trung `../../assets/data/students_all_2026_2027.js` qua `shared/js/core.js`.
-   - Với các tiết từ Tuần 14 trở đi: nhúng thêm `../../shared/js/team-hub.js` và `../../shared/js/review-export.js` để hỗ trợ chấm local tại máy học sinh (`Local Grade → Auto-Sync`), chiếu Live trên máy GV và rà soát Slide 6–7.
+   - Toàn bộ tiết dạy đều nhúng `../../shared/js/team-hub.js` và `../../shared/js/review-export.js` để hỗ trợ chấm local tại máy học sinh (`Local Grade → Auto-Sync`), chiếu Live trên máy GV và rà soát Slide 6–7.
 
 ---
 

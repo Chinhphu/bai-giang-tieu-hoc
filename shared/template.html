@@ -14,8 +14,10 @@
   <script src="../shared/js/core.js"></script>
   <script src="../shared/js/sfx.js"></script>
   <script src="../shared/js/confetti.js"></script>
+  <script src="../shared/js/team-hub.js"></script>
+  <script src="../shared/js/review-export.js"></script>
   <script src="../shared/js/ui-components.js"></script>
-  <!-- Nếu nhân bản sang khoi-X/tiet-YY/index.html: đổi "../" thành "../../" và thêm thẻ script nạp quests.js ở bên cạnh -->
+  <!-- Nếu nhân bản sang khoi-X/tiet-YY/index.html: đổi "../" thành "../../" và nạp <script src="quests.js"></script> -->
 
   <style>
     body {
@@ -30,7 +32,7 @@
     }
     .stage {
       flex: 1;
-      padding: 24px 32px 84px;
+      padding: 24px 32px 120px;
       overflow-y: auto;
     }
     .slide { display: none; }
@@ -44,10 +46,52 @@
       background: #fff;
     }
     .btn-primary { background: #0284c7; color: #fff; border-color: #0369a1; }
+    .team-card {
+      padding: 10px 12px;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .team-card.active {
+      border-color: #0284c7;
+      background: #eff6ff;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+    }
+    .team-card-score {
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: #0284c7;
+      cursor: text;
+      padding: 2px 6px;
+      border-radius: 8px;
+    }
+    .team-score-input {
+      width: 84px;
+      font-size: 1.25rem;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 8px;
+      border: 2px solid #0284c7;
+    }
+    .btn-noise {
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1.5px solid #fca5a5;
+      background: #fef2f2;
+      color: #b91c1c;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
-  <!-- Cài đặt đầu giờ (tự động nạp đủ 21 lớp Khối 1-5) -->
+  <!-- Cài đặt đầu giờ (tự động nạp đủ 48 lớp Khối 1-5) -->
   <lesson-setup
     heading="TIN HỌC · BÀI ..."
     description="TÊN BÀI HỌC (TIẾT ...)"
@@ -90,6 +134,32 @@
           <div class="summary-card"><div class="sc-badge">Ý 3</div><div class="sc-title">Từ khóa 3</div><div class="sc-desc">Ngắn gọn, dễ nhớ</div></div>
         </div>
       </section>
+
+      <!-- SLIDE 6: BẢNG VÀNG VINH DANH (ReviewExport) -->
+      <section class="slide" id="slide-6">
+        <div id="winnerBanner"></div>
+        <div id="leaderboardList" class="rankings-box"></div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+          <button type="button" class="btn btn-primary" id="btn-slide6-export" onclick="exportExcel()">📥 Xuất CSV & Lưu Drive</button>
+          <button type="button" class="btn" id="btn-slide6-review" onclick="goSlide(1)">📋 Rà soát TT27 / SMAS</button>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: RÀ SOÁT TT27 / SMAS (ReviewExport) -->
+      <section class="slide" id="slide-7">
+        <h2>📋 Rà soát đánh giá TT27 / SMAS</h2>
+        <div id="reviewTeamsGrid"></div>
+        <div id="reviewStudentStats" style="margin:10px 0;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+          <input id="reviewSearchInput" type="text" placeholder="🔍 Tìm tên học sinh..." style="padding:8px 12px;border-radius:10px;border:2px solid #cbd5e1;">
+          <button type="button" class="btn review-filter-btn active" data-rfilter="all" onclick="window.setReviewFilter && window.setReviewFilter('all')">Tất cả</button>
+          <button type="button" class="btn review-filter-btn" data-rfilter="active" onclick="window.setReviewFilter && window.setReviewFilter('active')">Đã thực hành</button>
+          <button type="button" class="btn review-filter-btn" data-rfilter="idle" onclick="window.setReviewFilter && window.setReviewFilter('idle')">Chưa thực hành</button>
+        </div>
+        <table style="width:100%;border-collapse:collapse;">
+          <tbody id="reviewStudentsTbody"></tbody>
+        </table>
+      </section>
     </main>
 
     <lesson-sidebar title="🏆 Bảng Điểm Tổ" page-indicator></lesson-sidebar>
@@ -99,20 +169,55 @@
   <lesson-summary></lesson-summary>
 
   <script>
-    const LESSON_META = { grade: 5, lesson: '01' };
-    let currentClass = '5_1';
-    let teams = [];
-    let students = [];
-    let currentSlide = 1;
+    const LESSON_META = { grade: 5, lesson: '01', key: 'K5_T01' };
+    const state = {
+      classId: '5_1',
+      startingScore: window.STARTING_SCORE || 1000,
+      teams: [],
+      students: [],
+      doneStudents: [],
+      logs: [],
+      activeTurn: 0,
+      currentSlide: 1
+    };
     let sessionManager = null;
+    let reviewCtrl = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.TeamHub) {
+        window.TeamHub.mountSetup({
+          lessonKey: LESSON_META.key,
+          lessonTitle: document.title,
+          storagePrefix: `bgtieu_hoc_k${LESSON_META.grade}_tiet_${LESSON_META.lesson}_`
+        });
+      }
+    });
+
+    function saveState() {
+      if (sessionManager) {
+        sessionManager.save({
+          teams: state.teams,
+          activeTurn: state.activeTurn,
+          doneStudents: state.doneStudents,
+          logs: state.logs
+        });
+      }
+    }
 
     function startGame() {
-      currentClass = document.getElementById('s-class').value;
-      const n = Math.max(2, Math.min(6, parseInt(document.getElementById('s-teams').value, 10) || 4));
-      const startScore = parseInt(document.getElementById('s-score').value, 10) || window.STARTING_SCORE;
+      const classEl = document.getElementById('s-class') || document.getElementById('classSel');
+      const teamEl = document.getElementById('s-teams') || document.getElementById('teamCountSel');
+      const scoreEl = document.getElementById('s-score') || document.getElementById('startScoreInput');
+      state.classId = classEl ? classEl.value : '5_1';
+      const n = Math.max(2, Math.min(6, parseInt(teamEl ? teamEl.value : '4', 10) || 4));
+      state.startingScore = parseInt(scoreEl ? scoreEl.value : '1000', 10) || window.STARTING_SCORE || 1000;
 
-      students = window.getClassStudents(currentClass, '5_1').map((name, i) => ({ id: i + 1, name, team: null }));
-      teams = Array.from({ length: n }, (_, i) => ({ id: i, name: `Tổ ${i + 1}`, score: startScore }));
+      if (window.TeamHub) {
+        window.TeamHub.readSetupProfile();
+      }
+
+      state.students = window.getClassStudents(state.classId, '5_1');
+      state.teams = Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Tổ ${i + 1}`, score: state.startingScore }));
 
       document.getElementById('setup-screen').style.display = 'none';
       document.getElementById('app').style.display = 'flex';
@@ -120,14 +225,56 @@
       renderStudentsSelect();
       renderTeams();
       initSession();
+
+      if (window.ReviewExport) {
+        reviewCtrl = window.ReviewExport.createController({
+          grade: String(LESSON_META.grade),
+          lessonNo: LESSON_META.lesson,
+          getState: () => state,
+          onScoreAdjusted: (teamName, delta) => {
+            if (window.TeamHub) window.TeamHub.recordManualOffset(state, teamName, delta);
+            renderTeams();
+            saveState();
+          },
+          onStateChanged: saveState
+        });
+      }
+
+      if (window.TeamHub) {
+        window.TeamHub.initRuntime({
+          lessonKey: LESSON_META.key,
+          lessonTitle: document.title,
+          classId: state.classId,
+          storagePrefix: `bgtieu_hoc_k${LESSON_META.grade}_tiet_${LESSON_META.lesson}_`,
+          activityType: 'quiz',
+          studentShell: { layout: 'full-focus', hideSelectors: ['#slide-1', '#slide-3', '#slide-6', '#slide-7'] },
+          getStageItems: () => [],
+          getTotalScore: () => 0,
+          onApplySubmissions: (items) => {
+            window.TeamHub.applyLiveSubmissions(state, items, {
+              onAfterApply: () => {
+                renderTeams();
+                if (reviewCtrl) { reviewCtrl.renderLeaderboard(); reviewCtrl.renderReviewSlide(); }
+                saveState();
+              }
+            });
+          }
+        });
+      }
     }
 
     function initSession() {
-      const key = `bgtieu_hoc_k${LESSON_META.grade}_tiet_${LESSON_META.lesson}_${currentClass}_state`;
+      const storagePrefix = `bgtieu_hoc_k${LESSON_META.grade}_tiet_${LESSON_META.lesson}_`;
+      const key = (window.TeamHub && typeof window.TeamHub.buildStorageKey === 'function')
+        ? window.TeamHub.buildStorageKey(storagePrefix, state.classId)
+        : `${storagePrefix}${state.classId.replace('_', '-')}_state`;
       window.sessionManager = sessionManager = window.createSessionStateManager({
         storageKey: key,
         onRestore: (saved) => {
-          if (Array.isArray(saved.teams)) teams = saved.teams;
+          if (Array.isArray(saved.teams)) state.teams = saved.teams;
+          if (typeof saved.activeTurn === 'number') state.activeTurn = saved.activeTurn;
+          if (Array.isArray(saved.doneStudents)) state.doneStudents = saved.doneStudents;
+          if (Array.isArray(saved.logs)) state.logs = saved.logs;
           renderTeams();
         }
       });
@@ -138,30 +285,102 @@
       const sel = document.getElementById('callerSelect');
       if (sel) {
         sel.innerHTML = '<option value="">-- Chọn học sinh --</option>' +
-          students.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+          state.students.map(name => `<option value="${name}">${name}</option>`).join('');
       }
     }
 
     function rollGacha() {
-      if (!students.length) return;
-      SFX.gacha();
-      const pick = students[Math.floor(Math.random() * students.length)];
-      document.getElementById('callerSelect').value = pick.name;
-      window.showToast(`🎲 Mời em: ${pick.name}`, 'ok');
+      if (!state.students.length) return;
+      if (window.SFX) SFX.gacha();
+      const pick = state.students[Math.floor(Math.random() * state.students.length)];
+      document.getElementById('callerSelect').value = pick;
+      window.showToast(`🎲 Mời em: ${pick}`, 'ok');
+    }
+
+    function switchActiveTeam(idx) {
+      if (idx < 0 || idx >= state.teams.length) return;
+      state.activeTurn = idx;
+      renderTeams();
+      window.showToast(`🎯 Đã chuyển lượt sang ${state.teams[idx].name}!`, 'info');
+      saveState();
+    }
+
+    function startInlineScoreEdit(idx, ev) {
+      ev.stopPropagation();
+      const team = state.teams[idx];
+      if (!team) return;
+      const el = ev.currentTarget;
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.className = 'team-score-input';
+      inp.value = String(team.score);
+      inp.onclick = e => e.stopPropagation();
+      el.replaceWith(inp);
+      inp.focus();
+      inp.select();
+      let done = false;
+      const finish = (commit) => {
+        if (done) return;
+        done = true;
+        if (commit) {
+          const val = Math.max(0, parseInt(inp.value, 10) || 0);
+          const delta = val - team.score;
+          team.score = val;
+          if (window.TeamHub && delta) window.TeamHub.recordManualOffset(state, team.name, delta);
+          saveState();
+        }
+        renderTeams();
+      };
+      inp.addEventListener('blur', () => finish(true));
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') finish(true);
+        else if (e.key === 'Escape') finish(false);
+      });
+    }
+
+    function applyNoisePenalty(idx, ev) {
+      ev.stopPropagation();
+      const team = state.teams[idx];
+      if (!team) return;
+      const deduct = Math.round(team.score * 0.1);
+      team.score = Math.max(0, team.score - deduct);
+      if (window.TeamHub && deduct) window.TeamHub.recordManualOffset(state, team.name, -deduct);
+      if (typeof window.announcePointDeduction === 'function') {
+        window.announcePointDeduction(team.name, deduct, 'đ');
+      } else if (window.SFX && window.SFX.penalty) {
+        window.SFX.penalty();
+      }
+      window.showToast(`📢 [${team.name}] Mất trật tự: -10% (-${deduct}đ), còn ${team.score}đ! 🤫`, 'warn');
+      renderTeams();
+      saveState();
     }
 
     function renderTeams() {
       const box = document.getElementById('teams');
       if (!box) return;
-      box.innerHTML = teams.map(t => `<div class="team" style="padding:10px;border:2px solid #cbd5e1;border-radius:10px;margin-bottom:8px;"><b>${t.name}</b>: ${t.score}đ</div>`).join('');
+      box.innerHTML = state.teams.map((t, idx) => `
+        <div class="team-card ${idx === state.activeTurn ? 'active' : ''}" onclick="switchActiveTeam(${idx})">
+          <div>
+            <b>${idx === state.activeTurn ? '🎯 ' : ''}${t.name}</b>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="team-card-score" onclick="startInlineScoreEdit(${idx}, event)" title="Nhấp để sửa điểm trực tiếp">${t.score}</span>
+            <button type="button" class="btn-noise" onclick="applyNoisePenalty(${idx}, event)" title="Phạt ồn trừ 10%">🤫 -10%</button>
+          </div>
+        </div>
+      `).join('');
     }
 
     function goSlide(delta) {
-      const total = document.querySelectorAll('.slide').length;
-      currentSlide = Math.max(1, Math.min(total, currentSlide + delta));
-      document.querySelectorAll('.slide').forEach((s, idx) => s.classList.toggle('active', idx + 1 === currentSlide));
+      const slides = document.querySelectorAll('.slide');
+      state.currentSlide = Math.max(1, Math.min(slides.length, state.currentSlide + delta));
+      slides.forEach((s, idx) => s.classList.toggle('active', idx + 1 === state.currentSlide));
       const ind = document.getElementById('slide-page-num');
-      if (ind) ind.textContent = `${currentSlide} / ${total}`;
+      if (ind) ind.textContent = `${state.currentSlide} / ${slides.length}`;
+      if (reviewCtrl) {
+        reviewCtrl.renderLeaderboard();
+        reviewCtrl.renderReviewSlide();
+      }
     }
 
     function openAddHs() { document.getElementById('hs-modal').style.display = 'flex'; }
@@ -170,8 +389,8 @@
       const ta = document.getElementById('hs-input');
       const names = (ta.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       names.forEach(raw => {
-        const name = window.formatUniqueStudentName(raw, students);
-        students.push({ id: students.length + 1, name, team: null });
+        const name = window.formatUniqueStudentName(raw, state.students.map(n => ({ name: n })));
+        state.students.push(name);
       });
       ta.value = '';
       renderStudentsSelect();
@@ -180,9 +399,20 @@
     function openEnd() { document.getElementById('end-screen').style.display = 'block'; }
     function closeEnd() { document.getElementById('end-screen').style.display = 'none'; }
     function exportExcel() {
-      const fileName = window.buildExportFileName({ grade: LESSON_META.grade, classId: currentClass, lesson: LESSON_META.lesson });
-      const rankings = window.calculateRankings(teams).map(r => ({ 'Hạng': r.badgeText, 'Tổ': r.name, 'Điểm': r.score }));
-      window.uploadCsvToDrive([['Bảng xếp hạng', rankings]], fileName);
+      if (reviewCtrl) {
+        reviewCtrl.exportLessonCsv();
+        return;
+      }
+      const fileName = window.buildExportFileName({ grade: LESSON_META.grade, classId: state.classId, lesson: LESSON_META.lesson });
+      const rankings = window.calculateRankings(state.teams).map(r => ({
+        'Thứ Hạng': `Hạng ${r.rank}`,
+        'Huy Chương': r.csvMedal,
+        'Danh Hiệu': r.isTied ? r.sharedTitle : r.title,
+        'Tổ / Đội': r.name,
+        'Điểm Số': r.score,
+        'Đồng Hạng': r.isTied ? 'Có (Đồng điểm)' : 'Không'
+      }));
+      window.uploadCsvToDrive([{ title: 'PHẦN 1: BẢNG XẾP HẠNG TỔ', data: rankings }], fileName);
     }
   </script>
 </body>

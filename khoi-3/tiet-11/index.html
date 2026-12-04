@@ -12,6 +12,8 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 
     <style>
         *, *::before, *::after {
@@ -1700,6 +1702,9 @@
 
                     <!-- Cụm nút hành động -->
                     <div style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap; margin-top:20px;">
+                        <button class="btn" style="background:#f59e0b; color:#fff; font-weight:900; font-size:1.15rem; padding:12px 24px; border-radius:12px;" onclick="if(window.openReviewOverlay)window.openReviewOverlay();">
+                            📋 Rà Soát TT27 & SMAS
+                        </button>
                         <button class="btn" style="background:#2563eb; color:#fff; font-weight:900; font-size:1.2rem; padding:12px 28px; border-radius:12px; box-shadow:0 6px 18px rgba(37, 99, 235, 0.4);" onclick="exportResultsCSV()">
                             📥 Xuất Báo Cáo CSV (Đồng Bộ Drive)
                         </button>
@@ -1720,6 +1725,7 @@
             <div class="sidebar-panel">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                     <span style="font-weight:900; font-size:1rem; color:#facc15;">⚙️ THIẾT LẬP LỚP & TỔ</span>
+                    <button type="button" onclick="if(window.openReviewOverlay)window.openReviewOverlay();" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-weight:800; cursor:pointer;" title="Rà soát TT27 & Xuất CSV">📋</button>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                     <div>
@@ -2072,6 +2078,105 @@
         }
 
         // 3. KHỞI TẠO & LOCALSTORAGE AUTO-SAVE
+        const LESSON_KEY = 'K3_T11';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k3_tiet_11_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: [],
+            logs: []
+        };
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+        function syncK3T11Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 0,
+                teams: teams.map(t => ({ id: t.id, name: t.name, score: Math.max(0, Math.round(t.completedRuns * 100 - (t.noisePenalties || 0) * 10)) })),
+                students: getStudentsForCurrentClass(),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: __hubState.logs
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Đường đua Tiếp sức 10 ngón (Live)',
+                defaultItemLabel: 'Lượt gõ 10 ngón',
+                onNotify: (msg) => showToast(msg),
+                onAfterApply: () => {
+                    __hubState.logs = bridge.logs;
+                    renderTeamsSidebar();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '3',
+                lessonNo: '11',
+                getState: () => ({
+                    classId: currentClass,
+                    teams: teams.map(t => ({ id: t.id, name: t.name, score: Math.max(0, Math.round(t.completedRuns * 100 - (t.noisePenalties || 0) * 10)) })),
+                    students: getStudentsForCurrentClass(),
+                    doneStudents: Array.from(new Set([...raceRecords.map(r => r.studentName), ...__hubState.doneStudents])),
+                    logs: raceRecords.map(r => ({
+                        team: r.teamName || '',
+                        student: r.studentName || '',
+                        action: `Gõ ${r.promptText} (${r.stage})`,
+                        result: `${r.rawTimeSec}s · ${r.wpm} WPM`,
+                        delta: r.errorsCount === 0 ? 100 : 50
+                    })).concat(__hubState.logs),
+                    studentTeamMap: Object.assign({}, __hubState.studentTeamMap, Object.fromEntries(raceRecords.map(r => [r.studentName, r.teamName]))),
+                    studentOverrides: __hubState.studentOverrides
+                }),
+                onSave: () => saveLocalState(),
+                onToast: (msg) => showToast(msg),
+                onCustomExport: () => exportResultsCSV()
+            })
+            : null;
+
+        window.startK3T11Lesson = function () {
+            const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+                ? window.TeamHub.readSetupProfile({ classSelectId: 'setupClassSel' })
+                : null;
+            const setupSel = document.getElementById('setupClassSel');
+            const chosen = (profile && profile.classId) || (setupSel ? setupSel.value : currentClass);
+            if (chosen && chosen !== currentClass) {
+                changeClass(chosen);
+            }
+            const sc = document.getElementById('setup-screen');
+            if (sc) sc.style.display = 'none';
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 3 · Bài 5 (Tiết 2): Đường Đua Tiếp Sức 10 Ngón',
+                    classId: currentClass,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'game',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: ['#slide-0', '#slide-1', '#slide-3', '#slide-4']
+                    },
+                    getStageItems: () => raceRecords.map((r, idx) => ({
+                        id: `run_${idx + 1}`,
+                        label: `Gõ ${r.promptText} (${r.rawTimeSec}s)`,
+                        done: true,
+                        pass: r.errorsCount <= 2,
+                        score: Math.max(10, Math.round(100 - r.errorsCount * 10)),
+                        student: r.studentName
+                    })),
+                    getTotalScore: () => raceRecords.length * 100,
+                    getSummaryMetric: () => `${raceRecords.length} lượt đua tiếp sức`,
+                    onApplySubmissions: (items) => syncK3T11Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK3T11Live(items, { silent: true })
+                });
+            }
+        };
+
         window.addEventListener('DOMContentLoaded', () => {
             if (typeof window.updateVietnameseDate === 'function') {
                 window.updateVietnameseDate('current-date-line');
@@ -2081,6 +2186,16 @@
             renderPromptArena();
             renderTeamsSidebar();
             setupKeyboardInputListener();
+            const setupSel = document.getElementById('setupClassSel');
+            if (setupSel && typeof window.renderAllClassOptions === 'function') {
+                setupSel.innerHTML = window.renderAllClassOptions(currentClass || '3_2');
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    classSelectId: 'setupClassSel'
+                });
+            }
         });
 
         function getStorageKey() {
@@ -2104,6 +2219,10 @@
             } catch (error) {
                 console.error('Không thể lưu trạng thái Tiết 11 Khối 3.', error);
                 showToast('⚠️ Không thể lưu phiên học. Thầy/Cô hãy xuất CSV và kiểm tra bộ nhớ trình duyệt.');
+            }
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
             }
         }
 
@@ -2221,14 +2340,9 @@
 
         // 5. NẠP DỮ LIỆU HỌC SINH
         function loadStudentsData() {
-            fetch('../../assets/data/students_3_2026_2027.json')
-                .then(res => res.json())
-                .then(data => {
-                    studentsData = data;
-                })
-                .catch(() => {
-                    studentsData = FALLBACK_STUDENTS;
-                });
+            studentsData = (typeof window.getStudentNamesMap === 'function')
+                ? window.getStudentNamesMap()
+                : (window.SCHOOL_STUDENTS_2026_2027 || FALLBACK_STUDENTS);
         }
 
         function getStudentsForCurrentClass() {
@@ -2547,14 +2661,23 @@
         }
 
         function promptAddNewStudent() {
-            const name = prompt('Nhập họ và tên bạn học sinh mới:');
-            if (name && name.trim()) {
-                const trimmed = name.trim();
-                const list = getStudentsForCurrentClass();
-                list.push(trimmed);
-                openCompactStudentModal();
-                showToast(`✅ Đã thêm bạn: ${trimmed}`);
-            }
+            const modal = document.getElementById('addStudentModalK3T11');
+            const inp = document.getElementById('addStudentInputK3T11');
+            if (inp) inp.value = '';
+            if (modal) modal.style.display = 'flex';
+            setTimeout(() => { if (inp) inp.focus(); }, 60);
+        }
+
+        function confirmAddStudentK3T11() {
+            const modal = document.getElementById('addStudentModalK3T11');
+            const inp = document.getElementById('addStudentInputK3T11');
+            const trimmed = inp ? inp.value.trim() : '';
+            if (!trimmed) return showToast('⚠️ Vui lòng nhập tên học sinh!');
+            const list = getStudentsForCurrentClass();
+            list.push(trimmed);
+            if (modal) modal.style.display = 'none';
+            openCompactStudentModal();
+            showToast(`✅ Đã thêm bạn: ${trimmed}`);
         }
 
         // 7. SÂN KHẤU ĐỀ GÕ & VISUAL HANDS / KEYBOARD
@@ -2899,6 +3022,12 @@
 
             team.noisePenalties = (team.noisePenalties || 0) + 5;
             team.time += 5000;
+            if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, team.name, -50);
+            }
+            if (typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(team.name, 5, 'giây phạt');
+            }
 
             const card = document.getElementById(`sidebar-team-card-${team.id}`);
             if (card) {
@@ -3141,6 +3270,28 @@
             setTimeout(() => toast.remove(), 3200);
         }
     </script>
+    <div id="addStudentModalK3T11" style="display:none;position:fixed;inset:0;z-index:9700;background:rgba(15,23,42,0.8);align-items:center;justify-content:center;padding:16px;">
+        <div style="background:#ffffff;color:#0f172a;border-radius:18px;padding:22px 24px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.4);">
+            <h3 style="margin:0 0 12px;color:#1e3a8a;">➕ Thêm học sinh mới</h3>
+            <input type="text" id="addStudentInputK3T11" placeholder="Nhập họ và tên học sinh..." style="width:100%;padding:10px 12px;border-radius:10px;border:2px solid #cbd5e1;font-size:1rem;font-weight:700;margin-bottom:14px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')confirmAddStudentK3T11();">
+            <div style="display:flex;gap:10px;justify-content:center;">
+                <button type="button" onclick="confirmAddStudentK3T11()" style="padding:10px 18px;border-radius:10px;background:#16a34a;color:#fff;font-weight:800;border:none;cursor:pointer;">✅ Thêm ngay</button>
+                <button type="button" onclick="document.getElementById('addStudentModalK3T11').style.display='none'" style="padding:10px 18px;border-radius:10px;background:#64748b;color:#fff;font-weight:800;border:none;cursor:pointer;">Đóng</button>
+            </div>
+        </div>
+    </div>
+    <div id="setup-screen" style="position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,0.88);display:flex;align-items:center;justify-content:center;padding:16px;">
+        <div class="setup-card" style="background:#ffffff;color:#0f172a;border-radius:20px;padding:24px 28px;max-width:520px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">
+            <div style="font-size:2.4rem;">⚡⌨️</div>
+            <h2 style="margin:6px 0 8px;color:#1e3a8a;font-size:1.5rem;">BÀI 5: SỬ DỤNG BÀN PHÍM (TIẾT 2)</h2>
+            <p style="color:#475569;font-weight:700;margin:0 0 14px;">Đường Đua Tiếp Sức 10 Ngón · Tin học 3</p>
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+                <label for="setupClassSel" style="font-weight:800;">Lớp học:</label>
+                <select id="setupClassSel" style="padding:8px 14px;border-radius:10px;border:2px solid #cbd5e1;font-weight:800;"></select>
+            </div>
+            <button type="button" class="btn-start-lesson" onclick="startK3T11Lesson()" style="width:100%;padding:12px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:1.1rem;font-weight:900;border:none;cursor:pointer;margin-top:8px;">▶ VÀO ĐƯỜNG ĐUA TIẾP SỨC</button>
+        </div>
+    </div>
 </body>
 
 </html>

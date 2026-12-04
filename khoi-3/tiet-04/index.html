@@ -247,10 +247,24 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 </head>
 
 <body class="lesson-quiz">
+    <div id="setup-screen" style="position:fixed;inset:0;z-index:99990;background:linear-gradient(135deg,#312e81,#0284c7);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
+        <div class="setup-card" style="background:#fff;border-radius:22px;padding:26px 28px;max-width:620px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.35);">
+            <div style="font-size:.82rem;font-weight:900;color:#4f46e5;margin-bottom:4px;">TIN HỌC KHỐI 3 • TIẾT 04</div>
+            <h1 style="margin:0 0 6px;font-size:1.55rem;color:#0f172a;">🧩 Bài 2: Xử Lí Thông Tin (Tiết 2) – Caro Trí Tuệ</h1>
+            <p style="margin:0 0 16px;color:#475569;font-size:.95rem;font-weight:700;">Luyện tập xử lí thông tin qua trò chơi Caro thi đua các tổ</p>
+            <div class="setup-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+                <label for="classSel" style="font-weight:800;color:#1e293b;">Lớp giảng dạy:</label>
+                <select id="classSel" style="padding:8px 12px;border:2px solid #cbd5e1;border-radius:10px;font-weight:800;min-width:160px;"></select>
+            </div>
+            <button type="button" class="btn-start-lesson" onclick="startLesson()" style="width:100%;margin-top:12px;padding:13px;border-radius:14px;border:0;background:#4f46e5;color:#fff;font-size:1.1rem;font-weight:900;cursor:pointer;">VÀO TIẾT HỌC 🚀</button>
+        </div>
+    </div>
     <!-- Custom Alert Container -->
     <div id="customAlert" class="custom-alert">
         <span style="font-size: 3vh;">⚠️</span>
@@ -427,7 +441,8 @@
                     <option value="2">2 tổ</option>
                     <option value="3" selected>3 tổ</option>
                 </select>
-                <button type="button" style="padding:4px 8px; font-size:0.8rem; background:#fee2e2; color:#ef4444; border:1px solid #f87171; border-radius:8px; font-weight:800; cursor:pointer;" onclick="if(window.sessionManager)window.sessionManager.clear();" title="Xóa phiên">🗑️</button>
+                <button type="button" style="padding:4px 8px; font-size:0.8rem; background:#0284c7; color:#fff; border:none; border-radius:8px; font-weight:800; cursor:pointer;" onclick="if(window.openReviewOverlay)window.openReviewOverlay();" title="Rà soát TT27 & Xuất CSV">📋</button>
+                <button type="button" style="padding:4px 8px; font-size:0.8rem; background:#fee2e2; color:#ef4444; border:1px solid #f87171; border-radius:8px; font-weight:800; cursor:pointer;" onclick="if(window.sessionManager)window.sessionManager.clear();" title="Dạy Lớp Mới">🔄</button>
             </div>
         </div>
         <div class="teams-list" id="teamsList"></div>
@@ -594,6 +609,12 @@
                     });
 
                     if (hasErased) {
+                        if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                            window.TeamHub.recordManualOffset(__hubState, teamName, -50);
+                        }
+                        if (typeof window.announcePointDeduction === 'function') {
+                            window.announcePointDeduction(teamName, 1, 'ô cờ');
+                        }
                         showCustomAlert(`${teamName} mất trật tự! Đã xóa ngẫu nhiên 1 ô trên bàn cờ.`);
                     } else {
                         showCustomAlert(`${teamName} mất trật tự! Nhưng hiện chưa có ô nào để xóa.`);
@@ -603,6 +624,141 @@
             }
             updateScoresDisplay();
         }
+
+        const LESSON_KEY = 'K3_T04';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k3_tiet_04_';
+        let activityLogs = [];
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+
+        function getCaroTeamScores() {
+            const count = Math.max(2, document.querySelectorAll('#teamsList .team-card').length || 3);
+            return Array.from({ length: count }, (_, i) => {
+                let cells = 0;
+                caroGames.forEach(g => (g.state || []).forEach(t => { if (t === i) cells++; }));
+                const off = Number(__hubState.manualOffsetByStation[`tổ ${i + 1}`]) || 0;
+                return { id: i + 1, name: `Tổ ${i + 1}`, score: Math.max(0, 1000 + cells * 100 + off) };
+            });
+        }
+
+        function syncK3T04Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 1000,
+                teams: getCaroTeamScores(),
+                students: classStudents.map(s => s.name),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: activityLogs.slice()
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Caro Xử lí thông tin (Live)',
+                defaultItemLabel: 'Ô Caro xử lí thông tin',
+                onNotify: (msg, type) => window.showToast && window.showToast(msg, type),
+                onAfterApply: () => {
+                    activityLogs = bridge.logs;
+                    saveSession();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '3',
+                lessonNo: '04',
+                getState: () => ({
+                    classId: currentClassID,
+                    startingScore: 1000,
+                    teams: getCaroTeamScores(),
+                    students: classStudents.map(s => s.name),
+                    logs: activityLogs,
+                    doneStudents: Array.from(calledStudents).map(id => (classStudents.find(s => s.id === id) || {}).name).filter(Boolean),
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => saveSession(),
+                renderTeamsSidebar: () => updateScoresDisplay(),
+                onNotify: (msg, type) => window.showToast && window.showToast(msg, type),
+                isTeamStationMode: isTeamStationMode,
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Thực hành tốt phân tích thông tin vào – xử lí – thông tin ra qua trò chơi Caro.';
+                    if (tt27 === 'H') return 'Hoàn thành nhiệm vụ luyện tập xử lí thông tin theo hướng dẫn.';
+                    if (tt27 === 'C') return 'Cần rèn thêm kỹ năng xác định bước xử lí thông tin.';
+                    return 'Tham gia học tập bài Xử lí thông tin (Tiết 2).';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG CARO XỬ LÍ THÔNG TIN',
+                    logTitle: 'NHẬT KÝ XỬ LÍ THÔNG TIN (TIẾT 04)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.getElementById('classSel');
+            if (sel && typeof window.renderAllClassOptions === 'function') {
+                sel.innerHTML = window.renderAllClassOptions('3_2');
+                sel.value = '3_2';
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 3 · Bài 2 (Tiết 2): Xử lí thông tin – Caro Trí Tuệ',
+                    storagePrefix: STORAGE_PREFIX
+                });
+            }
+        });
+
+        window.startLesson = async function () {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
+            const sel = document.getElementById('classSel');
+            const chosen = (sel && sel.value) || '3_2';
+            const topSel = document.getElementById('classSelect');
+            if (topSel) topSel.value = chosen;
+            await loadClassData(chosen);
+            const setupEl = document.getElementById('setup-screen');
+            if (setupEl) setupEl.style.display = 'none';
+
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 3 · Bài 2 (Tiết 2): Xử lí thông tin – Caro Trí Tuệ',
+                    classId: currentClassID,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'quiz',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: []
+                    },
+                    getStageItems: () => getCaroTeamScores().map((t, idx) => ({
+                        id: `caro_${idx + 1}`,
+                        label: t.name,
+                        done: t.score > 1000,
+                        pass: t.score > 1000,
+                        score: Math.max(0, t.score - 1000),
+                        student: ''
+                    })),
+                    getTotalScore: () => Math.max(0, (getCaroTeamScores()[0] ? getCaroTeamScores()[0].score : 1000) - 1000),
+                    getSummaryMetric: () => `${Math.max(0, (getCaroTeamScores()[0] ? getCaroTeamScores()[0].score : 1000) - 1000)}đ Caro`,
+                    onApplySubmissions: (items) => syncK3T04Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK3T04Live(items, { silent: true })
+                });
+            }
+        };
 
         function updateScoresDisplay() {
             const count = document.querySelectorAll('#teamsList .team-card').length;
@@ -615,6 +771,10 @@
                 if (el) el.textContent = cellCount;
             }
             saveSession();
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
+            }
         }
 
         function setCaroTurn(teamIndex) {
@@ -696,14 +856,17 @@
 
         async function loadClassData(classId) {
             currentClassID = classId;
-            let studentNames = (window.FALLBACK_STUDENTS_KHOI_3 && window.FALLBACK_STUDENTS_KHOI_3[classId]) || [];
+            let studentNames = [];
             try {
-                const res = await fetch('../../assets/data/students_3_2026_2027.json');
-                if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data[classId])) studentNames = data[classId];
+                if (typeof window.loadLessonStudents === 'function') {
+                    const loaded = await window.loadLessonStudents(classId, '../../assets/data/');
+                    if (Array.isArray(loaded) && loaded.length) studentNames = loaded.map(s => s.displayName || s.name);
                 }
             } catch (_) {}
+            if (!studentNames.length) {
+                studentNames = (typeof window.getClassStudents === 'function' ? window.getClassStudents(classId, '3_2') : null)
+                    || (window.FALLBACK_STUDENTS_KHOI_3 && window.FALLBACK_STUDENTS_KHOI_3[classId]) || [];
+            }
 
             classStudents = studentNames.map((name, i) => {
                 const trimmed = (typeof name === 'string' ? name : (name.name || '')).trim();

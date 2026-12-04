@@ -12,6 +12,8 @@
     <script src="../../shared/js/core.js"></script>
     <script src="../../shared/js/sfx.js"></script>
     <script src="../../shared/js/confetti.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 
     <style>
@@ -549,6 +551,7 @@
                     <button class="nav-tab" data-slide="4" onclick="goSlide(4)">4. Bác Sĩ Slide</button>
                     <button class="nav-tab" data-slide="5" onclick="goSlide(5)">5. Vận dụng & Chốt</button>
                     <button class="nav-tab" data-slide="6" onclick="goSlide(6)">6. Bảng vàng</button>
+                    <button class="nav-tab" data-slide="7" onclick="goSlide(7)">7. Chốt sổ &amp; CSV</button>
                 </div>
             </div>
 
@@ -726,7 +729,56 @@
 
                     <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:20px;">
                         <button class="btn-nav-step secondary" type="button" onclick="goSlide(5)">◀ Quay lại Chốt bài</button>
-                        <button class="btn-nav-step" type="button" style="background:#16a34a;box-shadow:0 4px 0 #15803d;" onclick="exportLessonCsv()">📥 Xuất CSV Báo Cáo & Lưu Drive</button>
+                        <button class="btn-nav-step" id="btn-slide6-review" type="button" onclick="goSlide(7)">📋 Rà soát TT27 &amp; Chốt sổ ▶</button>
+                        <button class="btn-nav-step" id="btn-slide6-export" type="button" style="background:#16a34a;box-shadow:0 4px 0 #15803d;" onclick="exportLessonCsv()">📥 Xuất CSV Báo Cáo &amp; Lưu Drive</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 7: RÀ SOÁT TT27, SMAS & CHỐT SỔ CSV -->
+            <section class="slide-view" id="slide-7">
+                <div class="stage-card">
+                    <div class="sgk-badge">📋 BƯỚC CUỐI DÀNH CHO GIÁO VIÊN • CHỐT ĐIỂM &amp; ĐÁNH GIÁ THÔNG TƯ 27 / SMAS</div>
+                    <h2 class="slide-title">✅ Rà Soát Điểm Các Tổ &amp; Đánh Giá Học Sinh</h2>
+
+                    <div class="review-panel">
+                        <div class="review-panel-head">
+                            <h3>🛡️ 1. Rà soát điểm các tổ (Sửa trực tiếp trước khi xuất CSV)</h3>
+                        </div>
+                        <div class="review-teams-grid" id="reviewTeamsGrid"></div>
+                    </div>
+
+                    <div class="review-panel">
+                        <div class="review-panel-head">
+                            <h3>👩‍🎓 2. Bảng đánh giá Thông tư 27 &amp; Nhận xét SMAS</h3>
+                            <span class="review-stats-pill" id="reviewStudentStats">0/0 em</span>
+                        </div>
+                        <div class="review-toolbar">
+                            <input type="text" id="reviewSearchInput" class="review-search" placeholder="🔍 Tìm tên học sinh hoặc tên tổ..." oninput="renderReviewSlide()">
+                            <button type="button" class="review-filter-btn active" data-rfilter="all" onclick="setReviewFilter('all')">Tất cả</button>
+                            <button type="button" class="review-filter-btn" data-rfilter="active" onclick="setReviewFilter('active')">Đã tham gia</button>
+                            <button type="button" class="review-filter-btn" data-rfilter="idle" onclick="setReviewFilter('idle')">Chưa phát biểu</button>
+                            <button type="button" class="review-filter-btn" onclick="resetAllStudentOverrides()">↺ Đặt lại đánh giá</button>
+                        </div>
+                        <div class="review-table-wrap">
+                            <table class="review-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:46px;">STT</th>
+                                        <th>Họ và Tên · Tổ / Nhiệm vụ</th>
+                                        <th style="width:74px;text-align:center;">Lượt</th>
+                                        <th style="width:170px;">Xếp loại TT27</th>
+                                        <th>Nhận xét SMAS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="reviewStudentsTbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="footer-nav">
+                        <button class="btn-nav-step secondary" type="button" onclick="goSlide(6)">◀ Quay lại Bảng vàng</button>
+                        <button class="btn-nav-step" type="button" style="background:#16a34a;box-shadow:0 4px 0 #15803d;" onclick="exportLessonCsv()">📥 Xuất CSV Chuẩn SMAS &amp; Lưu Drive</button>
                     </div>
                 </div>
             </section>
@@ -788,6 +840,8 @@
 
             const GRADE = '4';
             const LESSON_NO = '14';
+            const LESSON_KEY = 'K4_T14';
+            const STORAGE_PREFIX = 'bgtieu_hoc_k4_tiet_14_';
             const QDATA = window.QUESTS_DATA;
 
             let state = {
@@ -808,7 +862,11 @@
                 summaryRevealed: [false, false, false],
                 activeSummaryQuizIdx: 0,
                 summaryQuizResults: {},
-                logs: []
+                logs: [],
+                studentTeamMap: {},
+                reviewOverrides: {},
+                manualOffsetByStation: {},
+                appliedLiveByClient: {}
             };
 
             let sessionManager = null;
@@ -818,9 +876,16 @@
             let gachaPickedName = '';
             let gachaTimer = null;
 
+            function isTeamStationMode() {
+                return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+            }
+
             function buildStorageKey(classId) {
+                if (window.TeamHub && typeof window.TeamHub.buildStorageKey === 'function') {
+                    return window.TeamHub.buildStorageKey(STORAGE_PREFIX, classId);
+                }
                 const safeCls = String(classId || '4_1').replace(/[^a-zA-Z0-9_-]/g, '-');
-                return `bgtieu_hoc_k4_tiet_14_${safeCls}_state`;
+                return `${STORAGE_PREFIX}${safeCls}_state`;
             }
 
             function initTeams(count, startingScore) {
@@ -858,9 +923,57 @@
                     sel.value = '4_1';
                     sel.dataset.allClassesEnhanced = 'true';
                 }
+                if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                    window.TeamHub.mountSetup({
+                        lessonKey: LESSON_KEY,
+                        lessonTitle: 'Tin học 4 · Bài 8 (Tiết 1): Định dạng văn bản trên trang chiếu',
+                        storagePrefix: STORAGE_PREFIX
+                    });
+                }
+            }
+
+            function getDoctorStageItems() {
+                const profile = (window.TeamHub && window.TeamHub.getStationProfile) ? window.TeamHub.getStationProfile() : { members: [] };
+                const defaultStudent = (profile.members && profile.members[0]) || '';
+                return QDATA.slideDoctorCases.map(c => {
+                    const work = state.doctorWork && state.doctorWork[c.id];
+                    const cured = Boolean(work && work.cured);
+                    return {
+                        id: c.id,
+                        label: c.patient,
+                        done: cured,
+                        pass: cured,
+                        score: cured ? c.points : 0,
+                        student: (work && work.studentName) || defaultStudent
+                    };
+                });
+            }
+
+            function getDoctorTotalScore() {
+                return getDoctorStageItems().reduce((sum, it) => sum + (Number(it.score) || 0), 0);
+            }
+
+            function applyLiveSubmissions(items, opts) {
+                if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+                window.TeamHub.applyLiveSubmissions(state, items, Object.assign({
+                    stageLabel: 'Bác Sĩ Trang Chiếu (Live)',
+                    defaultItemLabel: 'Ca bệnh Slide',
+                    onNotify: (msg, type) => window.showToast(msg, type),
+                    onAfterApply: () => {
+                        populateAllStudentSelects();
+                        renderTeamsSidebar();
+                        if (state.currentSlide === 6) renderLeaderboard();
+                        if (state.currentSlide === 7) renderReviewSlide();
+                        saveState();
+                    }
+                }, opts || {}));
             }
 
             window.startLesson = async function () {
+                if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                    window.TeamHub.readSetupProfile();
+                }
+
                 const classId = document.getElementById('classSel').value || '4_1';
                 const teamCount = Number(document.getElementById('teamCountSel').value) || 4;
                 const startingScore = Math.max(0, Number(document.getElementById('startScoreInput').value) || 1000);
@@ -879,6 +992,10 @@
                 const restored = sessionManager.restore();
                 if (restored && restored.started) {
                     state = Object.assign({}, state, restored);
+                    if (!state.studentTeamMap) state.studentTeamMap = {};
+                    if (!state.reviewOverrides) state.reviewOverrides = {};
+                    if (!state.manualOffsetByStation) state.manualOffsetByStation = {};
+                    if (!state.appliedLiveByClient) state.appliedLiveByClient = {};
                 } else {
                     state.students = await loadStudentsForClass(classId);
                     state.started = true;
@@ -890,9 +1007,33 @@
                 document.getElementById('btn-hamburger').style.display = 'inline-flex';
                 document.getElementById('activeClassBadge').textContent = formatClassDisplay(state.classId);
 
+                if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                    window.TeamHub.initRuntime({
+                        lessonKey: LESSON_KEY,
+                        lessonTitle: 'Tin học 4 · Bài 8 (Tiết 1): Định dạng văn bản trên trang chiếu',
+                        classId: state.classId,
+                        storagePrefix: STORAGE_PREFIX,
+                        activityType: 'quiz',
+                        studentShell: {
+                            layout: 'full-focus',
+                            hideSelectors: ['#slide-1', '#slide-2', '#slide-5', '#slide-6', '#slide-7']
+                        },
+                        getStageItems: getDoctorStageItems,
+                        getTotalScore: getDoctorTotalScore,
+                        getSummaryMetric: () => {
+                            const items = getDoctorStageItems();
+                            const doneCount = items.filter(x => x.done).length;
+                            return `Chữa khỏi ${doneCount}/${items.length} ca · ${getDoctorTotalScore()} Xu`;
+                        },
+                        onApplySubmissions: (items) => applyLiveSubmissions(items, { silent: false }),
+                        onLiveUpdated: (items) => applyLiveSubmissions(items, { silent: true })
+                    });
+                }
+
                 window.updateVietnameseDate();
                 renderAll();
-                goSlide(state.currentSlide || 1, true);
+                const startSlide = isTeamStationMode() ? 4 : (state.currentSlide || 1);
+                goSlide(startSlide, true);
                 if (window.SFX) window.SFX.click();
             };
 
@@ -917,7 +1058,7 @@
             }
 
             window.goSlide = function (n, skipSave) {
-                const slideNum = Math.max(1, Math.min(6, Number(n) || 1));
+                const slideNum = Math.max(1, Math.min(7, Number(n) || 1));
                 state.currentSlide = slideNum;
 
                 document.querySelectorAll('.slide-view').forEach(el => el.classList.remove('active'));
@@ -929,6 +1070,7 @@
                 });
 
                 if (slideNum === 6) renderLeaderboard();
+                if (slideNum === 7) renderReviewSlide();
                 if (!skipSave) saveState();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             };
@@ -976,13 +1118,18 @@
                 if (!Number.isNaN(parsed) && parsed >= 0) {
                     const oldScore = state.teams[idx].score;
                     state.teams[idx].score = Math.round(parsed);
-                    if (oldScore !== state.teams[idx].score) {
-                        logEvent('Sửa điểm', state.teams[idx].name, 'Giáo viên', 'Điều chỉnh trực tiếp', 'Hợp lệ', state.teams[idx].score - oldScore);
+                    const delta = state.teams[idx].score - oldScore;
+                    if (delta !== 0) {
+                        if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                            window.TeamHub.recordManualOffset(state, state.teams[idx].name, delta);
+                        }
+                        logEvent('Sửa điểm', state.teams[idx].name, 'Giáo viên', 'Điều chỉnh trực tiếp', 'Hợp lệ', delta);
                     }
                 }
                 editingTeamIdx = null;
                 renderTeamsSidebar();
                 if (state.currentSlide === 6) renderLeaderboard();
+                if (state.currentSlide === 7) renderReviewSlide();
                 saveState();
             };
 
@@ -996,11 +1143,18 @@
                 const team = state.teams[idx];
                 const penalty = Math.round(team.score * 0.1);
                 team.score = Math.max(0, team.score - penalty);
+                if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                    window.TeamHub.recordManualOffset(state, team.name, -penalty);
+                }
                 if (window.SFX) window.SFX.penalty();
+                if (typeof window.announcePointDeduction === 'function') {
+                    window.announcePointDeduction(team.name, penalty, 'mất trật tự', team.score);
+                }
                 window.showToast(`📢 [${team.name}] Mất trật tự / ồn ào: Trừ 10% (-${penalty} Xu), còn ${team.score} Xu! 🤫`, 'bad');
                 logEvent('Phạt ồn (-10%)', team.name, 'Cả tổ', 'Giữ trật tự phòng máy', 'Phạt 10%', -penalty);
                 renderTeamsSidebar();
                 if (state.currentSlide === 6) renderLeaderboard();
+                if (state.currentSlide === 7) renderReviewSlide();
                 saveState();
             };
 
@@ -1289,7 +1443,11 @@
             };
 
             window.checkDoctorCure = function () {
-                if (!window.requireStudent('sel-doctor', 'chấm điểm Bác Sĩ Trang Chiếu')) return;
+                const stationMode = isTeamStationMode();
+                const role = (window.TeamHub && window.TeamHub.getRole) ? window.TeamHub.getRole() : 'legacy';
+                if (!stationMode && role !== 'teacher') {
+                    if (!window.requireStudent('sel-doctor', 'chấm điểm Bác Sĩ Trang Chiếu')) return;
+                }
                 const cur = QDATA.slideDoctorCases[state.activeDoctorIdx];
                 const work = getDoctorWork(cur);
                 if (work.cured) return;
@@ -1304,22 +1462,42 @@
                     return;
                 }
 
-                const studentName = document.getElementById('sel-doctor').value;
+                if (role === 'teacher') {
+                    work.cured = true;
+                    if (window.SFX) window.SFX.correct();
+                    if (window.confetti) window.confetti({ particleCount: 45, spread: 70 });
+                    window.showToast(`🎬 [Demo Giáo viên] Đã chữa mẫu xong ${cur.patient}! (Không cộng điểm vào tổ)`, 'ok');
+                    renderDoctorClinic();
+                    saveState();
+                    return;
+                }
+
+                const profile = (window.TeamHub && window.TeamHub.getStationProfile) ? window.TeamHub.getStationProfile() : { members: [], stationName: '' };
+                const selEl = document.getElementById('sel-doctor');
+                const studentName = (selEl && selEl.value)
+                    || (stationMode ? ((profile.members && profile.members[0]) || profile.stationName || 'Đại diện tổ') : '');
                 const team = getActiveTeam();
                 work.cured = true;
+                work.studentName = studentName;
                 team.score += cur.points;
-                markStudentDone(studentName);
-                logEvent('Bác Sĩ Trang Chiếu', team.name, studentName, cur.patient, 'Hoàn thành chuẩn', cur.points, 'T');
+                if (studentName) markStudentDone(studentName);
+                logEvent('Bác Sĩ Trang Chiếu', stationMode ? (profile.stationName || team.name) : team.name, studentName, cur.patient, 'Hoàn thành chuẩn', cur.points, 'T');
 
                 if (window.SFX) window.SFX.correct();
                 if (window.confetti) window.confetti({ particleCount: 55, spread: 75 });
-                window.showToast(`🎉 ${team.name} (${studentName}) chữa khỏi ${cur.patient}! +${cur.points} Xu`, 'ok');
+                window.showToast(`🎉 ${stationMode ? (profile.stationName || team.name) : team.name} (${studentName}) chữa khỏi ${cur.patient}! +${cur.points} Xu`, 'ok');
 
-                state.activeTeamIdx = (state.activeTeamIdx + 1) % state.teams.length;
-                document.getElementById('sel-doctor').value = '';
+                if (!stationMode) {
+                    state.activeTeamIdx = (state.activeTeamIdx + 1) % state.teams.length;
+                    if (selEl) selEl.value = '';
+                }
                 renderTeamsSidebar();
                 renderDoctorClinic();
                 saveState();
+                if (stationMode && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                    window.TeamHub.refreshProgress();
+                    window.TeamHub.scheduleAutoSync();
+                }
             };
 
             /* ================= SLIDE 5: CHỐT KIẾN THỨC & CỦNG CỐ ================= */
@@ -1400,86 +1578,29 @@
                 saveState();
             };
 
-            /* ================= SLIDE 6: BẢNG VÀNG & XUẤT CSV ================= */
-            function renderLeaderboard() {
-                const ranked = window.calculateRankings(state.teams);
-                const topOnes = ranked.filter(r => r.rank === 1);
-                const bannerEl = document.getElementById('winnerBanner');
-                if (topOnes.length > 1) {
-                    bannerEl.textContent = `🏆 ĐỒNG QUÁN QUÂN: ${topOnes.map(t => t.name).join(' & ')} (CÙNG ĐẠT ${topOnes[0].score} XU)! 🏆`;
-                } else if (topOnes.length === 1) {
-                    bannerEl.textContent = `🏆 QUÁN QUÂN TIẾT HỌC: ${topOnes[0].name} (${topOnes[0].score} XU)! 🏆`;
+            /* ================= SLIDE 6–7: BẢNG VÀNG, RÀ SOÁT TT27 & XUẤT CSV (CHUẨN DÙNG CHUNG) ================= */
+            const reviewCtrl = window.ReviewExport.createController({
+                grade: GRADE,
+                lessonNo: LESSON_NO,
+                getState: () => state,
+                saveState: saveState,
+                renderTeamsSidebar: renderTeamsSidebar,
+                onNotify: (msg, type) => window.showToast(msg, type),
+                isTeamStationMode: isTeamStationMode,
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Nhận biết và thực hiện tốt thao tác định dạng cỡ chữ, kiểu chữ, màu chữ và Bullets.';
+                    if (tt27 === 'H') return 'Có tham gia hoạt động, cần rèn thêm bước chọn văn bản trước khi định dạng.';
+                    if (tt27 === 'C') return 'Cần rèn thêm thao tác chọn chữ và định dạng văn bản trên PowerPoint.';
+                    return 'Tham gia thực hành định dạng trên máy.';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG CÁC TỔ',
+                    logTitle: 'NHẬT KÝ BÁC SĨ TRANG CHIẾU',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
                 }
-
-                document.getElementById('leaderboardList').innerHTML = ranked.map(r => `
-                    <div class="rank-card ${r.themeClass}">
-                        <div class="rank-left">
-                            <span class="rank-medal">${r.medal}</span>
-                            <span class="rank-badge">${r.badgeText}</span>
-                        </div>
-                        <div class="rank-mid">
-                            <div class="rank-team-name">${r.name}</div>
-                            <div class="rank-title">${r.title}</div>
-                        </div>
-                        <div class="rank-right">${r.score}<span class="rank-unit">XU</span></div>
-                    </div>
-                `).join('');
-
-                if (window.SFX) window.SFX.win();
-                if (window.confetti) window.confetti({ particleCount: 90, spread: 100 });
-            }
-
-            window.exportLessonCsv = function () {
-                const ranked = window.calculateRankings(state.teams);
-                const rankRows = ranked.map(r => ({
-                    'Thứ Hạng': `Hạng ${r.rank}`,
-                    'Đồng Hạng': r.isShared ? 'Có (Đồng điểm)' : 'Không',
-                    'Tổ Thi Đua': r.name,
-                    'Điểm Tổng Kết': r.score,
-                    'Danh Hiệu': r.title,
-                    'Huy Chương': r.csvMedal
-                }));
-
-                const logRows = state.logs.length > 0 ? state.logs.map((l, i) => ({
-                    'STT': i + 1,
-                    'Thời Gian': l.time,
-                    'Hoạt Động': l.stage,
-                    'Tổ': l.teamName,
-                    'Học Sinh': l.studentName,
-                    'Nội Dung': l.content,
-                    'Kết Quả': l.result,
-                    'Biến Động Điểm': l.deltaScore
-                })) : [{ 'Ghi chú': 'Chưa phát sinh lượt thi đấu nào' }];
-
-                const doneSet = new Set(state.doneStudents);
-                const studentRows = state.students.map((name, idx) => {
-                    const studentLogs = state.logs.filter(l => l.studentName === name);
-                    const tt27 = studentLogs.some(l => l.tt27 === 'T') ? 'T'
-                        : (doneSet.has(name) ? 'H' : 'Chưa phát biểu');
-                    const smas = tt27 === 'T'
-                        ? 'Nhận biết và thực hiện tốt thao tác định dạng cỡ chữ, kiểu chữ, màu chữ và Bullets.'
-                        : (tt27 === 'H' ? 'Có tham gia hoạt động, cần rèn thêm bước chọn văn bản trước khi định dạng.' : 'Tham gia thực hành định dạng trên máy.');
-                    return {
-                        'STT': idx + 1,
-                        'Họ và Tên': name,
-                        'Số Lượt Tham Gia': studentLogs.length,
-                        'Xếp Loại TT27': tt27,
-                        'Nhận Xét SMAS': smas
-                    };
-                });
-
-                const fileName = window.LessonExport.buildFileName({
-                    grade: GRADE,
-                    classId: state.classId,
-                    lesson: LESSON_NO
-                });
-
-                window.uploadCsvToDrive([
-                    { title: 'BẢNG XẾP HẠNG CÁC TỔ', data: rankRows },
-                    { title: 'NHẬT KÝ BÁC SĨ TRANG CHIẾU', data: logRows },
-                    { title: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS', data: studentRows }
-                ], fileName);
-            };
+            });
+            function renderLeaderboard() { reviewCtrl.renderLeaderboard(); }
+            function renderReviewSlide() { reviewCtrl.renderReviewSlide(); }
 
             /* ================= THÊM HỌC SINH & LÀM MỚI PHIÊN ================= */
             window.openAddStudentModal = function () {

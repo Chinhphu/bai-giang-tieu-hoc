@@ -605,6 +605,8 @@
         }
     </style>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 </head>
 
 <body>
@@ -1492,6 +1494,10 @@
                 delta: delta > 0 ? `+${delta} Xu` : (delta < 0 ? `${delta} Xu` : '0 Xu'),
                 scoreAfter: typeof currentScore !== 'undefined' ? `${currentScore} Xu` : '-'
             });
+            if (window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team') {
+                if (typeof window.TeamHub.refreshProgress === 'function') window.TeamHub.refreshProgress();
+                if (typeof window.TeamHub.scheduleAutoSync === 'function') window.TeamHub.scheduleAutoSync();
+            }
         }
 
         function studentDisplayName(student) {
@@ -1506,22 +1512,128 @@
             return sName;
         }
 
+        const LESSON_KEY = 'K5_T09';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k5_tiet_09_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+
+        function syncLiveSubmissions(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: STARTING_SCORE,
+                teams: teams.map((t, i) => ({ id: t.id ?? i, name: t.name, score: t.score, color: t.color })),
+                students: students.map(s => studentDisplayName(s)),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: activityLogs.map(l => ({
+                    time: l.time, stage: 'Bản quyền nội dung', teamName: l.team, studentName: l.student,
+                    content: l.action, result: l.result, deltaScore: Number(String(l.delta).replace(/[^0-9-]/g, '')) || 0,
+                    liveTag: l.liveTag
+                }))
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Bản quyền nội dung – Tập sự pháp lý (Live)',
+                defaultItemLabel: 'Hồ sơ pháp lý',
+                onNotify: (msg, type) => toast(msg, 2800, type === 'bad' ? 'var(--coral)' : 'var(--mint)'),
+                onAfterApply: () => {
+                    teams = bridge.teams.map((t, i) => ({
+                        id: i,
+                        name: t.name,
+                        startupName: (teams[i] && teams[i].startupName) || STARTUP_NAMES[i % STARTUP_NAMES.length],
+                        field: (teams[i] && teams[i].field) || STARTUP_FIELDS[i % STARTUP_FIELDS.length],
+                        score: t.score,
+                        color: (teams[i] && teams[i].color) || TEAM_COLORS[i % TEAM_COLORS.length]
+                    }));
+                    bridge.students.forEach(name => {
+                        if (!students.some(s => studentDisplayName(s) === name)) {
+                            students.push({ id: ++nextStudentId, name, rawName: name, displayName: name, team: null, actions: [] });
+                        }
+                    });
+                    const nonLive = activityLogs.filter(l => !l.liveTag);
+                    const liveOnly = bridge.logs.filter(l => l.liveTag).map((l, idx) => ({
+                        stt: nonLive.length + idx + 1,
+                        time: l.time,
+                        team: l.teamName,
+                        student: l.studentName,
+                        action: l.content,
+                        result: l.result,
+                        delta: (Number(l.deltaScore) > 0 ? `+${l.deltaScore} Xu` : `${l.deltaScore || 0} Xu`),
+                        scoreAfter: '-',
+                        liveTag: l.liveTag
+                    }));
+                    activityLogs = nonLive.concat(liveOnly);
+                    renderTeams();
+                    if (typeof renderRankings === 'function') renderRankings();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '5',
+                lessonNo: '09',
+                getState: () => ({
+                    classId: currentClass,
+                    startingScore: STARTING_SCORE,
+                    teams,
+                    students,
+                    logs: activityLogs,
+                    doneStudents: __hubState.doneStudents,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => {},
+                renderTeamsSidebar: () => renderTeams(),
+                onNotify: (msg, type) => toast(msg, 2600, type === 'bad' ? 'var(--coral)' : 'var(--mint)'),
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Nhận biết tốt quyền tác giả và phân biệt hành vi tôn trọng hay vi phạm bản quyền thông tin.';
+                    if (tt27 === 'H') return 'Hoàn thành các tình huống tìm hiểu bản quyền nội dung thông tin.';
+                    if (tt27 === 'C') return 'Cần rèn thêm kỹ năng nhận biết hành vi vi phạm bản quyền thông tin.';
+                    return 'Tham gia học tập bài Bản quyền nội dung thông tin.';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG CÁC TỔ STARTUP',
+                    logTitle: 'NHẬT KÝ BÀI 5 – BẢN QUYỀN NỘI DUNG THÔNG TIN (TIẾT 1)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 5 · Bài 5 (Tiết 1): Bản quyền nội dung thông tin',
+                    storagePrefix: STORAGE_PREFIX
+                });
+            }
+        });
+
         /**************************************************************
          * 4. NẠP HỌC SINH & KHỞI TẠO TIẾT HỌC
          **************************************************************/
         async function loadStudents(c) {
             try {
-                const r = await fetch('../../assets/data/students_5_2026_2027.json');
-                if (!r.ok) throw 0;
-                const data = await r.json();
-                const norm = s => String(s).replace(/[^a-z0-9]/gi, '_').toLowerCase();
-                const arr = Array.isArray(data) ? data : (data[c] || data[norm(c)] || data.students || Object.values(data).flat());
-                return arr.filter(s => { const cl = typeof s === 'object' ? (s.class || s.lop || s.className || '') : ''; return !cl || norm(cl).endsWith(norm(c)) })
-                    .map(s => typeof s === 'string' ? s : (s.name || s.hoTen || s.fullName || s.ten || '')).filter(Boolean);
-            } catch { return []; }
+                if (typeof window.loadLessonStudents === 'function') {
+                    const loaded = await window.loadLessonStudents(c, '../../assets/data/');
+                    if (Array.isArray(loaded) && loaded.length) return loaded.map(s => s.displayName || s.name);
+                }
+            } catch { }
+            return typeof window.getClassStudents === 'function' ? window.getClassStudents(c, '5_1') : [];
         }
 
         async function startGame() {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
             calledStudentIndices.clear();
             currentClass = $('s-class').value;
             const n = +$('s-teams').value;
@@ -1557,10 +1669,37 @@
             const dateStr = `${daysOfWeek[today.getDay()]}, ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
             document.querySelectorAll('.currentDateDisplay, .notebookDateDisplay').forEach(el => el.textContent = dateStr);
 
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 5 · Bài 5 (Tiết 1): Bản quyền nội dung thông tin',
+                    classId: currentClass,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'quiz',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: []
+                    },
+                    getStageItems: () => activityLogs.map((l, idx) => ({
+                        id: `case_${idx + 1}`,
+                        label: l.action,
+                        done: true,
+                        pass: !String(l.delta).startsWith('-'),
+                        score: Number(String(l.delta).replace(/[^0-9-]/g, '')) || 0,
+                        student: l.student
+                    })),
+                    getTotalScore: () => Math.max(0, ((teams[0] && teams[0].score) || startScore) - startScore),
+                    getSummaryMetric: () => `${activityLogs.length} hồ sơ · ${Math.max(0, ((teams[0] && teams[0].score) || startScore) - startScore)} Xu`,
+                    onApplySubmissions: (items) => syncLiveSubmissions(items, { silent: false }),
+                    onLiveUpdated: (items) => syncLiveSubmissions(items, { silent: true })
+                });
+            }
+
             renderTeams();
             refreshAllInlineCallers();
             initBalancedCaseData();
-            goToSlide(0);
+            const isTeam = window.TeamHub && window.TeamHub.getRole && window.TeamHub.getRole() === 'team';
+            goToSlide(isTeam ? 5 : 0);
         }
 
         /**************************************************************
@@ -1684,8 +1823,7 @@
                     <div class="trow">
                         <span class="tname" title="${t.name}: ${t.startupName}">${t.name}</span>
                         <div style="display:flex; gap:3px;">
-                            <button class="btn-boost-score" onclick="event.stopPropagation(); boostTeam(${i})" title="Thưởng nóng (+50 Xu)">+50</button>
-                            <button class="btn-pen" onclick="event.stopPropagation(); penalty(${i})" title="Phạt mất trật tự (-10%)">Phạt</button>
+                            <button class="btn-pen" onclick="event.stopPropagation(); penalty(${i})" title="Phạt mất trật tự (-10%)">🤫 -10%</button>
                         </div>
                     </div>
                     <span class="tstartup-name">${t.startupName}</span>
@@ -1707,6 +1845,9 @@
                         t.score = Math.max(0, val);
                         scEl.textContent = t.score;
                         if (old !== t.score) {
+                            if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                                window.TeamHub.recordManualOffset(__hubState, t.name, t.score - old);
+                            }
                             logTimelineAction(t.name, getSelectedStudent(i), 'Chỉnh sửa điểm trực tiếp', 'Cập nhật', t.score - old, t.score);
                         }
                     } else {
@@ -1917,6 +2058,9 @@
             const d = Math.round(currentScore * 0.1);
             teams[i].score = currentScore - d;
             if ($('sc-' + i)) $('sc-' + i).textContent = teams[i].score;
+            if (d > 0 && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, teams[i].name, -d);
+            }
             logTimelineAction(teams[i].name, getSelectedStudent(i), 'Phạt mất trật tự (-10%)', 'Phạt trừ điểm', -d, teams[i].score);
 
             const el = $('team-' + i);
@@ -2638,6 +2782,10 @@
          * 10. XUẤT BÁO CÁO CSV MULTI-SECTION
          **************************************************************/
         function exportExcel() {
+            if (__reviewCtrl && typeof __reviewCtrl.exportLessonCsv === 'function') {
+                __reviewCtrl.exportLessonCsv();
+                return;
+            }
             const sortedTeams = [...teams].sort((a, b) => b.score - a.score);
             let currentR = 0;
             const rankRows = [
@@ -2677,7 +2825,9 @@
 
             const pad = n => String(n).padStart(2, '0');
             const now = new Date();
-            const fileName = `KetQua_TinHoc5_Lop_${currentClass.replace('_', '-')}_Tiet_09_${pad(now.getHours())}h${pad(now.getMinutes())}p${pad(now.getSeconds())}s_Ngay_${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}.csv`;
+            const fileName = (typeof window.buildExportFileName === 'function')
+                ? window.buildExportFileName({ grade: 5, classId: currentClass, lesson: '09' })
+                : `KetQua_TinHoc5_Lop_${currentClass.replace('_', '-')}_Tiet_09_Ngay_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}h${pad(now.getMinutes())}p${pad(now.getSeconds())}s.csv`;
 
             const multiSectionData = [
                 ['BẢNG XẾP HẠNG THI ĐUA', rankRows],

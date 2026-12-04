@@ -1021,6 +1021,8 @@
     </style>
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 </head>
 
@@ -1953,29 +1955,139 @@
             };
         }
 
+        const LESSON_KEY = 'K5_T08';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k5_tiet_08_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+
+        function syncLiveSubmissions(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: STARTING_SCORE,
+                teams: teams.map((t, i) => ({ id: t.id ?? (i + 1), name: t.name, score: t.score, color: t.color })),
+                students: allStudents.map(s => s.name),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: smasAuditLogs.map(l => ({
+                    time: l.time || '', stage: 'Truy tìm tệp lạc', teamName: l.teamName || '', studentName: l.studentName || '',
+                    content: l.questionText || l.detailComment || 'Cây thư mục', result: l.result || '',
+                    deltaScore: Number(l.totalTurnScore) || 0, tt27: l.turnLevel || '', liveTag: l.liveTag
+                }))
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Truy tìm tệp lạc – Cây thư mục (Live)',
+                defaultItemLabel: 'Mở nhánh cây thư mục',
+                onNotify: (msg, type) => toast(msg, 2800, type === 'bad' ? 'var(--coral)' : 'var(--mint)'),
+                onAfterApply: () => {
+                    teams = bridge.teams.map((t, i) => ({
+                        id: i + 1,
+                        name: t.name,
+                        color: (teams[i] && teams[i].color) || TEAM_COLORS[i % TEAM_COLORS.length],
+                        score: t.score,
+                        target: (teams[i] && teams[i].target) || WANTED_FILES[i % WANTED_FILES.length],
+                        selectedStudentId: (teams[i] && teams[i].selectedStudentId) || null,
+                        turnCount: (teams[i] && teams[i].turnCount) || 0
+                    }));
+                    bridge.students.forEach(name => {
+                        if (!allStudents.some(s => s.name === name)) {
+                            allStudents.push(createStudentObject(allStudents.length, name, name));
+                        }
+                    });
+                    const nonLive = smasAuditLogs.filter(l => !l.liveTag);
+                    const liveOnly = bridge.logs.filter(l => l.liveTag).map(l => ({
+                        time: l.time,
+                        teamName: l.teamName,
+                        studentName: l.studentName,
+                        questionText: l.content,
+                        result: l.result,
+                        totalTurnScore: l.deltaScore,
+                        turnLevel: l.tt27 || 'T',
+                        detailComment: l.content,
+                        liveTag: l.liveTag
+                    }));
+                    smasAuditLogs = nonLive.concat(liveOnly);
+                    renderTeamsSidebar();
+                    if (typeof renderRankings === 'function') renderRankings();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '5',
+                lessonNo: '08',
+                getState: () => ({
+                    classId: currentClassKey,
+                    startingScore: STARTING_SCORE,
+                    teams,
+                    students: allStudents.map(s => ({
+                        name: s.name,
+                        team: s.teamId != null ? (s.teamId - 1) : null,
+                        actions: (s.logs || []).map(x => x.detailComment || x.questionText || '').filter(Boolean)
+                    })),
+                    logs: smasAuditLogs.map(l => ({
+                        time: l.time || '',
+                        stage: 'Cây thư mục (Tiết 2)',
+                        teamName: l.teamName || '',
+                        studentName: l.studentName || '',
+                        content: l.questionText || l.detailComment || 'Truy tìm tệp',
+                        result: l.result || '',
+                        deltaScore: Number(l.totalTurnScore) || 0,
+                        tt27: l.turnLevel || ''
+                    })),
+                    doneStudents: __hubState.doneStudents,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => {},
+                renderTeamsSidebar: () => renderTeamsSidebar(),
+                onNotify: (msg, type) => toast(msg, 2600, type === 'bad' ? 'var(--coral)' : 'var(--mint)'),
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Định hướng nhánh cây thư mục nhanh và tìm đúng tệp tin mục tiêu.';
+                    if (tt27 === 'H') return 'Hoàn thành nhiệm vụ ôn tập và truy tìm tệp trên cây thư mục.';
+                    if (tt27 === 'C') return 'Cần rèn thêm kỹ năng đọc cấu trúc cây thư mục và phân loại tệp.';
+                    return 'Tham gia ôn tập cây thư mục tại lớp.';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG CÁC TỔ',
+                    logTitle: 'NHẬT KÝ BÀI 4 – CÂY THƯ MỤC (TIẾT 2)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 5 · Bài 4 (Tiết 2): Truy tìm tệp lạc trên cây thư mục',
+                    storagePrefix: STORAGE_PREFIX
+                });
+            }
+        });
+
         async function loadClassStudents(classKey) {
             currentClassKey = classKey;
-            const paths = [
-                '../../assets/data/students_5_2026_2027.json',
-                '../assets/data/students_5_2026_2027.json',
-                '/assets/data/students_5_2026_2027.json'
-            ];
-            for (const p of paths) {
-                try {
-                    const res = await fetch(p);
-                    if (res.ok) {
-                        const data = await res.json();
-                        const rawList = data[classKey] || data[classKey.replace('_', '/')] || [];
-                        if (Array.isArray(rawList) && rawList.length > 0) {
-                            return rawList.map((item, idx) => {
-                                const trimmed = (typeof item === 'string' ? item : (item.name || item.hoTen || `Học sinh ${idx + 1}`)).trim();
-                                return createStudentObject(idx, trimmed, trimmed);
-                            });
-                        }
+            try {
+                if (typeof window.loadLessonStudents === 'function') {
+                    const loaded = await window.loadLessonStudents(classKey, '../../assets/data/');
+                    if (Array.isArray(loaded) && loaded.length > 0) {
+                        return loaded.map((item, idx) => {
+                            const trimmed = String(item.displayName || item.name || `Học sinh ${idx + 1}`).trim();
+                            return createStudentObject(idx, trimmed, trimmed);
+                        });
                     }
-                } catch (_) { }
-            }
-            const fbList = typeof window.getClassStudents === 'function' ? window.getClassStudents(cls, '5_1') : [];
+                }
+            } catch (_) { }
+            const fbList = typeof window.getClassStudents === 'function' ? window.getClassStudents(classKey, '5_1') : [];
             return fbList.map((name, idx) => {
                 const trimmed = String(name || '').trim();
                 return createStudentObject(idx, trimmed, trimmed);
@@ -1983,6 +2095,9 @@
         }
 
         async function startGame() {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
             const classSelect = document.getElementById('s-class');
             const teamSelect = document.getElementById('s-teams');
             const cls = classSelect ? classSelect.value : '5_1';
@@ -2013,7 +2128,34 @@
             document.getElementById('setup-screen').style.display = 'none';
             document.getElementById('app').style.display = 'flex';
 
-            goToSlide(0); // Vào Slide 0 (Ôn tập lý thuyết) trước tiên
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 5 · Bài 4 (Tiết 2): Truy tìm tệp lạc trên cây thư mục',
+                    classId: cls,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'interactive_lab',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: ['#slide-0', '#slide-3']
+                    },
+                    getStageItems: () => smasAuditLogs.map((l, idx) => ({
+                        id: `step_${idx + 1}`,
+                        label: l.questionText || l.detailComment || 'Truy tìm tệp',
+                        done: true,
+                        pass: l.result === 'Đúng',
+                        score: Number(l.totalTurnScore) || 0,
+                        student: l.studentName || ''
+                    })),
+                    getTotalScore: () => Math.max(0, ((teams[0] && teams[0].score) || startScore) - startScore),
+                    getSummaryMetric: () => `${smasAuditLogs.length} lượt · ${Math.max(0, ((teams[0] && teams[0].score) || startScore) - startScore)} điểm`,
+                    onApplySubmissions: (items) => syncLiveSubmissions(items, { silent: false }),
+                    onLiveUpdated: (items) => syncLiveSubmissions(items, { silent: true })
+                });
+            }
+
+            const isTeam = window.TeamHub && window.TeamHub.getRole && window.TeamHub.getRole() === 'team';
+            goToSlide(isTeam ? 2 : 0);
             renderAll();
         }
 
@@ -2209,7 +2351,13 @@
 
         function setManualScore(teamIdx, val) {
             const n = parseInt(String(val).trim(), 10);
-            if (!isNaN(n)) teams[teamIdx].score = n;
+            if (!isNaN(n)) {
+                const delta = n - teams[teamIdx].score;
+                teams[teamIdx].score = n;
+                if (delta !== 0 && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                    window.TeamHub.recordManualOffset(__hubState, teams[teamIdx].name, delta);
+                }
+            }
             renderTeamsSidebar();
         }
 
@@ -2746,6 +2894,10 @@
             if (stObj) {
                 stObj.logs.push(logEntry);
             }
+            if (window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team') {
+                if (typeof window.TeamHub.refreshProgress === 'function') window.TeamHub.refreshProgress();
+                if (typeof window.TeamHub.scheduleAutoSync === 'function') window.TeamHub.scheduleAutoSync();
+            }
             return logEntry;
         }
 
@@ -2918,6 +3070,9 @@
             if (!t) return;
             const deduct = Math.max(1, Math.floor(t.score * 0.10));
             t.score = Math.max(0, t.score - deduct);
+            if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, t.name, -deduct);
+            }
             playPenaltySound();
             if (typeof window.announcePointDeduction === 'function') {
                 window.announcePointDeduction(t.name, deduct, 'điểm', { skipSound: true });
@@ -3196,6 +3351,10 @@
         }
 
         function exportExcel() {
+            if (__reviewCtrl && typeof __reviewCtrl.exportLessonCsv === 'function') {
+                __reviewCtrl.exportLessonCsv();
+                return;
+            }
             const nowStr = new Date().toLocaleString('vi-VN');
             const classDisplay = currentClassKey.replace('_', '/');
 

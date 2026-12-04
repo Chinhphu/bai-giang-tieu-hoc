@@ -12,6 +12,8 @@
     <script src="../../shared/js/core.js"></script>
     <script src="../../shared/js/sfx.js"></script>
     <script src="../../shared/js/confetti.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
     <script src="../tiet-13/vn-illustrations.js"></script>
     <script src="season2-widgets.js"></script>
@@ -1536,6 +1538,7 @@
                     <button class="nav-tab" data-slide="4" onclick="goSlide(4)">4. Biệt Đội Soi Nguồn</button>
                     <button class="nav-tab" data-slide="5" onclick="goSlide(5)">5. Chốt bài</button>
                     <button class="nav-tab" data-slide="6" onclick="goSlide(6)">6. Bảng vàng</button>
+                    <button class="nav-tab" data-slide="7" onclick="goSlide(7)">7. Chốt sổ &amp; CSV</button>
                 </div>
             </div>
 
@@ -1706,7 +1709,56 @@
 
                     <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:20px;">
                         <button class="btn-nav-step secondary" type="button" onclick="goSlide(5)">◀ Quay lại Chốt bài</button>
-                        <button class="btn-nav-step" type="button" style="background:#16a34a;box-shadow:0 4px 0 #15803d;" onclick="exportLessonCsv()">📥 Xuất CSV Báo Cáo & Lưu Drive</button>
+                        <button class="btn-nav-step" id="btn-slide6-review" type="button" onclick="goSlide(7)">📋 Rà soát TT27 &amp; Chốt sổ ▶</button>
+                        <button class="btn-nav-step" id="btn-slide6-export" type="button" style="background:#16a34a;box-shadow:0 4px 0 #15803d;" onclick="exportLessonCsv()">📥 Xuất CSV Báo Cáo &amp; Lưu Drive</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 7: RÀ SOÁT TT27, SMAS & CHỐT SỔ CSV -->
+            <section class="slide-view" id="slide-7">
+                <div class="stage-card">
+                    <div class="sgk-badge">📋 BƯỚC CUỐI DÀNH CHO GIÁO VIÊN • CHỐT ĐIỂM &amp; ĐÁNH GIÁ THÔNG TƯ 27 / SMAS</div>
+                    <h2 class="slide-title">✅ Rà Soát Điểm Các Tổ &amp; Đánh Giá Học Sinh</h2>
+
+                    <div class="review-panel">
+                        <div class="review-panel-head">
+                            <h3>🛡️ 1. Rà soát điểm các tổ (Sửa trực tiếp trước khi xuất CSV)</h3>
+                        </div>
+                        <div class="review-teams-grid" id="reviewTeamsGrid"></div>
+                    </div>
+
+                    <div class="review-panel">
+                        <div class="review-panel-head">
+                            <h3>👩‍🎓 2. Bảng đánh giá Thông tư 27 &amp; Nhận xét SMAS</h3>
+                            <span class="review-stats-pill" id="reviewStudentStats">0/0 em</span>
+                        </div>
+                        <div class="review-toolbar">
+                            <input type="text" id="reviewSearchInput" class="review-search" placeholder="🔍 Tìm tên học sinh hoặc tên tổ..." oninput="renderReviewSlide()">
+                            <button type="button" class="review-filter-btn active" data-rfilter="all" onclick="setReviewFilter('all')">Tất cả</button>
+                            <button type="button" class="review-filter-btn" data-rfilter="active" onclick="setReviewFilter('active')">Đã tham gia</button>
+                            <button type="button" class="review-filter-btn" data-rfilter="idle" onclick="setReviewFilter('idle')">Chưa phát biểu</button>
+                            <button type="button" class="review-filter-btn" onclick="resetAllStudentOverrides()">↺ Đặt lại đánh giá</button>
+                        </div>
+                        <div class="review-table-wrap">
+                            <table class="review-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:46px;">STT</th>
+                                        <th>Họ và Tên · Tổ / Nhiệm vụ</th>
+                                        <th style="width:74px;text-align:center;">Lượt</th>
+                                        <th style="width:170px;">Xếp loại TT27</th>
+                                        <th>Nhận xét SMAS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="reviewStudentsTbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="footer-nav">
+                        <button class="btn-nav-step secondary" type="button" onclick="goSlide(6)">◀ Quay lại Bảng vàng</button>
+                        <button class="btn-nav-step" type="button" style="background:#16a34a;box-shadow:0 4px 0 #15803d;" onclick="exportLessonCsv()">📥 Xuất CSV Chuẩn SMAS &amp; Lưu Drive</button>
                     </div>
                 </div>
             </section>
@@ -1782,6 +1834,8 @@
 
             const GRADE = '3';
             const LESSON_NO = '14';
+            const LESSON_KEY = 'K3_T14';
+            const STORAGE_PREFIX = 'bgtieu_hoc_k3_tiet_14_';
             const QDATA = window.QUESTS_DATA;
 
             let state = {
@@ -1802,7 +1856,11 @@
                 summaryRevealed: [false, false, false],
                 activeSummaryQuizIdx: 0,
                 summaryQuizResults: {},
-                logs: []
+                logs: [],
+                studentTeamMap: {},
+                studentOverrides: {},
+                manualOffsetByStation: {},
+                appliedLiveByClient: {}
             };
 
             let sessionManager = null;
@@ -1811,6 +1869,16 @@
             let gachaIsTeamTurn = false;
             let gachaPickedName = '';
             let gachaTimer = null;
+
+            function getTeamHubRole() {
+                return (window.TeamHub && typeof window.TeamHub.getRole === 'function')
+                    ? window.TeamHub.getRole()
+                    : 'legacy';
+            }
+
+            function isTeamStationMode() {
+                return getTeamHubRole() === 'team';
+            }
 
             function escapeHtml(str) {
                 return String(str == null ? '' : str)
@@ -1822,8 +1890,11 @@
             }
 
             function buildStorageKey(classId) {
+                if (window.TeamHub && typeof window.TeamHub.buildStorageKey === 'function') {
+                    return window.TeamHub.buildStorageKey(STORAGE_PREFIX, classId);
+                }
                 const safeCls = String(classId || '3_2').replace(/[^a-zA-Z0-9_-]/g, '-');
-                return `bgtieu_hoc_k3_tiet_14_${safeCls}_state`;
+                return `${STORAGE_PREFIX}${safeCls}_state`;
             }
 
             function initTeams(count, startingScore) {
@@ -1953,7 +2024,65 @@
                 if (sel) {
                     sel.addEventListener('change', updateSetupSavedNotice);
                 }
+                if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                    window.TeamHub.mountSetup({
+                        lessonKey: LESSON_KEY,
+                        lessonTitle: 'Tin học 3 · Bài 6 (Tiết 2): Hành Trình Internet Phần 2',
+                        storagePrefix: STORAGE_PREFIX
+                    });
+                }
                 updateSetupSavedNotice();
+            }
+
+            function getVnStageItems() {
+                const ep = getActiveEpisode();
+                const sess = (ep && state.vnSessions && state.vnSessions[ep.id]) || {};
+                const profile = (window.TeamHub && window.TeamHub.getStationProfile) ? window.TeamHub.getStationProfile() : { members: [] };
+                const defaultStudent = sess.heroName || (profile.members && profile.members[0]) || '';
+                const trail = Array.isArray(sess.trail) ? sess.trail : [];
+                const items = [{
+                    id: `${ep ? ep.id : 'ep'}_gate`,
+                    label: `Tập ${ep ? ep.episodeNum : 1} · Định danh`,
+                    done: Boolean(sess.gateAnswered),
+                    pass: Boolean(sess.gateCorrect),
+                    score: sess.gateAnswered ? (sess.gateCorrect ? 0 : -20) : 0,
+                    student: sess.heroName || defaultStudent
+                }];
+                ((ep && ep.stages) || []).forEach((stg, idx) => {
+                    const tr = trail[idx];
+                    items.push({
+                        id: `${ep.id}_s${stg.stageNum}`,
+                        label: `Chặng ${stg.stageNum}: ${stg.title}`,
+                        done: Boolean(tr),
+                        pass: Boolean(tr && Number(tr.moodDelta) > 0),
+                        score: tr ? (Number(tr.moodDelta) || 0) : 0,
+                        student: (tr && tr.studentName) || defaultStudent
+                    });
+                });
+                return items;
+            }
+
+            function getVnTotalScore() {
+                const base = Number(state.startingScore) || 1000;
+                const active = getActiveTeam();
+                if (!active) return 0;
+                return Math.round((Number(active.score) || base) - base);
+            }
+
+            function applyLiveSubmissions(items, opts) {
+                if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+                window.TeamHub.applyLiveSubmissions(state, items, Object.assign({
+                    stageLabel: 'Hành Trình Internet VN (Live)',
+                    defaultItemLabel: 'Chặng Visual Novel',
+                    onNotify: (msg, type) => window.showToast(msg, type),
+                    onAfterApply: () => {
+                        populateAllStudentSelects();
+                        renderTeamsSidebar();
+                        if (state.currentSlide === 6) renderLeaderboard();
+                        if (state.currentSlide === 7) renderReviewSlide();
+                        saveState();
+                    }
+                }, opts || {}));
             }
 
             async function sanitizeRestoredState(classId, teamCount, startingScore) {
@@ -1968,7 +2097,7 @@
                 }
 
                 state.activeTeamIdx = Math.max(0, Math.min(state.teams.length - 1, Number(state.activeTeamIdx) || 0));
-                state.currentSlide = Math.max(1, Math.min(6, Number(state.currentSlide) || 1));
+                state.currentSlide = Math.max(1, Math.min(7, Number(state.currentSlide) || 1));
 
                 const quizLen = (QDATA && Array.isArray(QDATA.consolidationQuiz)) ? QDATA.consolidationQuiz.length : 1;
                 state.activeSummaryQuizIdx = Math.max(0, Math.min(quizLen - 1, Number(state.activeSummaryQuizIdx) || 0));
@@ -2050,6 +2179,10 @@
             }
 
             window.startLesson = async function () {
+                if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                    window.TeamHub.readSetupProfile();
+                }
+
                 const classId = document.getElementById('classSel').value || '3_2';
                 const teamCount = Number(document.getElementById('teamCountSel').value) || 4;
                 const startingScore = Math.max(0, Number(document.getElementById('startScoreInput').value) || 1000);
@@ -2071,6 +2204,10 @@
                     if (restored && restored.started) {
                         state = Object.assign({}, state, restored);
                         state.classId = classId;
+                        if (!state.studentTeamMap) state.studentTeamMap = {};
+                        if (!state.studentOverrides) state.studentOverrides = {};
+                        if (!state.manualOffsetByStation) state.manualOffsetByStation = {};
+                        if (!state.appliedLiveByClient) state.appliedLiveByClient = {};
                         await sanitizeRestoredState(classId, teamCount, startingScore);
                         saveState();
                     } else {
@@ -2090,16 +2227,41 @@
                 document.getElementById('btn-hamburger').style.display = 'inline-flex';
                 document.getElementById('activeClassBadge').textContent = formatClassDisplay(state.classId);
 
+                if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                    window.TeamHub.initRuntime({
+                        lessonKey: LESSON_KEY,
+                        lessonTitle: 'Tin học 3 · Bài 6 (Tiết 2): Hành Trình Internet Phần 2',
+                        classId: state.classId,
+                        storagePrefix: STORAGE_PREFIX,
+                        activityType: 'story',
+                        studentShell: {
+                            layout: 'full-focus',
+                            hideSelectors: ['#slide-1', '#slide-2', '#slide-5', '#slide-6', '#slide-7']
+                        },
+                        getStageItems: getVnStageItems,
+                        getTotalScore: getVnTotalScore,
+                        getSummaryMetric: () => {
+                            const items = getVnStageItems();
+                            const doneCount = items.filter(x => x.done).length;
+                            const diff = getVnTotalScore();
+                            return `Chặng ${doneCount}/${items.length} · ${diff >= 0 ? '+' : ''}${diff} Xu`;
+                        },
+                        onApplySubmissions: (items) => applyLiveSubmissions(items, { silent: false }),
+                        onLiveUpdated: (items) => applyLiveSubmissions(items, { silent: true })
+                    });
+                }
+
                 window.updateVietnameseDate();
+                const startSlide = isTeamStationMode() ? 3 : (state.currentSlide || 1);
                 try {
                     renderAll();
-                    goSlide(state.currentSlide || 1, true);
+                    goSlide(startSlide, true);
                 } catch (renderErr) {
                     console.error('Lỗi render sau khi migrate, chuyển về Slide 1 nhưng giữ nguyên dữ liệu:', renderErr);
-                    state.currentSlide = 1;
+                    state.currentSlide = startSlide;
                     try { renderTeamsSidebar(); } catch (_) {}
                     try { populateAllStudentSelects(); } catch (_) {}
-                    goSlide(1, true);
+                    goSlide(startSlide, true);
                 }
                 if (window.SFX) window.SFX.click();
             };
@@ -2125,7 +2287,7 @@
             }
 
             window.goSlide = function (n, skipSave) {
-                const slideNum = Math.max(1, Math.min(6, Number(n) || 1));
+                const slideNum = Math.max(1, Math.min(7, Number(n) || 1));
                 state.currentSlide = slideNum;
 
                 document.querySelectorAll('.slide-view').forEach(el => el.classList.remove('active'));
@@ -2140,6 +2302,7 @@
                 if (slideNum === 4) renderVnSlide();
                 if (slideNum === 5) renderSummaryScreen();
                 if (slideNum === 6) renderLeaderboard();
+                if (slideNum === 7) renderReviewSlide();
                 if (!skipSave) saveState();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             };
@@ -2215,8 +2378,12 @@
                 if (!Number.isNaN(parsed) && parsed >= 0) {
                     const oldScore = state.teams[idx].score;
                     state.teams[idx].score = Math.round(parsed);
-                    if (oldScore !== state.teams[idx].score) {
-                        logEvent('Sửa điểm Tâm trạng', state.teams[idx].name, 'Giáo viên', 'Điều chỉnh trực tiếp', 'Hợp lệ', state.teams[idx].score - oldScore);
+                    const delta = state.teams[idx].score - oldScore;
+                    if (delta !== 0) {
+                        if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                            window.TeamHub.recordManualOffset(state, state.teams[idx].name, delta);
+                        }
+                        logEvent('Sửa điểm Tâm trạng', state.teams[idx].name, 'Giáo viên', 'Điều chỉnh trực tiếp', 'Hợp lệ', delta);
                     }
                 }
                 editingTeamIdx = null;
@@ -2224,6 +2391,7 @@
                 if (state.currentSlide === 3) renderGateSlide();
                 if (state.currentSlide === 4) renderVnSlide();
                 if (state.currentSlide === 6) renderLeaderboard();
+                if (state.currentSlide === 7) renderReviewSlide();
                 saveState();
             };
 
@@ -2242,6 +2410,9 @@
                 const team = state.teams[idx];
                 const penalty = Math.round(team.score * 0.1);
                 team.score = Math.max(0, team.score - penalty);
+                if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                    window.TeamHub.recordManualOffset(state, team.name, -penalty);
+                }
                 if (typeof window.announcePointDeduction === 'function') {
                     window.announcePointDeduction(team.name, penalty, 'Xu Tâm trạng');
                 } else if (window.SFX) {
@@ -2253,6 +2424,7 @@
                 if (state.currentSlide === 3) renderGateSlide();
                 if (state.currentSlide === 4) renderVnSlide();
                 if (state.currentSlide === 6) renderLeaderboard();
+                if (state.currentSlide === 7) renderReviewSlide();
                 saveState();
             };
 
@@ -3047,13 +3219,20 @@
             };
 
             window.answerGateQuiz = function (selectedIdx) {
-                if (!window.requireStudent('sel-vn-gate', 'trả lời câu hỏi định danh')) return;
+                const stationMode = isTeamStationMode();
+                const role = getTeamHubRole();
+                if (!stationMode && role !== 'teacher') {
+                    if (!window.requireStudent('sel-vn-gate', 'trả lời câu hỏi định danh')) return;
+                }
                 const ep = getActiveEpisode();
                 const sess = ensureEpisodeSession(ep);
                 if (sess.gateAnswered) return;
 
+                const profile = (window.TeamHub && window.TeamHub.getStationProfile) ? window.TeamHub.getStationProfile() : { members: [], stationName: '' };
                 const gq = (QDATA.gateQuizzes || []).find(q => q.id === sess.gateQuizId) || QDATA.gateQuizzes[0];
-                const studentName = document.getElementById('sel-vn-gate').value;
+                const selGate = document.getElementById('sel-vn-gate');
+                const studentName = (selGate && selGate.value)
+                    || (stationMode ? ((profile.members && profile.members[0]) || profile.stationName || 'Đại diện tổ') : 'Giáo viên Demo');
                 const isCorrect = selectedIdx === gq.correctIdx;
                 const targetTeam = getEpisodeTeam(ep, sess);
 
@@ -3065,34 +3244,41 @@
                 sess.gateSelectedIdx = selectedIdx;
                 sess.gateCorrect = isCorrect;
                 sess.teamId = targetTeam.id;
-                sess.teamNameWhenPlayed = targetTeam.name;
+                sess.teamNameWhenPlayed = stationMode ? (profile.stationName || targetTeam.name) : targetTeam.name;
                 sess.baseScore = targetTeam.score;
 
-                const gateDelta = isCorrect ? 0 : -20;
-                targetTeam.score = Math.max(0, targetTeam.score + gateDelta);
-
-                logEvent(
-                    `VN Tập ${ep.episodeNum} - Định danh`,
-                    targetTeam.name,
-                    studentName,
-                    gq.question,
-                    isCorrect ? `Đúng (Giữ nguyên ${targetTeam.score} Xu)` : `Chưa đúng (-20 Xu, còn ${targetTeam.score} Xu)`,
-                    gateDelta,
-                    isCorrect ? 'T' : 'H'
-                );
+                const gateDelta = (role === 'teacher') ? 0 : (isCorrect ? 0 : -20);
+                if (role !== 'teacher') {
+                    targetTeam.score = Math.max(0, targetTeam.score + gateDelta);
+                    logEvent(
+                        `VN Tập ${ep.episodeNum} - Định danh`,
+                        sess.teamNameWhenPlayed,
+                        studentName,
+                        gq.question,
+                        isCorrect ? `Đúng (Giữ nguyên ${targetTeam.score} Xu)` : `Chưa đúng (-20 Xu, còn ${targetTeam.score} Xu)`,
+                        gateDelta,
+                        isCorrect ? 'T' : 'H'
+                    );
+                }
 
                 if (isCorrect) {
                     if (window.SFX) window.SFX.correct();
-                    window.showToast(`🌟 Tuyệt vời ${studentName}! ${targetTeam.name} giữ trọn ${targetTeam.score} Xu Tâm trạng!`, 'ok');
+                    window.showToast(`🌟 Tuyệt vời ${studentName}! ${sess.teamNameWhenPlayed} giữ trọn ${targetTeam.score} Xu Tâm trạng!`, 'ok');
                 } else {
                     if (window.SFX) window.SFX.wrong();
-                    window.showToast(`💡 ${targetTeam.name} bị trừ -20 Xu Tâm trạng (còn ${targetTeam.score} Xu) — cố gắng gỡ ở ${ep.stages.length} chặng nhé!`, 'warn');
+                    window.showToast(role === 'teacher'
+                        ? `🎬 [Demo Giáo viên] Đáp án chưa đúng (Không trừ điểm tổ).`
+                        : `💡 ${sess.teamNameWhenPlayed} bị trừ -20 Xu Tâm trạng (còn ${targetTeam.score} Xu) — cố gắng gỡ ở ${ep.stages.length} chặng nhé!`, 'warn');
                 }
 
                 renderTeamsSidebar();
                 renderGateSlide();
                 renderVnSlide();
                 saveState();
+                if (stationMode && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                    window.TeamHub.refreshProgress();
+                    window.TeamHub.scheduleAutoSync();
+                }
             };
 
             window.enterVnStory = function () {
@@ -3113,13 +3299,20 @@
             };
 
             window.pickVnChoice = function (displayIdx) {
+                const stationMode = isTeamStationMode();
+                const role = getTeamHubRole();
                 const ep = getActiveEpisode();
                 const sess = ensureEpisodeSession(ep);
                 if (sess.phase !== 'story' || sess.stagePhase !== 'choosing') return;
-                if (!window.requireStudent('sel-vn-story', 'chọn bạn quyết định cốt truyện')) return;
+                if (!stationMode && role !== 'teacher') {
+                    if (!window.requireStudent('sel-vn-story', 'chọn bạn quyết định cốt truyện')) return;
+                }
 
+                const profile = (window.TeamHub && window.TeamHub.getStationProfile) ? window.TeamHub.getStationProfile() : { members: [], stationName: '' };
                 const selEl = document.getElementById('sel-vn-story');
-                const decisionStudent = (selEl && selEl.value) ? selEl.value : sess.stageDecisionStudent;
+                const decisionStudent = (selEl && selEl.value)
+                    || sess.stageDecisionStudent
+                    || (stationMode ? ((profile.members && profile.members[0]) || sess.heroName || profile.stationName || 'Đại diện tổ') : 'Giáo viên Demo');
                 sess.stageDecisionStudent = decisionStudent;
 
                 const stg = ep.stages[sess.stageIdx];
@@ -3129,7 +3322,9 @@
                 if (!ch) return;
 
                 const targetTeam = getEpisodeTeam(ep, sess);
-                targetTeam.score = Math.max(0, targetTeam.score + ch.moodDelta);
+                if (role !== 'teacher') {
+                    targetTeam.score = Math.max(0, targetTeam.score + ch.moodDelta);
+                }
                 if (typeof ch.shieldDelta === 'number') {
                     const curShield = typeof targetTeam.trustShield === 'number' ? targetTeam.trustShield : 100;
                     targetTeam.trustShield = Math.max(0, Math.min(100, curShield + ch.shieldDelta));
@@ -3143,19 +3338,22 @@
                     propIcon: ch.propIcon,
                     propName: ch.propName,
                     sourceLabel: ch.sourceLabel,
-                    moodDelta: ch.moodDelta
+                    moodDelta: ch.moodDelta,
+                    studentName: decisionStudent
                 });
 
-                markStudentDone(decisionStudent);
-                logEvent(
-                    `VN Tập ${ep.episodeNum} - Chặng ${stg.stageNum}`,
-                    targetTeam.name,
-                    decisionStudent,
-                    `${stg.title}: ${ch.text}`,
-                    `${ch.sourceLabel} (${ch.moodDelta >= 0 ? '+' : ''}${ch.moodDelta} Xu)`,
-                    ch.moodDelta,
-                    ch.moodDelta > 0 ? 'T' : 'H'
-                );
+                if (role !== 'teacher') {
+                    markStudentDone(decisionStudent);
+                    logEvent(
+                        `VN Tập ${ep.episodeNum} - Chặng ${stg.stageNum}`,
+                        stationMode ? (profile.stationName || targetTeam.name) : targetTeam.name,
+                        decisionStudent,
+                        `${stg.title}: ${ch.text}`,
+                        `${ch.sourceLabel} (${ch.moodDelta >= 0 ? '+' : ''}${ch.moodDelta} Xu)`,
+                        ch.moodDelta,
+                        ch.moodDelta > 0 ? 'T' : 'H'
+                    );
+                }
 
                 if (ch.moodDelta > 0) {
                     if (window.SFX) window.SFX.correct();
@@ -3174,6 +3372,10 @@
                 renderTeamsSidebar();
                 renderVnSlide();
                 saveState();
+                if (stationMode && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                    window.TeamHub.refreshProgress();
+                    window.TeamHub.scheduleAutoSync();
+                }
             };
 
             window.advanceVnStage = function () {
@@ -3231,6 +3433,10 @@
                 renderTeamsSidebar();
                 renderVnSlide();
                 saveState();
+                if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                    window.TeamHub.refreshProgress();
+                    window.TeamHub.scheduleAutoSync();
+                }
             };
 
             window.triggerTeamRescue = function (epId, rescueTeamIdx) {
@@ -3406,7 +3612,29 @@
                 saveState();
             };
 
-            /* ================= SLIDE 6: BẢNG VÀNG & XUẤT CSV ================= */
+            /* ================= SLIDE 6–7: BẢNG VÀNG, RÀ SOÁT TT27 & XUẤT CSV (CHUẨN DÙNG CHUNG) ================= */
+            const reviewCtrl = window.ReviewExport.createController({
+                grade: GRADE,
+                lessonNo: LESSON_NO,
+                getState: () => state,
+                saveState: saveState,
+                renderTeamsSidebar: renderTeamsSidebar,
+                onNotify: (msg, type) => window.showToast(msg, type),
+                isTeamStationMode: isTeamStationMode,
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Tích cực tham gia Hành trình Internet, phân biệt đúng thông tin trên Internet và trong máy tính.';
+                    if (tt27 === 'H') return 'Có tham gia hoạt động, cần rèn thêm kỹ năng phân biệt nguồn thông tin trên Internet.';
+                    if (tt27 === 'C') return 'Cần rèn thêm kỹ năng phân biệt thông tin tin cậy trên Internet.';
+                    return 'Tham gia nghe giảng và thảo luận cùng lớp.';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG CÁC TỔ',
+                    logTitle: 'NHẬT KÝ HÀNH TRÌNH INTERNET VISUAL NOVEL',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            });
+            function renderReviewSlide() { reviewCtrl.renderReviewSlide(); }
+
             function renderLeaderboard() {
                 const ranked = window.calculateRankings(state.teams);
                 const topOnes = ranked.filter(r => r.rank === 1);
@@ -3441,61 +3669,17 @@
                         </div>`;
                 }).join('');
 
+                const btnExport = document.getElementById('btn-slide6-export');
+                if (btnExport) {
+                    btnExport.textContent = isTeamStationMode()
+                        ? '🚀 Nộp Kết Quả Về Giáo Viên'
+                        : '📥 Xuất CSV Báo Cáo & Lưu Drive';
+                }
+
                 if (window.SFX) window.SFX.win();
                 if (window.confetti) window.confetti({ particleCount: 90, spread: 100 });
             }
-
-            window.exportLessonCsv = function () {
-                const ranked = window.calculateRankings(state.teams);
-                const rankRows = ranked.map(r => ({
-                    'Thứ Hạng': `Hạng ${r.rank}`,
-                    'Đồng Hạng': r.isShared ? 'Có (Đồng điểm)' : 'Không',
-                    'Tổ Thi Đua': r.name,
-                    'Điểm Tổng Kết': r.score,
-                    'Danh Hiệu': r.title,
-                    'Huy Chương': r.csvMedal
-                }));
-
-                const logRows = state.logs.length > 0 ? state.logs.map((l, i) => ({
-                    'STT': i + 1,
-                    'Thời Gian': l.time,
-                    'Hoạt Động': l.stage,
-                    'Tổ': l.teamName,
-                    'Học Sinh': l.studentName,
-                    'Nội Dung': l.content,
-                    'Kết Quả': l.result,
-                    'Biến Động Điểm': l.deltaScore
-                })) : [{ 'Ghi chú': 'Chưa phát sinh lượt thi đấu nào' }];
-
-                const doneSet = new Set(state.doneStudents);
-                const studentRows = state.students.map((name, idx) => {
-                    const studentLogs = state.logs.filter(l => l.studentName === name);
-                    const tt27 = studentLogs.some(l => l.tt27 === 'T') ? 'T'
-                        : (doneSet.has(name) || studentLogs.length > 0 ? 'H' : 'Chưa phát biểu');
-                    const smas = tt27 === 'T'
-                        ? 'Tích cực tham gia Hành trình Internet, phân biệt đúng thông tin trên Internet và trong máy tính.'
-                        : (tt27 === 'H' ? 'Có tham gia hoạt động, cần rèn thêm kỹ năng phân biệt nguồn thông tin trên Internet.' : 'Tham gia nghe giảng và thảo luận cùng lớp.');
-                    return {
-                        'STT': idx + 1,
-                        'Họ và Tên': name,
-                        'Số Lượt Tham Gia': studentLogs.length,
-                        'Xếp Loại TT27': tt27,
-                        'Nhận Xét SMAS': smas
-                    };
-                });
-
-                const fileName = window.LessonExport.buildFileName({
-                    grade: GRADE,
-                    classId: state.classId,
-                    lesson: LESSON_NO
-                });
-
-                window.uploadCsvToDrive([
-                    { title: 'BẢNG XẾP HẠNG CÁC TỔ', data: rankRows },
-                    { title: 'NHẬT KÝ HÀNH TRÌNH INTERNET VISUAL NOVEL', data: logRows },
-                    { title: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS', data: studentRows }
-                ], fileName);
-            };
+            window.renderLeaderboard = renderLeaderboard;
 
             /* ================= THÊM HỌC SINH & LÀM MỚI PHIÊN ================= */
             window.openAddStudentModal = function () {

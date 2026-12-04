@@ -12,6 +12,8 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 
     <style>
@@ -1779,6 +1781,18 @@
 </head>
 
 <body>
+    <div id="setup-screen" style="position:fixed;inset:0;z-index:99990;background:linear-gradient(135deg,#14213d,#ea580c);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
+        <div class="setup-card" style="background:#fff;border-radius:22px;padding:26px 28px;max-width:620px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.35);">
+            <div style="font-size:.82rem;font-weight:900;color:#ea580c;margin-bottom:4px;">TIN HỌC KHỐI 4 • TIẾT 12</div>
+            <h1 style="margin:0 0 6px;font-size:1.55rem;color:#0f172a;">🏆 Bài 7: Tạo Bài Trình Chiếu (Tiết 1) – Tam Hạng Tranh Hùng</h1>
+            <p style="margin:0 0 16px;color:#475569;font-size:.95rem;font-weight:700;">Luyện tốc độ gõ &amp; Thực hành tạo trang chiếu PowerPoint đầu tiên</p>
+            <div class="setup-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+                <label for="classSel" style="font-weight:800;color:#1e293b;">Lớp giảng dạy:</label>
+                <select id="classSel" style="padding:8px 12px;border:2px solid #cbd5e1;border-radius:10px;font-weight:800;min-width:160px;"></select>
+            </div>
+            <button type="button" class="btn-start-lesson" onclick="startLesson()" style="width:100%;margin-top:12px;padding:13px;border-radius:14px;border:0;background:#ea580c;color:#fff;font-size:1.1rem;font-weight:900;cursor:pointer;">VÀO TIẾT HỌC 🚀</button>
+        </div>
+    </div>
     <div class="layout-container sidebar-collapsed" id="mainLayout">
         <main class="main-content">
             <!-- TOP BAR -->
@@ -2722,21 +2736,155 @@
             });
         }
 
-        // ================= HỌC SINH =================
-        function loadStudents() {
-            fetch('../../assets/data/students_4_2026_2027.json')
-                .then(r => {
-                    if (!r.ok) throw new Error("HTTP " + r.status);
-                    return r.json();
-                })
-                .then(d => {
-                    studentsData = d;
-                    initAfterStudentsLoad();
-                })
-                .catch(() => {
-                    studentsData = FALLBACK_STUDENTS_KHOI_4;
-                    initAfterStudentsLoad();
+        // ================= TEAMHUB + REVIEW-EXPORT + HỌC SINH =================
+        const LESSON_KEY = 'K4_T12';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k4_tiet_12_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+
+        function computePptTeamScore(t, idx) {
+            const base = 1000 + (t.step1 ? 50 : 0) + (t.step2 ? 50 : 0) + (t.step3 ? 50 : 0) + (t.eval === 'T' ? 50 : 0);
+            const off = Number(__hubState.manualOffsetByStation[(t.name || `Tổ ${idx + 1}`).toLowerCase()]) || 0;
+            return Math.max(0, base + off);
+        }
+
+        function syncK4T12Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 1000,
+                teams: pptTeams.map((t, i) => ({ id: i + 1, name: t.name, score: computePptTeamScore(t, i) })),
+                students: getStudentList().slice(),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: []
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Tam Hạng Tranh Hùng & PowerPoint (Live)',
+                defaultItemLabel: 'Thực hành PowerPoint',
+                onNotify: (msg, type) => showToast(msg, type === 'bad'),
+                onAfterApply: () => {
+                    renderPptTeams();
+                    saveLocalState();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '4',
+                lessonNo: '12',
+                getState: () => ({
+                    classId: currentClass,
+                    startingScore: 1000,
+                    teams: pptTeams.map((t, i) => ({ id: i + 1, name: t.name, score: computePptTeamScore(t, i) })),
+                    students: getStudentList(),
+                    logs: [
+                        ...Object.keys(leaderboard || {}).flatMap(tier => (leaderboard[tier] || []).map(r => ({
+                            time: '', stage: `Đua gõ Hạng ${tier}`, teamName: 'Cá nhân',
+                            studentName: r.name, content: `Tốc độ ${r.wpm} WPM (${r.acc}%)`,
+                            result: 'Hoàn thành', deltaScore: Number(r.wpm) || 0, tt27: 'T'
+                        }))),
+                        ...pptTeams.filter(t => t.student).map(t => ({
+                            time: '', stage: 'Thực hành PowerPoint', teamName: t.name,
+                            studentName: t.student, content: `Các bước: ${[t.step1 && 'B1', t.step2 && 'B2', t.step3 && 'B3'].filter(Boolean).join(', ') || 'Đang làm'}`,
+                            result: t.eval || 'H', deltaScore: (t.step1 ? 50 : 0) + (t.step2 ? 50 : 0) + (t.step3 ? 50 : 0),
+                            tt27: t.eval || 'H'
+                        }))
+                    ],
+                    doneStudents: __hubState.doneStudents,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => saveLocalState(),
+                renderTeamsSidebar: () => renderPptTeams(),
+                onNotify: (msg, type) => showToast(msg, type === 'bad'),
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Thực hành tốt mở PowerPoint, gõ nội dung và tạo bài trình chiếu đúng yêu cầu.';
+                    if (tt27 === 'H') return 'Hoàn thành nhiệm vụ luyện gõ và tạo trang chiếu đầu tiên theo hướng dẫn.';
+                    if (tt27 === 'C') return 'Cần rèn thêm thao tác nhập văn bản và tạo trang chiếu trong PowerPoint.';
+                    return 'Tham gia học tập bài Tạo bài trình chiếu (Tiết 1).';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG THỰC HÀNH POWERPOINT',
+                    logTitle: 'NHẬT KÝ TAM HẠNG TRANH HÙNG & POWERPOINT (TIẾT 12)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.getElementById('classSel');
+            if (sel && typeof window.renderAllClassOptions === 'function') {
+                sel.innerHTML = window.renderAllClassOptions('4_1');
+                sel.value = '4_1';
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 7 (Tiết 1): Tạo bài trình chiếu – Tam Hạng Tranh Hùng',
+                    storagePrefix: STORAGE_PREFIX
                 });
+            }
+        });
+
+        window.startLesson = async function () {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
+            const sel = document.getElementById('classSel');
+            const chosen = (sel && sel.value) || '4_1';
+            const sideSel = document.getElementById('classSelect');
+            if (sideSel) sideSel.value = chosen;
+            changeClass(chosen);
+            const setupEl = document.getElementById('setup-screen');
+            if (setupEl) setupEl.style.display = 'none';
+
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 7 (Tiết 1): Tạo bài trình chiếu – Tam Hạng Tranh Hùng',
+                    classId: currentClass,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'typing',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: ['#screen-notebook', '#screen-leaderboard']
+                    },
+                    getStageItems: () => pptTeams.map((t, i) => ({
+                        id: `ppt_${i + 1}`,
+                        label: t.name,
+                        done: Boolean(t.step1 || t.step2 || t.step3),
+                        pass: Boolean(t.step1 && t.step2 && t.step3),
+                        score: computePptTeamScore(t, i) - 1000,
+                        student: t.student || ''
+                    })),
+                    getTotalScore: () => Math.max(0, computePptTeamScore(pptTeams[0] || { name: 'Tổ 1' }, 0) - 1000),
+                    getSummaryMetric: () => `PowerPoint: ${pptTeams.filter(t => t.step1 && t.step2 && t.step3).length}/${pptTeams.length} tổ xong`,
+                    onApplySubmissions: (items) => syncK4T12Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK4T12Live(items, { silent: true })
+                });
+            }
+            if (window.TeamHub && window.TeamHub.getRole && window.TeamHub.getRole() === 'team') {
+                showScreen('arena');
+            }
+        };
+
+        function loadStudents() {
+            if (typeof window.ALL_CLASSES_STUDENTS === 'object' && window.ALL_CLASSES_STUDENTS) {
+                studentsData = window.ALL_CLASSES_STUDENTS;
+                initAfterStudentsLoad();
+                return;
+            }
+            studentsData = FALLBACK_STUDENTS_KHOI_4;
+            initAfterStudentsLoad();
         }
 
         function initAfterStudentsLoad() {
@@ -3522,10 +3670,20 @@
             }
             renderPptTeams();
             saveLocalState();
+            if (window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team') {
+                if (typeof window.TeamHub.refreshProgress === 'function') window.TeamHub.refreshProgress();
+                if (typeof window.TeamHub.scheduleAutoSync === 'function') window.TeamHub.scheduleAutoSync();
+            }
         }
 
         function setPptEval(tIdx, evalVal) {
             pptTeams[tIdx].eval = evalVal;
+            if (evalVal === 'C' && typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(pptTeams[tIdx].name, 50, 'điểm');
+                if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                    window.TeamHub.recordManualOffset(__hubState, pptTeams[tIdx].name, -50);
+                }
+            }
             playKeySound();
             renderPptTeams();
             saveLocalState();
@@ -3590,6 +3748,10 @@
 
         // ================= XUẤT BÁO CÁO CSV (CHUẨN UTF-8 BOM THEO AGENTS.MD MỤC 6) =================
         function exportResultsCSV() {
+            if (__reviewCtrl && typeof __reviewCtrl.openReviewOverlay === 'function') {
+                __reviewCtrl.openReviewOverlay();
+                return;
+            }
             const now = new Date();
             const pad = n => String(n).padStart(2, '0');
 

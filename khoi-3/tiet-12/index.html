@@ -12,6 +12,8 @@
     <script src="quests.js"></script>
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 
     <style>
         :root {
@@ -1051,7 +1053,8 @@
                         </div>
                     </div>
 
-                    <div style="display: flex; justify-content: center; gap: 12px;">
+                    <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+                        <button class="btn-action" style="background: #f59e0b;" onclick="if(window.openReviewOverlay)window.openReviewOverlay();">📋 Rà soát TT27 & SMAS</button>
                         <button class="btn-action" style="background: var(--primary);" onclick="exportResultsCSV()">📥 Xuất CSV</button>
                         <button class="btn-action" style="background: var(--text-muted);" onclick="showScreen('arena')">Quay lại Đấu Trường</button>
                     </div>
@@ -1064,9 +1067,12 @@
             <div class="card sidebar-card">
                 <div class="sidebar-title">
                     <span>⚙️ Chọn lớp</span>
-                    <button onclick="clearCurrentSession()" style="background: var(--danger-soft); color: var(--danger); font-size: 0.8rem; font-weight: 800; padding: 4px 10px; border-radius: 6px;">
-                        🗑️ Reset
-                    </button>
+                    <div style="display:flex; gap:6px;">
+                        <button onclick="if(window.openReviewOverlay)window.openReviewOverlay();" style="background: #0284c7; color: #fff; font-size: 0.8rem; font-weight: 800; padding: 4px 8px; border-radius: 6px;" title="Rà soát TT27 & Xuất CSV">📋</button>
+                        <button onclick="clearCurrentSession()" style="background: var(--danger-soft); color: var(--danger); font-size: 0.8rem; font-weight: 800; padding: 4px 10px; border-radius: 6px;" title="Dạy Lớp Mới">
+                            🔄 Dạy Lớp Mới
+                        </button>
+                    </div>
                 </div>
                 <select id="classSelect" class="class-select" onchange="changeClass(this.value)">
                     <optgroup label="Khối 1"><option value="1_6">Lớp 1/6</option></optgroup>
@@ -1224,6 +1230,121 @@
         }
 
         // ================= KHỞI TẠO =================
+        const LESSON_KEY = 'K3_T12';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k3_tiet_12_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: [],
+            logs: []
+        };
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+        function getAllTierResults() {
+            return [...(sessionResults[1] || []), ...(sessionResults[2] || []), ...(sessionResults[3] || [])];
+        }
+        function syncK3T12Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 0,
+                teams: [
+                    { id: 1, name: 'Bảng 1: Khởi Động', score: (sessionResults[1] || []).length * 100 },
+                    { id: 2, name: 'Bảng 2: Chiến Binh', score: (sessionResults[2] || []).length * 100 },
+                    { id: 3, name: 'Bảng 3: Thần Tốc', score: (sessionResults[3] || []).length * 100 }
+                ],
+                students: getStudentList(),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: __hubState.logs
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Tam Hạng Tranh Hùng (Live)',
+                defaultItemLabel: 'Lượt đua 10 ngón',
+                onNotify: (msg) => showToast(msg),
+                onAfterApply: () => {
+                    __hubState.logs = bridge.logs;
+                    renderTriLeaderboard();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '3',
+                lessonNo: '12',
+                getState: () => {
+                    const allRes = getAllTierResults();
+                    return {
+                        classId: currentClass,
+                        teams: [
+                            { id: 1, name: 'Bảng 1: Khởi Động', score: (sessionResults[1] || []).length * 100 },
+                            { id: 2, name: 'Bảng 2: Chiến Binh', score: (sessionResults[2] || []).length * 100 },
+                            { id: 3, name: 'Bảng 3: Thần Tốc', score: (sessionResults[3] || []).length * 100 }
+                        ],
+                        students: getStudentList(),
+                        doneStudents: Array.from(new Set([...Array.from(doneStudents), ...__hubState.doneStudents])),
+                        logs: allRes.map(r => ({
+                            team: `Bảng ${r.tier || 1}`,
+                            student: r.name,
+                            action: 'Đua tốc độ gõ phím',
+                            result: `${r.finalTime}s · ${r.wpm} WPM`,
+                            delta: r.wpm * 10
+                        })).concat(__hubState.logs),
+                        studentTeamMap: __hubState.studentTeamMap,
+                        studentOverrides: __hubState.studentOverrides
+                    };
+                },
+                onSave: () => saveLocalState(),
+                onToast: (msg, type) => showToast(msg, type === 'err'),
+                onCustomExport: () => exportResultsCSV()
+            })
+            : null;
+
+        window.startK3T12Lesson = function () {
+            const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+                ? window.TeamHub.readSetupProfile({ classSelectId: 'setupClassSel' })
+                : null;
+            const setupSel = document.getElementById('setupClassSel');
+            const chosen = (profile && profile.classId) || (setupSel ? setupSel.value : currentClass);
+            if (chosen && chosen !== currentClass) {
+                const sideSel = document.getElementById('classSelect');
+                if (sideSel) sideSel.value = chosen;
+                changeClass(chosen);
+            }
+            const sc = document.getElementById('setup-screen');
+            if (sc) sc.style.display = 'none';
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 3 · Bài 5 (Tiết 3): Tam Hạng Tranh Hùng',
+                    classId: currentClass,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'game',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: ['#screen-leaderboard']
+                    },
+                    getStageItems: () => getAllTierResults().map((r, idx) => ({
+                        id: `race_${idx + 1}`,
+                        label: `${r.name} (${r.wpm} WPM)`,
+                        done: true,
+                        pass: true,
+                        score: r.wpm * 10,
+                        student: r.name
+                    })),
+                    getTotalScore: () => getAllTierResults().reduce((s, r) => s + (r.wpm || 0) * 10, 0),
+                    getSummaryMetric: () => `${doneStudents.size} HS đã thi đấu`,
+                    onApplySubmissions: (items) => syncK3T12Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK3T12Live(items, { silent: true })
+                });
+            }
+        };
+
         window.addEventListener('DOMContentLoaded', () => {
             loadStudents();
             restoreLocalState();
@@ -1231,6 +1352,16 @@
             resetTierSelectionUI();
             setupCurrentQuest();
             updateTierOpponentCounts();
+            const setupSel = document.getElementById('setupClassSel');
+            if (setupSel && typeof window.renderAllClassOptions === 'function') {
+                setupSel.innerHTML = window.renderAllClassOptions(currentClass || '3_2');
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    classSelectId: 'setupClassSel'
+                });
+            }
         });
 
         function toggleSidebar() {
@@ -1269,10 +1400,10 @@
 
         // ================= HỌC SINH =================
         function loadStudents() {
-            fetch('../../assets/data/students_3_2026_2027.json')
-                .then(r => r.json())
-                .then(d => { studentsData = d; initAfterStudentsLoad(); })
-                .catch(() => initAfterStudentsLoad());
+            studentsData = (typeof window.getStudentNamesMap === 'function')
+                ? window.getStudentNamesMap()
+                : (window.SCHOOL_STUDENTS_2026_2027 || FALLBACK_STUDENTS);
+            initAfterStudentsLoad();
         }
 
         function initAfterStudentsLoad() {
@@ -1805,6 +1936,12 @@
 
             if (delta > 0) {
                 playLoseSound();
+                if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                    window.TeamHub.recordManualOffset(__hubState, 'Bảng 1: Khởi Động', -delta * 10);
+                }
+                if (typeof window.announcePointDeduction === 'function') {
+                    window.announcePointDeduction(studentName, delta, 'giây phạt');
+                }
                 showToast(`${studentName}: +5s phạt mất trật tự`, true);
             } else {
                 playKeySound();
@@ -1938,6 +2075,10 @@
                     doneStudents: Array.from(doneStudents)
                 }));
             } catch (e) {}
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
+            }
         }
 
         function restoreLocalState() {
@@ -1987,6 +2128,18 @@
             setTimeout(() => toast.remove(), 2400);
         }
     </script>
+    <div id="setup-screen" style="position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,0.88);display:flex;align-items:center;justify-content:center;padding:16px;">
+        <div class="setup-card" style="background:#ffffff;color:#0f172a;border-radius:20px;padding:24px 28px;max-width:520px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">
+            <div style="font-size:2.4rem;">🏎️⌨️</div>
+            <h2 style="margin:6px 0 8px;color:#1e3a8a;font-size:1.5rem;">BÀI 5: SỬ DỤNG BÀN PHÍM (TIẾT 3)</h2>
+            <p style="color:#475569;font-weight:700;margin:0 0 14px;">Tam Hạng Tranh Hùng · Đua Tốc Độ 10 Ngón</p>
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+                <label for="setupClassSel" style="font-weight:800;">Lớp học:</label>
+                <select id="setupClassSel" style="padding:8px 14px;border-radius:10px;border:2px solid #cbd5e1;font-weight:800;"></select>
+            </div>
+            <button type="button" class="btn-start-lesson" onclick="startK3T12Lesson()" style="width:100%;padding:12px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:1.1rem;font-weight:900;border:none;cursor:pointer;margin-top:8px;">▶ VÀO TAM HẠNG TRANH HÙNG</button>
+        </div>
+    </div>
 </body>
 
 </html>

@@ -9,7 +9,7 @@ Các bài giảng có cùng khung lớp học theo chuẩn Tiết 07. Nội dung
 - Các module chuyên biệt dùng chung ở gốc repo:
   - `../../shared/js/ooxml-core.js` (nạp trước `../../shared/js/docx-grader.js` để sinh/chấm tệp `.docx` offline và thống nhất `OoxmlCore.setupOfficeDropzone`).
   - `../../shared/js/demon-mode.js`: logic Phe Quỷ v2 (áp dụng **độc quyền cho Khối 5**, mỗi em là cá thể độc lập 1000 Xu, phạt `-100/-150 Xu` chia đều cho Loài Người, Nổ Tung 💥 → Slime Câm Lặng 🟢🔇).
-  - `../../shared/js/team-hub.js` & `../../shared/js/review-export.js` (từ Tuần 14+): đồng bộ phòng máy `Local Grade → Auto-Sync`, Bảng Chiếu Live trên máy GV, rà soát Slide 6–7 và xuất CSV Multi-Section.
+  - `../../shared/js/team-hub.js` & `../../shared/js/review-export.js` (100% tiết dạy): đồng bộ phòng máy `Local Grade → Auto-Sync`, Bảng Chiếu Live trên máy GV, rà soát Slide 6–7 và xuất CSV Multi-Section.
 - Khung tạo tiết mới chuẩn dùng chung tại `../../shared/template.html`.
 
 ## Cách dùng component
@@ -23,7 +23,7 @@ Nạp CSS và script trong `<head>` của trang tiết:
 <script src="../../assets/data/students_all_2026_2027.js"></script>
 <script src="../../shared/js/core.js"></script>
 <script src="../../shared/js/ui-components.js"></script>
-<!-- Tùy tiết học: ooxml-core.js + docx-grader.js, demon-mode.js, và (Tuần 14+) team-hub.js + review-export.js -->
+<!-- Tùy tiết học: ooxml-core.js + docx-grader.js, demon-mode.js; luôn nạp team-hub.js + review-export.js -->
 ```
 
 Đặt component cài đặt trong `<body>`. Thuộc tính nội dung cho phép cấu hình nhãn và lựa chọn mặc định theo từng tiết:
@@ -39,7 +39,7 @@ Nạp CSS và script trong `<head>` của trang tiết:
 </khoi5-setup>
 ```
 
-Các thuộc tính tùy chọn: `starting-score-label`, `start-label`. Component giữ nguyên các ID `s-class` và `s-teams` để tương thích với logic khởi tạo của bài (danh sách học sinh nạp trực tiếp tự động từ JSON chuẩn).
+Các thuộc tính tùy chọn: `starting-score-label`, `start-label`. Component giữ nguyên các ID `s-class` và `s-teams` để tương thích với logic khởi tạo của bài (danh sách học sinh nạp trực tiếp tự động từ `../../assets/data/students_all_2026_2027.js`).
 
 Đặt sidebar bên trong `#app`. Sidebar tạo vùng `#teams`, nút thêm học sinh, nút tổng kết và điều hướng slide:
 
@@ -84,8 +84,6 @@ Toàn bộ các tiết Tin học 5 xuất file báo cáo ở định dạng **CS
    - Giáo viên chỉ cần **bấm nút Gacha liên tục cho tới khi nào quay trúng tên một em đang ngồi ở Tổ đang tới lượt** thì dừng lại và chốt em đó lên bảng.
    - Tuân thủ nguyên tắc *Picked ≠ Done*: Bấm Gacha lướt qua nhiều em hoàn toàn không làm mất lượt của các em đó. Em nào thực hiện xong thử thách mới tính là hoàn thành (`playedStudents`). Giáo viên cũng có thể chọn trực tiếp từ danh sách dropdown nếu có bạn xung phong.
 
-## Trạng thái áp dụng
+## Quy ước tạo bài mới
 
-- Tiết 03–07 dùng chung component cài đặt, sidebar, modal học sinh, màn hình tổng kết và thông báo toast; mỗi trang vẫn giữ nguyên hoạt động và nội dung slide đặc thù.
-- Tiết 07 là trang tham chiếu về bố cục và cách tổ chức bài; template cũng dùng các component này.
-- Các tiết chưa có nội dung vẫn để trống. Khi tạo bài mới, sao chép template vào thư mục tiết, đổi thông tin cấu hình và bổ sung nội dung bài học.
+- Khi tạo bài mới, sao chép khung chuẩn từ `../../shared/template.html` vào thư mục tiết tương ứng, đổi thông tin cấu hình và bổ sung nội dung bài học. Các tiết chưa có nội dung chương trình được giữ trống.

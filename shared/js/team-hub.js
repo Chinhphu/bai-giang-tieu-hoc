@@ -52,7 +52,7 @@
     }
 
     function getSetupClassId() {
-        const classSel = document.getElementById('classSel');
+        const classSel = document.getElementById('classSel') || document.getElementById('s-class');
         return (classSel && classSel.value) || hubState.urlClassId || hubState.classId || '4_1';
     }
 
@@ -262,7 +262,12 @@
         lastSubmittedAt: '',
         lastSubmitOk: false,
         pendingRetry: false,
+        pendingResubmit: false,
+        debounceTimer: null,
+        retryTimer: null,
         isSubmitting: false,
+        cameFromStudentPortal: false,
+        studentShellActive: false,
         // Phía Giáo viên
         liveItems: [],
         liveLoading: false,
@@ -500,6 +505,105 @@
             .th-submit-status.ok { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
             .th-submit-status.warn { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
             .th-submit-status.idle { background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1; }
+
+            /* ================= STUDENT SHELL (~48px TOPBAR & CLEAN STAGE) ================= */
+            #th-student-topbar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 48px;
+                background: #14213d;
+                color: #ffffff;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 0 14px;
+                z-index: 99990;
+                box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
+                font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+            }
+            .th-st-group {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-width: 0;
+            }
+            .th-st-station {
+                background: rgba(255, 216, 77, 0.16);
+                color: #ffd84d;
+                border: 1.5px solid rgba(255, 216, 77, 0.45);
+                padding: 3px 10px;
+                border-radius: 999px;
+                font-size: 0.84rem;
+                font-weight: 900;
+                white-space: nowrap;
+            }
+            .th-st-progress {
+                font-size: 0.86rem;
+                font-weight: 800;
+                color: #e2e8f0;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .th-st-sync {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 0.8rem;
+                font-weight: 800;
+                padding: 4px 10px;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.12);
+                color: #f8fafc;
+                white-space: nowrap;
+            }
+            .th-st-sync.ok { background: rgba(22, 163, 74, 0.25); color: #bbf7d0; }
+            .th-st-sync.pending { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
+            .th-st-dot {
+                width: 9px;
+                height: 9px;
+                border-radius: 50%;
+                background: #22c55e;
+                display: inline-block;
+                flex-shrink: 0;
+            }
+            .th-st-sync.pending .th-st-dot {
+                background: #f97316;
+                box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.35);
+            }
+            body.th-student-shell {
+                padding-top: 52px !important;
+                height: auto !important;
+                min-height: 100vh !important;
+                overflow-y: auto !important;
+            }
+            body.th-student-shell .top-nav,
+            body.th-student-shell .nav-tabs,
+            body.th-student-shell #sidebarPanel,
+            body.th-student-shell #sidebar,
+            body.th-student-shell aside.side,
+            body.th-student-shell .btn-hamburger-toggle {
+                display: none !important;
+            }
+            body.th-student-shell.th-shell-split .main,
+            body.th-student-shell.th-shell-split .stage,
+            body.th-student-shell.th-shell-split .workspace-main {
+                max-width: 600px !important;
+                width: 100% !important;
+                margin: 0 auto !important;
+                padding: 12px 12px 32px !important;
+            }
+            body.th-student-shell.th-shell-full .main,
+            body.th-student-shell.th-shell-full .stage,
+            body.th-student-shell.th-shell-full .workspace-main {
+                max-width: 1120px !important;
+                width: 100% !important;
+                margin: 0 auto !important;
+                padding: 12px 16px 32px !important;
+            }
 
             /* Modal Thu Bài Live cho GV & Modal Cài đặt GAS URL */
             .th-modal-backdrop {
@@ -786,7 +890,10 @@
             const params = new URLSearchParams(window.location.search || '');
             const r = (params.get('role') || '').toLowerCase();
             if (r === 'teacher' && isTeacherUnlocked()) hubState.role = 'teacher';
-            else if (r === 'team' || r === 'machine' || r === 'student') hubState.role = 'team';
+            else if (r === 'team' || r === 'machine' || r === 'student') {
+                hubState.role = 'team';
+                hubState.cameFromStudentPortal = true;
+            }
 
             const teamParam = params.get('team');
             const stationParam = params.get('station');
@@ -876,7 +983,7 @@
     }
 
     async function openStudentPickerModal() {
-        const classSel = document.getElementById('classSel');
+        const classSel = document.getElementById('classSel') || document.getElementById('s-class');
         const classId = classSel ? (classSel.value || '4_1') : '4_1';
 
         let modal = document.getElementById('th-picker-modal');
@@ -938,11 +1045,24 @@
 
         // Ẩn số tổ & điểm khởi đầu khi đang ở máy Tổ/Nhóm để giao diện gọn cho HS
         const hideForTeam = (hubState.role === 'team');
-        ['teamCountSel', 'teamCount', 'startScoreInput', 's-score'].forEach(id => {
+        ['teamCountSel', 'teamCount', 's-teams', 'startScoreInput', 's-score'].forEach(id => {
             const el = document.getElementById(id);
             const row = el ? el.closest('.setup-row') : null;
             if (row) row.style.display = hideForTeam ? 'none' : '';
         });
+
+        // Student Shell cửa vào: khi mở qua vao/index.html (?role=team), ẩn sạch cửa ải Setup 3 vai trò & nút GV
+        const isPortalStudent = hubState.cameFromStudentPortal && hubState.role === 'team';
+        const setupHead = document.querySelector('#th-setup-box .th-setup-head');
+        const roleGrid = document.querySelector('#th-setup-box .th-role-grid');
+        const clearBtnWrap = document.getElementById('th-setup-clear-data')?.parentElement;
+        if (setupHead) setupHead.style.display = isPortalStudent ? 'none' : '';
+        if (roleGrid) roleGrid.style.display = isPortalStudent ? 'none' : '';
+        if (clearBtnWrap) clearBtnWrap.style.display = isPortalStudent ? 'none' : 'flex';
+        if (isPortalStudent) {
+            const startBtn = document.querySelector('#setup-screen .btn-start-lesson, #setup-screen .btn-setup, #setup-screen button[onclick*="start"]');
+            if (startBtn) startBtn.textContent = '🚀 VÀO LÀM BÀI';
+        }
 
         const gasStatus = document.getElementById('th-gas-badge');
         if (gasStatus) {
@@ -965,7 +1085,7 @@
         if (!setupCard) return;
 
         if (hubState.urlClassId) {
-            const classSel = document.getElementById('classSel');
+            const classSel = document.getElementById('classSel') || document.getElementById('s-class');
             if (classSel && Array.from(classSel.options).some(o => o.value === hubState.urlClassId)) {
                 classSel.value = hubState.urlClassId;
             }
@@ -1219,7 +1339,101 @@
     }
 
     /* ================= RUNTIME: CHẾ ĐỘ MÁY TỔ / MÁY HỌC SINH ================= */
+    function bindHiddenEmergencyShortcut() {
+        if (window.__TH_EMERGENCY_KEY_BOUND__) return;
+        window.__TH_EMERGENCY_KEY_BOUND__ = true;
+        document.addEventListener('keydown', e => {
+            if (hubState.role !== 'team') return;
+            if (e.ctrlKey && e.altKey && e.shiftKey && (e.key === 'C' || e.key === 'c')) {
+                e.preventDefault();
+                requestTeacherPin(() => downloadBackupCsv(), { ephemeral: true });
+            }
+        });
+        window.addEventListener('online', () => {
+            if (hubState.role === 'team' && hubState.pendingRetry && !hubState.isSubmitting) {
+                submitStationWork({ silent: true });
+            }
+        });
+    }
+
+    function applyStudentShell(shellCfg) {
+        if (hubState.role !== 'team') return;
+        const opts = (shellCfg && typeof shellCfg === 'object') ? shellCfg : {};
+        const layout = opts.layout === 'split-screen' ? 'split-screen' : 'full-focus';
+        hubState.studentShellActive = true;
+
+        document.body.classList.add('th-student-shell');
+        document.body.classList.toggle('th-shell-split', layout === 'split-screen');
+        document.body.classList.toggle('th-shell-full', layout !== 'split-screen');
+
+        if (Array.isArray(opts.hideSelectors)) {
+            opts.hideSelectors.forEach(sel => {
+                document.querySelectorAll(sel).forEach(el => { el.style.display = 'none'; });
+            });
+        }
+
+        let bar = document.getElementById('th-student-topbar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'th-student-topbar';
+            bar.innerHTML = `
+                <div class="th-st-group">
+                    <span class="th-st-station" id="th-st-station-label">🛡️ ${esc(hubState.stationName)}</span>
+                    <span class="th-st-progress" id="th-st-progress-label">Đang làm bài</span>
+                </div>
+                <div class="th-st-group">
+                    <span class="th-st-sync" id="th-st-sync-pill" title="Trạng thái gửi kết quả về máy Giáo viên">
+                        <span class="th-st-dot"></span>
+                        <span id="th-st-sync-text">☁️ Sẵn sàng</span>
+                    </span>
+                </div>
+            `;
+            document.body.appendChild(bar);
+        }
+        updateStudentTopbar();
+    }
+
+    function updateStudentTopbar(syncState, syncText) {
+        const progEl = document.getElementById('th-st-progress-label');
+        const pillEl = document.getElementById('th-st-sync-pill');
+        const textEl = document.getElementById('th-st-sync-text');
+        if (progEl && hubState.runtimeCfg) {
+            const payload = buildUniversalMetrics();
+            progEl.textContent = payload.summaryMetric || `${payload.passedCount}/${payload.totalCount} xong`;
+        }
+        if (pillEl && textEl && syncState) {
+            pillEl.classList.remove('ok', 'pending');
+            if (syncState === 'ok') pillEl.classList.add('ok');
+            else if (syncState === 'pending') pillEl.classList.add('pending');
+            textEl.textContent = syncText || (syncState === 'ok' ? '☁️ Đã gửi thầy' : '🟠 Chờ gửi lại...');
+        }
+    }
+
+    function buildUniversalMetrics() {
+        const cfg = hubState.runtimeCfg || {};
+        const items = typeof cfg.getStageItems === 'function' ? (cfg.getStageItems() || []) : [];
+        const totalScore = typeof cfg.getTotalScore === 'function'
+            ? (Number(cfg.getTotalScore()) || 0)
+            : items.reduce((s, x) => s + (Number(x.score) || 0), 0);
+        const doneCount = items.filter(x => x && x.done).length;
+        const passedCount = items.filter(x => x && x.done && (x.pass || x.passed)).length;
+        const totalCount = items.length;
+        const summaryMetric = typeof cfg.getSummaryMetric === 'function'
+            ? String(cfg.getSummaryMetric() || '')
+            : (totalCount > 0 ? `${passedCount}/${totalCount} bước ✅` : `${totalScore} điểm`);
+        const activityType = cfg.activityType || 'office_file';
+        return { items, totalScore, doneCount, passedCount, totalCount, summaryMetric, activityType };
+    }
+
     function initTeamRuntimeUI(cfg) {
+        bindHiddenEmergencyShortcut();
+
+        if (cfg && cfg.studentShell) {
+            applyStudentShell(cfg.studentShell);
+            refreshStationProgress();
+            return;
+        }
+
         const topMeta = document.querySelector('.top-lesson-meta') || document.querySelector('.top-nav > div');
         if (topMeta && !document.getElementById('th-station-top-badge')) {
             const badge = document.createElement('span');
@@ -1230,7 +1444,7 @@
             topMeta.appendChild(badge);
         }
 
-        // Biến Sidebar phải thành Bảng Tiến Độ & Nộp Kết Quả của riêng Tổ/Máy (giữ nguyên vùng làm bài chính!)
+        // Biến Sidebar phải thành Bảng Tiến Độ của riêng Tổ/Máy (tuyệt đối không lộ nút tải CSV dự phòng trước mặt HS)
         const sidebar = document.getElementById('sidebarPanel') || document.getElementById('sidebar');
         if (sidebar) {
             const topGapStyle = sidebar.id === 'sidebar' ? 'margin-top:46px;' : '';
@@ -1245,61 +1459,52 @@
                         <span id="th-team-total-score" style="color:#ea580c;">0 Xu</span>
                     </div>
                     <div class="th-progress-list" id="th-team-progress-list"></div>
-                    <button type="button" class="th-btn-submit" id="th-btn-submit-work">
-                        🚀 NỘP KẾT QUẢ VỀ GIÁO VIÊN
-                    </button>
                     <div id="th-submit-status-box" class="th-submit-status idle">
-                        Làm xong các chặng rồi bấm nút xanh ở trên để gửi kết quả 1 lần nhé!
+                        ☁️ Tự động gửi kết quả về máy Thầy/Cô sau mỗi bước!
                     </div>
                     <div id="th-game-reward-wrap" style="display:none;">
                         <button type="button" class="th-btn-submit" id="th-btn-unlock-game" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;box-shadow:0 4px 0 #b45309;">
                             🎮 Mở Kho Game Thưởng
                         </button>
                     </div>
-                    <button type="button" class="th-btn-csv-backup" id="th-btn-backup-csv">
-                        📥 Tải file kết quả dự phòng (.csv)
-                    </button>
-                    <button type="button" class="th-btn-csv-backup" id="th-btn-back-setup" style="background:#fff7ed;border-color:#fdba74;color:#9a3412;">
-                        🔄 Quay lại chọn Lớp / Tổ
-                    </button>
-                    <div style="display:flex;justify-content:flex-end;margin-top:2px;">
-                        <button type="button" id="th-btn-hidden-clear" style="background:transparent;border:0;color:#94a3b8;font-size:0.72rem;font-weight:700;cursor:pointer;padding:2px 4px;" title="Dành cho Giáo viên (cần mật khẩu): Xóa dữ liệu lưu tạm trên máy này">🔒 Dọn dữ liệu máy</button>
-                    </div>
                 </div>
             `;
-            document.getElementById('th-btn-submit-work').addEventListener('click', submitStationWork);
-            document.getElementById('th-btn-backup-csv').addEventListener('click', downloadBackupCsv);
-            document.getElementById('th-btn-back-setup').addEventListener('click', returnToSetupScreen);
-            document.getElementById('th-btn-hidden-clear').addEventListener('click', clearStationLocalData);
         }
         refreshStationProgress();
     }
 
     function refreshStationProgress() {
         if (hubState.role !== 'team' || !hubState.runtimeCfg) return;
+        const { items, totalScore } = buildUniversalMetrics();
+        if (hubState.studentShellActive) {
+            updateStudentTopbar();
+        }
         const listEl = document.getElementById('th-team-progress-list');
         const scoreEl = document.getElementById('th-team-total-score');
         if (!listEl) return;
 
-        const items = (typeof hubState.runtimeCfg.getStageItems === 'function')
-            ? hubState.runtimeCfg.getStageItems()
-            : [];
-        const totalScore = (typeof hubState.runtimeCfg.getTotalScore === 'function')
-            ? hubState.runtimeCfg.getTotalScore()
-            : items.reduce((s, x) => s + (Number(x.score) || 0), 0);
-
         if (scoreEl) scoreEl.textContent = `${totalScore} Xu`;
 
         listEl.innerHTML = items.map(it => {
-            const cls = it.done ? (it.pass ? 'pass' : 'fail') : '';
-            const icon = it.done ? (it.pass ? '✅' : '❌') : '⏳';
-            const right = it.done ? (it.pass ? `+${it.score} Xu` : 'Chưa đạt') : 'Chưa xong';
+            const passed = !!(it.pass || it.passed);
+            const cls = it.done ? (passed ? 'pass' : 'fail') : '';
+            const icon = it.done ? (passed ? '✅' : '❌') : '⏳';
+            const right = it.done ? (passed ? `+${it.score} Xu` : 'Chưa đạt') : 'Chưa xong';
             return `
                 <div class="th-prog-row ${cls}">
                     <span>${icon} ${esc(it.shortLabel || it.label)}</span>
                     <span>${esc(right)}</span>
                 </div>`;
         }).join('');
+    }
+
+    function scheduleAutoSync(debounceMs = 600) {
+        if (hubState.role !== 'team' || !hubState.runtimeCfg) return;
+        refreshStationProgress();
+        clearTimeout(hubState.debounceTimer);
+        hubState.debounceTimer = setTimeout(() => {
+            submitStationWork({ silent: true });
+        }, Math.max(150, Number(debounceMs) || 600));
     }
 
     function buildStationClientId(baseClientId, stationName) {
@@ -1313,18 +1518,20 @@
         return `${baseClientId}-${clean}`;
     }
 
-    async function submitStationWork() {
-        if (hubState.role !== 'team' || hubState.isSubmitting || !hubState.runtimeCfg) return;
+    async function submitStationWork(opts = {}) {
+        if (hubState.role !== 'team' || !hubState.runtimeCfg) return;
+        if (hubState.isSubmitting) {
+            hubState.pendingResubmit = true;
+            return;
+        }
         const gasUrl = getGasUrl();
         if (!gasUrl) {
-            notify('⚠️ Chưa cấu hình Link Google Sheet (TeamHub.gs)! Dùng nút "Tải file dự phòng" hoặc nhờ Thầy/Cô dán link.', 'warn');
+            hubState.pendingRetry = true;
+            updateStudentTopbar('pending', '🟠 Đã lưu trên máy');
             return;
         }
 
-        const items = hubState.runtimeCfg.getStageItems ? hubState.runtimeCfg.getStageItems() : [];
-        const totalScore = hubState.runtimeCfg.getTotalScore ? hubState.runtimeCfg.getTotalScore() : 0;
-        const passedCount = items.filter(x => x.done && x.pass).length;
-        const totalCount = items.length;
+        const { items, totalScore, doneCount, passedCount, totalCount, summaryMetric, activityType } = buildUniversalMetrics();
         const allPass = totalCount > 0 ? (passedCount === totalCount) : false;
 
         // Gom slidesPreview từ chặng mới nhất có dữ liệu slide
@@ -1350,19 +1557,25 @@
             stationName: hubState.stationName,
             stationType: hubState.stationType,
             members: hubState.members,
+            activityType,
+            progress: { done: doneCount, total: totalCount },
+            summaryMetric,
             score: totalScore,
             passedCount,
             totalCount,
             pass: allPass,
+            passed: allPass,
             attempts: hubState.attempts,
             details: items.map(it => ({
                 id: it.id,
                 label: it.shortLabel || it.label,
-                student: it.student || '',
+                student: it.performer || it.student || '',
                 done: !!it.done,
-                pass: !!it.pass,
+                pass: !!(it.pass || it.passed),
                 score: Number(it.score) || 0,
                 fileName: it.fileName || '',
+                note: it.note || '',
+                summaryMetric,
                 rules: it.details || []
             })),
             slidesPreview,
@@ -1370,15 +1583,15 @@
         };
 
         const statusBox = document.getElementById('th-submit-status-box');
-        const btn = document.getElementById('th-btn-submit-work');
         hubState.isSubmitting = true;
-        if (btn) btn.disabled = true;
+        hubState.pendingResubmit = false;
+        updateStudentTopbar('pending', '⏳ Đang gửi thầy...');
         if (statusBox) {
             statusBox.className = 'th-submit-status warn';
             statusBox.textContent = '⏳ Đang gửi kết quả về máy Giáo viên...';
         }
 
-        // Trễ ngẫu nhiên nhẹ (0-900ms) + tự thử lại tối đa 2 lần để tránh nghẽn khi 20-30 máy bấm cùng lúc
+        // Trễ ngẫu nhiên nhẹ (0-900ms) + tự thử lại tối đa 2 lần để tránh nghẽn khi 20-30 máy gửi cùng lúc
         const sleep = ms => new Promise(r => setTimeout(r, ms));
         let lastErr = null;
         try {
@@ -1393,11 +1606,13 @@
                     const json = await res.json();
                     if (json && json.status === 'success') {
                         hubState.lastSubmitOk = true;
+                        hubState.pendingRetry = false;
                         hubState.lastSubmittedAt = new Date().toLocaleTimeString('vi-VN');
-                        if (btn) btn.textContent = '🔄 Gửi lại kết quả (Dự phòng)';
+                        clearTimeout(hubState.retryTimer);
+                        updateStudentTopbar('ok', `☁️ Đã gửi thầy (${hubState.lastSubmittedAt})`);
                         if (statusBox) {
                             statusBox.className = 'th-submit-status ok';
-                            statusBox.innerHTML = `✅ Đã nộp thành công lúc <b>${hubState.lastSubmittedAt}</b>!<br>Có thể sửa và gửi lại nếu cần.`;
+                            statusBox.innerHTML = `☁️ Đã gửi thành công lúc <b>${hubState.lastSubmittedAt}</b>!`;
                         }
                         const rewardCfg = hubState.runtimeCfg && hubState.runtimeCfg.gameReward;
                         const rewardWrap = document.getElementById('th-game-reward-wrap');
@@ -1421,9 +1636,11 @@
                         if (hubState.runtimeCfg && typeof hubState.runtimeCfg.onSubmitSuccess === 'function') {
                             try { hubState.runtimeCfg.onSubmitSuccess(payload, json); } catch (_) {}
                         }
-                        if (window.SFX && window.SFX.win) window.SFX.win();
-                        if (window.confetti) window.confetti({ particleCount: 55, spread: 75 });
-                        notify(`✅ ${hubState.stationName} đã gửi kết quả về Giáo viên!`, 'ok');
+                        if (!opts.silent) {
+                            if (window.SFX && window.SFX.win) window.SFX.win();
+                            if (window.confetti) window.confetti({ particleCount: 55, spread: 75 });
+                            notify(`✅ ${hubState.stationName} đã gửi kết quả về Giáo viên!`, 'ok');
+                        }
                         return;
                     }
                     lastErr = new Error((json && json.message) || 'Máy chủ từ chối');
@@ -1440,14 +1657,23 @@
             throw lastErr || new Error('Không thể gửi kết quả');
         } catch (err) {
             hubState.pendingRetry = true;
+            updateStudentTopbar('pending', '🟠 Đã lưu máy · Tự gửi lại');
             if (statusBox) {
                 statusBox.className = 'th-submit-status warn';
-                statusBox.innerHTML = `⚠️ Chưa gửi được (${esc(err.message)}).<br>Hãy bấm lại nút nộp hoặc tải file dự phòng!`;
+                statusBox.innerHTML = `🟠 Mạng đang chậm — kết quả đã lưu an toàn trên máy và sẽ tự gửi lại!`;
             }
-            notify('⚠️ Mạng chập chờn, hãy bấm nộp lại hoặc tải CSV dự phòng!', 'warn');
+            clearTimeout(hubState.retryTimer);
+            hubState.retryTimer = setTimeout(() => {
+                if (hubState.role === 'team' && hubState.pendingRetry && !hubState.isSubmitting) {
+                    submitStationWork({ silent: true });
+                }
+            }, 12000);
         } finally {
             hubState.isSubmitting = false;
-            if (btn) btn.disabled = false;
+            if (hubState.pendingResubmit) {
+                hubState.pendingResubmit = false;
+                setTimeout(() => submitStationWork({ silent: true }), 250);
+            }
         }
     }
 
@@ -2025,6 +2251,8 @@
             else if (hubState.role === 'teacher') initTeacherRuntimeUI(cfg);
         },
         refreshProgress: refreshStationProgress,
+        scheduleAutoSync,
+        applyStudentShell,
         submitWork: submitStationWork,
         openLiveModal: openTeacherLiveModal
     };

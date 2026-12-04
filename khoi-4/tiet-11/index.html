@@ -12,6 +12,8 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 
     <!-- QUESTS & CORPORATIONS DATA OFFLINE-FIRST -->
     <script src="quests.js"></script>
@@ -1541,6 +1543,18 @@
 </head>
 
 <body>
+    <div id="setup-screen" style="position:fixed;inset:0;z-index:99990;background:linear-gradient(135deg,#1e3a8a,#7c3aed);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
+        <div class="setup-card" style="background:#fff;border-radius:22px;padding:26px 28px;max-width:620px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.35);">
+            <div style="font-size:.82rem;font-weight:900;color:#7c3aed;margin-bottom:4px;">TIN HỌC KHỐI 4 • TIẾT 11</div>
+            <h1 style="margin:0 0 6px;font-size:1.55rem;color:#0f172a;">💼 Bài 6: Sử Dụng Phần Mềm Khi Được Phép</h1>
+            <p style="margin:0 0 16px;color:#475569;font-size:.95rem;font-weight:700;">Thị trường bản quyền phần mềm &amp; Thanh tra bản quyền</p>
+            <div class="setup-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+                <label for="classSel" style="font-weight:800;color:#1e293b;">Lớp giảng dạy:</label>
+                <select id="classSel" style="padding:8px 12px;border:2px solid #cbd5e1;border-radius:10px;font-weight:800;min-width:160px;"></select>
+            </div>
+            <button type="button" class="btn-start-lesson" onclick="startLesson()" style="width:100%;margin-top:12px;padding:13px;border-radius:14px;border:0;background:#7c3aed;color:#fff;font-size:1.1rem;font-weight:900;cursor:pointer;">VÀO TIẾT HỌC 🚀</button>
+        </div>
+    </div>
     <!-- NÚT HAMBURGER VUÔNG ĐỘC LẬP TOP-LEFT THEO QUY CHUẨN STANDARDS.md MỤC 7.3 -->
     <button type="button" class="btn-hamburger-toggle" id="btnToggleSidebar" onclick="toggleSidebar()" title="Ẩn/Hiện Bảng Điểm & Công Cụ (☰)">☰</button>
 
@@ -2954,22 +2968,148 @@
             }
         }
 
+        const LESSON_KEY = 'K4_T11';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k4_tiet_11_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+
+        function syncK4T11Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 1000,
+                teams: teams.map((t, i) => ({ id: i + 1, name: t.name, score: t.money })),
+                students: studentsList.slice(),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: (tradeLedger || []).map(l => ({
+                    time: l.time || '', stage: 'Thương trường phần mềm', teamName: l.custCorp || '',
+                    studentName: l.custName || '', content: l.actionTitle || 'Giao dịch bản quyền',
+                    result: l.type || '', deltaScore: Number(l.custDelta) || 0,
+                    tt27: (Number(l.custDelta) >= 0) ? 'T' : 'H', liveTag: l.liveTag
+                }))
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Sử dụng phần mềm khi được phép (Live)',
+                defaultItemLabel: 'Giao dịch bản quyền',
+                onNotify: (msg, type) => window.toast && window.toast(msg, 2600, type === 'bad' ? '#ef4444' : '#16a34a'),
+                onAfterApply: () => {
+                    bridge.teams.forEach((bt, i) => { if (teams[i]) teams[i].money = bt.score; });
+                    drawTeams();
+                    saveState();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '4',
+                lessonNo: '11',
+                getState: () => ({
+                    classId: currentClassId,
+                    startingScore: 1000,
+                    teams: teams.map((t, i) => ({ id: i + 1, name: t.name, score: t.money })),
+                    students: studentsList,
+                    logs: (tradeLedger || []).map(l => ({
+                        time: l.time || '', stage: 'Bản quyền phần mềm', teamName: l.custCorp || '',
+                        studentName: l.custName || '', content: l.actionTitle || 'Giao dịch',
+                        result: l.type || '', deltaScore: Number(l.custDelta) || 0,
+                        tt27: (Number(l.custDelta) >= 0) ? 'T' : 'H'
+                    })),
+                    doneStudents: __hubState.doneStudents,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => saveState(),
+                renderTeamsSidebar: () => drawTeams(),
+                onNotify: (msg, type) => window.toast && window.toast(msg, 2600, type === 'bad' ? '#ef4444' : '#16a34a'),
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Hiểu rõ phần mềm miễn phí/có phí và tôn trọng quyền tác giả khi sử dụng phần mềm.';
+                    if (tt27 === 'H') return 'Hoàn thành các tình huống phân biệt phần mềm được phép sử dụng theo hướng dẫn.';
+                    if (tt27 === 'C') return 'Cần rèn thêm kiến thức về bản quyền và sử dụng phần mềm hợp pháp.';
+                    return 'Tham gia học tập bài Sử dụng phần mềm khi được phép.';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG CÁC TẬP ĐOÀN PHẦN MỀM',
+                    logTitle: 'NHẬT KÝ SỬ DỤNG PHẦN MỀM KHI ĐƯỢC PHÉP (TIẾT 11)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.getElementById('classSel');
+            if (sel && typeof window.renderAllClassOptions === 'function') {
+                sel.innerHTML = window.renderAllClassOptions('4_1');
+                sel.value = '4_1';
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 6: Sử dụng phần mềm khi được phép',
+                    storagePrefix: STORAGE_PREFIX
+                });
+            }
+        });
+
+        window.startLesson = async function () {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
+            const sel = document.getElementById('classSel');
+            currentClassId = (sel && sel.value) || '4_1';
+            const clsSel = document.getElementById('clsSelect');
+            if (clsSel) clsSel.value = currentClassId;
+            await loadStudentsData();
+            const setupEl = document.getElementById('setup-screen');
+            if (setupEl) setupEl.style.display = 'none';
+
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 6: Sử dụng phần mềm khi được phép',
+                    classId: currentClassId,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'quiz',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: []
+                    },
+                    getStageItems: () => (tradeLedger || []).map((l, idx) => ({
+                        id: `tr_${idx + 1}`,
+                        label: l.actionTitle || 'Giao dịch',
+                        done: true,
+                        pass: (Number(l.custDelta) || 0) >= 0,
+                        score: Number(l.custDelta) || 0,
+                        student: l.custName || ''
+                    })),
+                    getTotalScore: () => Math.max(0, ((teams[0] && teams[0].money) || 1000) - 1000),
+                    getSummaryMetric: () => `${(tradeLedger || []).length} giao dịch · $${((teams[0] && teams[0].money) || 1000).toLocaleString()}`,
+                    onApplySubmissions: (items) => syncK4T11Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK4T11Live(items, { silent: true })
+                });
+            }
+        };
+
         async function loadStudentsData() {
             try {
-                let res = await fetch(`../../assets/data/students_4_2026_2027.json`);
-                if (!res.ok) {
-                    res = await fetch(`../../assets/data/students_k4_2026_2027.json`);
+                if (typeof window.loadLessonStudents === 'function') {
+                    const loaded = await window.loadLessonStudents(currentClassId, '../../assets/data/');
+                    if (Array.isArray(loaded) && loaded.length) {
+                        studentsList = loaded.map(s => s.displayName || s.name);
+                        updateStudentSelects();
+                        return;
+                    }
                 }
-                if (res.ok) {
-                    const data = await res.json();
-                    const list = data[currentClassId] || data['4_1'] || (typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '4_1') : []);
-                    studentsList = list;
-                } else {
-                    studentsList = typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '4_1') : [];
-                }
-            } catch (e) {
-                studentsList = typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '4_1') : [];
-            }
+            } catch (e) { }
+            studentsList = typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '4_1') : [];
             updateStudentSelects();
         }
 
@@ -4666,6 +4806,12 @@
         }
 
         function recordLedgerTrade(round, custName, custCorp, sellerName, sellerCorp, actionTitle, custDelta, custBalance, sellerDelta, sellerBalance, interestEffect, type) {
+            if (window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team') {
+                setTimeout(() => {
+                    if (typeof window.TeamHub.refreshProgress === 'function') window.TeamHub.refreshProgress();
+                    if (typeof window.TeamHub.scheduleAutoSync === 'function') window.TeamHub.scheduleAutoSync();
+                }, 0);
+            }
             tradeLedger.unshift({
                 time: new Date().toLocaleTimeString('vi-VN'),
                 round,
@@ -4848,7 +4994,15 @@
                 committed = true;
                 const val = parseInt(input.value, 10);
                 if (!isNaN(val) && teams[idx]) {
+                    const prev = teams[idx].money;
                     teams[idx].money = Math.max(0, val);
+                    const diff = teams[idx].money - prev;
+                    if (diff !== 0 && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                        window.TeamHub.recordManualOffset(__hubState, teams[idx].name, diff);
+                    }
+                    if (diff < 0 && typeof window.announcePointDeduction === 'function') {
+                        window.announcePointDeduction(teams[idx].name, Math.abs(diff), 'đô');
+                    }
                     saveState();
                     if (typeof window.toast === 'function') {
                         window.toast(`✅ Đã cập nhật tiền của ${teams[idx].name} thành $${teams[idx].money.toLocaleString()}!`, 2000, '#16a34a');
@@ -5315,6 +5469,10 @@
         }
 
         function downloadCsvLocal(content, filename) {
+            if (__reviewCtrl && typeof __reviewCtrl.openReviewOverlay === 'function') {
+                __reviewCtrl.openReviewOverlay();
+                return;
+            }
             const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);

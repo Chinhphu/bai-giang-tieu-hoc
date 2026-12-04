@@ -11,6 +11,8 @@
   <script src="../../shared/js/prevent-reload.js"></script>
   <script src="../../assets/data/students_all_2026_2027.js"></script>
   <script src="../../shared/js/core.js"></script>
+  <script src="../../shared/js/team-hub.js"></script>
+  <script src="../../shared/js/review-export.js"></script>
   <script src="quests.js"></script>
 
   <style>
@@ -1361,6 +1363,7 @@
       <h2>🏆 BẢNG VÀNG ĐOÀN TÀU</h2>
       <div style="display:flex;gap:.5em;flex-wrap:wrap">
         <button class="tool" id="bBack" type="button">⬅ Quay lại game</button>
+        <button class="tool" type="button" style="background:#0284c7;color:#fff;border-color:#0369a1" onclick="if(window.openReviewOverlay)window.openReviewOverlay();">📋 Rà soát TT27</button>
         <button class="tool" id="bCsv" type="button" style="background:#f97316;color:#fff;border-color:#ea580c">📥 Xuất
           CSV</button>
         <button class="tool trash" id="bReset" type="button">🗑️ Xóa dữ liệu đã lưu</button>
@@ -1526,6 +1529,10 @@
           teams: teams.map(t => ({ id: t.id, score: t.score, steps: t.steps }))
         }));
         updateSavedIndicator();
+        if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+          window.TeamHub.refreshProgress();
+          window.TeamHub.scheduleAutoSync();
+        }
       } catch (e) { }
     }
     function restore() {
@@ -1855,6 +1862,12 @@
     function redLight(i) {
       if (boardOpen || !teams[i]) return;
       const t = teams[i]; t.red = Date.now() + 5000;
+      if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+        window.TeamHub.recordManualOffset(__hubState, `Đội ${t.name}`, -50);
+      }
+      if (typeof window.announcePointDeduction === 'function') {
+        window.announcePointDeduction(`Đội ${t.name}`, 5, 'giây đèn đỏ');
+      }
       toast(`🔴 Đèn đỏ cho đội ${t.name}: dừng 5 giây khi tới lượt!`);
       if (i !== turn) return;
       if (phase === 'play') {
@@ -2055,10 +2068,132 @@
       $('clsSel').value = cls;
       buildTracks(); showIdle(); updateSavedIndicator();
     }
+    const LESSON_KEY = 'K1_T09';
+    const STORAGE_PREFIX = 'bgtieu_hoc_k1_tiet_09_';
+    const __hubState = {
+      studentOverrides: {},
+      manualOffsetByStation: {},
+      appliedLiveByClient: {},
+      studentTeamMap: {},
+      doneStudents: []
+    };
+    function isTeamStationMode() {
+      return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+    }
+    function syncK1T09Live(items, opts) {
+      if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+      const bridge = {
+        startingScore: 0,
+        teams: teams.map((t, i) => ({ id: i + 1, name: `Đội ${t.name}`, score: t.score })),
+        students: (typeof window.getClassStudents === 'function' ? window.getClassStudents(cls, '1_6') : []),
+        doneStudents: __hubState.doneStudents,
+        studentTeamMap: __hubState.studentTeamMap,
+        manualOffsetByStation: __hubState.manualOffsetByStation,
+        appliedLiveByClient: __hubState.appliedLiveByClient,
+        logs: log.slice()
+      };
+      window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+        stageLabel: 'Đoàn Tàu Vui Nhộn (Live)',
+        defaultItemLabel: 'Tiếp sức Đếm Quả',
+        onNotify: (msg) => toast(msg),
+        onAfterApply: () => {
+          bridge.teams.forEach((bt, idx) => { if (teams[idx]) teams[idx].score = bt.score; });
+          log = bridge.logs;
+          updateTracks();
+          save();
+        }
+      }, opts || {}));
+    }
+    const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+      ? window.ReviewExport.mountReviewOverlay({
+          grade: '1',
+          lessonNo: '09',
+          getState: () => ({
+            classId: cls,
+            teams: teams.map((t, i) => ({ id: i + 1, name: `Đội ${t.name}`, score: t.score })),
+            students: (typeof window.getClassStudents === 'function' ? window.getClassStudents(cls, '1_6') : []),
+            doneStudents: Array.from(new Set([...log.map(l => l.student).filter(Boolean), ...__hubState.doneStudents])),
+            logs: log.map(l => ({
+              team: l.team || '',
+              student: l.student || '',
+              action: l.desc || `Vòng ${l.round}`,
+              result: l.grade || 'T',
+              delta: l.grade === 'T' ? 100 : 50
+            })),
+            studentTeamMap: Object.assign({}, __hubState.studentTeamMap, Object.fromEntries(log.filter(l => l.student && l.team).map(l => [l.student, l.team]))),
+            studentOverrides: __hubState.studentOverrides
+          }),
+          onSave: () => save(),
+          onToast: (msg) => toast(msg),
+          onCustomExport: () => exportCsv()
+        })
+      : null;
+
+    window.startK1T09Lesson = async function () {
+      const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+        ? window.TeamHub.readSetupProfile({ classSelectId: 'setupClassSel' })
+        : null;
+      const sel = document.getElementById('setupClassSel');
+      const chosen = (profile && profile.classId) || (sel ? sel.value : cls);
+      if (chosen && chosen !== cls) {
+        cls = chosen;
+        await initClass();
+      }
+      const sc = document.getElementById('setup-screen');
+      if (sc) sc.style.display = 'none';
+      if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+        window.TeamHub.initRuntime({
+          lessonKey: LESSON_KEY,
+          lessonTitle: 'Tin học 1 · Tiết 09: Đoàn Tàu Vui Nhộn',
+          classId: cls,
+          storagePrefix: STORAGE_PREFIX,
+          activityType: 'game',
+          studentShell: {
+            layout: 'full-focus',
+            hideSelectors: ['#board']
+          },
+          getStageItems: () => log.map((l, idx) => ({
+            id: `train_${idx + 1}`,
+            label: l.desc || `Vòng ${l.round}`,
+            done: true,
+            pass: l.grade !== 'C',
+            score: l.grade === 'T' ? 100 : 50,
+            student: l.student || ''
+          })),
+          getTotalScore: () => teams.reduce((s, t) => s + (t.score || 0), 0),
+          getSummaryMetric: () => `${log.length} lượt tiếp sức`,
+          onApplySubmissions: (items) => syncK1T09Live(items, { silent: false }),
+          onLiveUpdated: (items) => syncK1T09Live(items, { silent: true })
+        });
+      }
+    };
+
     window.addEventListener('DOMContentLoaded', async () => {
       await loadQuests(); bind(); updateButtons(); await initClass();
+      const sel = document.getElementById('setupClassSel');
+      if (sel && typeof window.renderAllClassOptions === 'function') {
+        sel.innerHTML = window.renderAllClassOptions(cls || '1_6');
+      }
+      if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+        window.TeamHub.mountSetup({
+          lessonKey: LESSON_KEY,
+          classSelectId: 'setupClassSel'
+        });
+      }
     });
   </script>
+  <div id="setup-screen" style="position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,0.88);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="setup-card" style="background:#ffffff;color:#0f172a;border-radius:20px;padding:24px 28px;max-width:520px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">
+      <div style="font-size:2.4rem;">🚂🍎</div>
+      <h2 style="margin:6px 0 8px;color:#1e3a8a;font-size:1.5rem;">TIẾT 09: ĐOÀN TÀU VUI NHỘN</h2>
+      <p style="color:#475569;font-weight:700;margin:0 0 14px;">Tiếp sức Đếm Quả 5 Đội · Tin học 1</p>
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+        <label for="setupClassSel" style="font-weight:800;">Lớp học:</label>
+        <select id="setupClassSel" style="padding:8px 14px;border-radius:10px;border:2px solid #cbd5e1;font-weight:800;"></select>
+      </div>
+      <button type="button" class="btn-start-lesson" onclick="startK1T09Lesson()" style="width:100%;padding:12px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:1.1rem;font-weight:900;border:none;cursor:pointer;margin-top:8px;">▶ VÀO ĐOÀN TÀU</button>
+    </div>
+  </div>
 </body>
 
 </html>

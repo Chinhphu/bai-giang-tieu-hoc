@@ -13,6 +13,8 @@
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 </head>
 
@@ -35,6 +37,9 @@
                     <option>6</option>
                 </select></p>
             <p id="setupMsg" style="font-weight:800;color:var(--muted);max-width:70vw">Đang tải dữ liệu...</p>
+            <div id="setup-screen" style="margin:8px auto; max-width:540px; width:100%;">
+                <div class="setup-card" style="padding:0; background:transparent; box-shadow:none; border:none;"></div>
+            </div>
             <button class="btn warn" style="font-size:4vh;padding:2vh 4vw" onclick="startPhase1()">Bắt đầu ➔</button>
         </section>
 
@@ -86,6 +91,7 @@
             <h1 id="sumTitle">📊 Tổng kết</h1>
             <div class="kanban" id="kanban"></div>
             <div class="spacer"><button class="btn gray" onclick="show(G.phase===1?'p1':'p2')">⬅ Quay lại game</button>
+                <button class="btn warn" onclick="if(window.openReviewOverlay)window.openReviewOverlay();">📋 Rà soát TT27 & SMAS</button>
                 <button class="btn green" onclick="exportExcel()">📥 Xuất CSV báo cáo</button>
             </div>
         </section>
@@ -94,9 +100,21 @@
     <!-- ================= SIDEBAR QUẢN LÝ ================= -->
     <aside class="side">
         <div class="shead"><span>🛠️ Bảng đội</span><button class="btn gray" onclick="addStudent()">➕ Thêm học
-                sinh</button><button class="btn warn" onclick="showSummary()">📊 Tổng kết</button><button class="btn danger" onclick="if(window.sessionManager)window.sessionManager.clear();" style="background:#fee2e2; color:#ef4444; border:1px solid #f87171; font-weight:800; cursor:pointer;" title="Xóa dữ liệu phiên để bắt đầu lớp mới">🗑️ Xóa phiên</button></div>
+                sinh</button><button class="btn warn" onclick="showSummary()">📊 Tổng kết</button><button class="btn" style="background:#0284c7;color:#fff;" onclick="if(window.openReviewOverlay)window.openReviewOverlay();" title="Rà soát TT27 & Xuất CSV">📋</button><button class="btn danger" onclick="if(window.sessionManager)window.sessionManager.clear();" style="background:#fee2e2; color:#ef4444; border:1px solid #f87171; font-weight:800; cursor:pointer;" title="Dạy Lớp Mới">🔄 Dạy Lớp Mới</button></div>
         <div id="teamList"></div>
     </aside>
+
+    <!-- Modal Thêm Học Sinh nội bộ -->
+    <div class="modal" id="addStudentModal">
+        <div class="mcard" style="max-width:440px;">
+            <h2 style="color:var(--violet);font-size:3.4vh;margin:0 0 12px">➕ Thêm học sinh mới</h2>
+            <input type="text" id="addStudentInput" placeholder="Nhập họ và tên học sinh..." style="width:100%;padding:12px 14px;border-radius:12px;border:2px solid #cbd5e1;font-size:1.1rem;font-weight:700;margin-bottom:14px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')confirmAddStudent();">
+            <div style="display:flex;gap:10px;justify-content:center;">
+                <button class="btn green" onclick="confirmAddStudent()">✅ Thêm ngay</button>
+                <button class="btn gray" onclick="$('addStudentModal').classList.remove('on')">Đóng</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Modal Gacha -->
     <div class="modal" id="gacha">
@@ -122,7 +140,18 @@
         /* =====================================================================
            A. DỮ LIỆU CẤU HÌNH - THẦY CÔ CHỈNH Ở ĐÂY
            ===================================================================== */
-        const STUDENT_JSON = '../../assets/data/students_3_2026_2027.json';   // dạng { "3_2": ["Tên", ...], "3_3": [...] }
+        const LESSON_KEY = 'K3_T06';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k3_tiet_06_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
         // Quà đầu giờ (Phase 1): mỗi tổ nhận GIFT_MIN..GIFT_MAX món; mỗi món có GIFT_CORE_RATE khả năng là Core (tối đa 2 Core/tổ)
         const GIFT_MIN = 3, GIFT_MAX = 4, GIFT_CORE_RATE = 0.25;
         const GACHA_BOXES = 6;   // số thùng hàng (đánh số) học sinh được chọn sau khi trả lời đúng; tỉ lệ rớt vẫn theo DROP_RATE
@@ -173,9 +202,9 @@
             }
             const d = new Date(), pad = n => String(n).padStart(2, '0');
             const c = String(classId || '3_2').replace(/[\/_]/g, '-');
+            const dateStr = `Ngay_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
             const timeStr = `${pad(d.getHours())}h${pad(d.getMinutes())}p${pad(d.getSeconds())}s`;
-            const dateStr = `Ngay_${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
-            return `KetQua_TinHoc3_Lop_${c}_Tiet_06_${timeStr}_${dateStr}.csv`;
+            return `KetQua_TinHoc3_Lop_${c}_Tiet_06_${dateStr}_${timeStr}.csv`;
         }
 
         function show(id) {
@@ -195,15 +224,17 @@
            ===================================================================== */
         async function loadData() {
             const errs = [];
-            try {
-                let d = await (await fetch(STUDENT_JSON)).json(); if (Array.isArray(d)) d = { 'Lớp học': d };
-                G.classes = {};
-                for (const [k, v] of Object.entries(d)) G.classes[k] = (Array.isArray(v) ? v : []).map(x => typeof x === 'string' ? x : (x.hoTen || x.name || x.fullName || x.ten || '')).filter(Boolean);
-            } catch (e) {
-                console.warn('Dùng danh sách học sinh dự phòng offline:', e);
+            const rawMap = (typeof window.getStudentNamesMap === 'function')
+                ? window.getStudentNamesMap()
+                : (window.SCHOOL_STUDENTS_2026_2027 || {});
+            G.classes = {};
+            for (const [k, v] of Object.entries(rawMap)) {
+                G.classes[k] = (Array.isArray(v) ? v : []).map(x => typeof x === 'string' ? x : (x.hoTen || x.name || x.fullName || x.ten || '')).filter(Boolean);
+            }
+            if (!Object.keys(G.classes).length) {
                 G.classes = {
-                    '3_2': ['Nguyễn Khả Ái', 'Nguyễn Đức Anh', 'Nguyễn Quốc Anh', 'Trịnh Gia Bảo', 'Ngô Hoàng Bảo Châu', 'Nguyễn Doanh Doanh', 'Phạm Đại Dũng', 'Danh Thành Đạt', 'Võ Nghi Đình', 'Vũ Đoàn Nhã Hân', 'Vũ Hứa Chí Hiếu', 'Nguyễn Trần Gia Huy', 'Đoàn Gia Hưng', 'Nguyễn Phúc Hưng', 'Đỗ Minh Khang', 'Đặng Nguyễn Quốc Khởi'],
-                    '3_3': ['Trần Văn An', 'Lê Thị Bích', 'Nguyễn Quốc Cường', 'Đỗ Thành Danh', 'Phạm Hoàng Em', 'Vũ Đình Giang', 'Bùi Thu Hà', 'Đặng Nhật Huy']
+                    '3_2': ['Nguyễn Khả Ái', 'Nguyễn Đức Anh', 'Nguyễn Quốc Anh', 'Trịnh Gia Bảo', 'Ngô Hoàng Bảo Châu', 'Nguyễn Doanh Doanh'],
+                    '3_3': ['Trần Văn An', 'Lê Thị Bích', 'Nguyễn Quốc Cường', 'Đỗ Thành Danh']
                 };
             }
             if (window.QUESTS_DATA && Array.isArray(window.QUESTS_DATA.questions)) {
@@ -218,7 +249,14 @@
                 $('classSel').innerHTML = Object.keys(G.classes).map(k => `<option value="${esc(k)}">Lớp ${esc(k.replace('_', '/'))}</option>`).join('');
             }
             setupClass();
-            if (errs.length) $('setupMsg').innerText = '⚠ Không đọc được: ' + errs.join(', ') + ' — hãy mở game qua web server (không mở trực tiếp file://) và kiểm tra đường dẫn.';
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    classSelectId: 'classSel',
+                    teamCountSelectId: 'teamCount'
+                });
+            }
+            if (errs.length) $('setupMsg').innerText = '⚠ Không đọc được: ' + errs.join(', ');
         }
         function setupClass() {
             if (!G.classes) return;
@@ -243,9 +281,64 @@
                 };
             });
         }
+        function syncK3T06Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 0,
+                teams: G.teams.map((t, i) => ({ id: i + 1, name: `Tổ ${i + 1}`, score: coreCount(t) * 100 + t.correct * 20 })),
+                students: G.students.map(s => s.name),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: G.log.slice()
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Xưởng Ráp PC (Live)',
+                defaultItemLabel: 'Câu hỏi Xưởng Ráp PC',
+                onNotify: (msg, type) => toast(msg),
+                onAfterApply: () => {
+                    G.log = bridge.logs;
+                    renderSide();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '3',
+                lessonNo: '06',
+                getState: () => ({
+                    classId: G.cls || ($('classSel') ? $('classSel').value : '3_2'),
+                    teams: G.teams.map((t, i) => ({ id: i + 1, name: t.name, score: coreCount(t) * 100 + t.correct * 20 })),
+                    students: G.students.map(s => s.name),
+                    doneStudents: Array.from(new Set([...G.students.filter(s => s.total > 0).map(s => s.name), ...__hubState.doneStudents])),
+                    logs: G.log.map(l => ({
+                        team: l.team || '',
+                        student: l.student || '',
+                        action: l.question || 'Xưởng Ráp PC',
+                        result: l.result || 'Đúng',
+                        delta: l.result && String(l.result).includes('Đúng') ? 20 : 0
+                    })),
+                    studentTeamMap: Object.assign({}, __hubState.studentTeamMap, Object.fromEntries(G.students.filter(s => s.team !== null && G.teams[s.team]).map(s => [s.name, G.teams[s.team].name]))),
+                    studentOverrides: __hubState.studentOverrides
+                }),
+                onSave: () => {
+                    if (window.sessionManager && G.teams.length) {
+                        window.sessionManager.save({ teams: G.teams, students: G.students, used: Array.from(G.used || []), turn: G.turn, phase: G.phase, log: G.log });
+                    }
+                },
+                onToast: (msg) => toast(msg),
+                onCustomExport: () => exportExcel()
+            })
+            : null;
+
         function startPhase1() {
-            if (!G.bank.length) return alert('Chưa đọc được ngân hàng câu hỏi (' + QUESTION_JSON + ')');
-            const cls = $('classSel').value, names = G.classes[cls] || [];
+            if (!G.bank.length) return alert('Chưa đọc được ngân hàng câu hỏi');
+            const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+                ? window.TeamHub.readSetupProfile({ classSelectId: 'classSel', teamCountSelectId: 'teamCount' })
+                : null;
+            const cls = (profile && profile.classId) || $('classSel').value, names = G.classes[cls] || [];
             if (!names.length) return alert('Lớp này chưa có học sinh!');
             G.cls = cls; G.teams = Array.from({ length: +$('teamCount').value }, (_, i) => newTeam(i));
             G.students = names.map((nm, i) => {
@@ -256,7 +349,7 @@
             G.phase = 1; G.turn = 0; G.log = []; G.won = false; G.gifts = null; G.pool = G.bank.slice();
             if (window.createSessionStateManager) {
                 window.sessionManager = window.createSessionStateManager({
-                    storageKey: 'bgtieu_hoc_k3_tiet_06_' + (G.cls || '3_2') + '_state',
+                    storageKey: STORAGE_PREFIX + (G.cls || '3_2') + '_state',
                     onRestore: (st) => {
                         if (st) {
                             if (st.teams) G.teams = st.teams;
@@ -277,6 +370,31 @@
                     }
                 });
                 window.sessionManager.restore();
+            }
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 3 · Bài 3 (Tiết 2): Xưởng Ráp PC',
+                    classId: G.cls,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'quiz',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: []
+                    },
+                    getStageItems: () => G.log.map((l, idx) => ({
+                        id: `q_${idx + 1}`,
+                        label: l.question || `Câu ${idx + 1}`,
+                        done: true,
+                        pass: String(l.result || '').includes('Đúng'),
+                        score: String(l.result || '').includes('Đúng') ? 20 : 0,
+                        student: l.student || ''
+                    })),
+                    getTotalScore: () => G.teams.reduce((s, t) => s + coreCount(t) * 100 + t.correct * 20, 0),
+                    getSummaryMetric: () => `${G.log.length} lượt · ${G.teams[0] ? coreCount(G.teams[0]) : 0}/4 linh kiện`,
+                    onApplySubmissions: (items) => syncK3T06Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK3T06Live(items, { silent: true })
+                });
             }
             $('giftGrid').innerHTML = ''; $('dealBtn').disabled = false; $('p1Next').disabled = true; renderSide(); show('p1');
         }
@@ -650,6 +768,10 @@
                     log: G.log
                 });
             }
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
+            }
         }
 
         function setTeamTurn(idx) {
@@ -670,6 +792,10 @@
                     phase: G.phase,
                     log: G.log
                 });
+            }
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
             }
         }
 
@@ -693,14 +819,31 @@
             t.fluff.forEach(f => all.push(f));
             if (!all.length) return toast(`${esc(t.name)} chưa có món nào để tịch thu!`);
             const it = all[Math.random() * all.length | 0]; removeItem(t, it); t.pen++;
+            if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, `Tổ ${i + 1}`, -50);
+            }
+            if (typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(t.name, 1, 'vật phẩm');
+            }
             toast(`🔊 ${esc(t.name)} ồn ào! Bị tịch thu: ${it.e} ${it.n}`); renderSide(); if (G.phase === 2) refreshTurnUI();
         }
         function toast(html) { const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = html; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
-        function addStudent() {                           // thêm em mới (chưa có tổ) - sẽ gán tổ khi em trả lời hoặc ở màn Tổng kết
+        function addStudent() {                           // thêm em mới (chưa có tổ) - dùng modal nội bộ
             if (!G.teams.length) return;
-            const n = prompt('Nhập tên học sinh cần thêm:'); if (!n || !n.trim()) return;
-            const uniqueName = typeof window.formatUniqueStudentName === 'function' ? window.formatUniqueStudentName(n, G.students) : n.trim();
-            G.students.push({ id: G.nextId++, name: uniqueName, team: null, correct: 0, total: 0 }); if (G.phase === 2) refreshTurnUI();
+            const inp = $('addStudentInput');
+            if (inp) { inp.value = ''; }
+            $('addStudentModal').classList.add('on');
+            setTimeout(() => { if (inp) inp.focus(); }, 60);
+        }
+        function confirmAddStudent() {
+            const inp = $('addStudentInput');
+            const n = inp ? inp.value.trim() : '';
+            if (!n) return toast('⚠️ Vui lòng nhập tên học sinh!');
+            const uniqueName = typeof window.formatUniqueStudentName === 'function' ? window.formatUniqueStudentName(n, G.students) : n;
+            G.students.push({ id: G.nextId++, name: uniqueName, rawName: uniqueName, displayName: uniqueName, team: null, correct: 0, total: 0 });
+            $('addStudentModal').classList.remove('on');
+            toast(`✅ Đã thêm học sinh: ${esc(uniqueName)}`);
+            if (G.phase === 2) refreshTurnUI();
         }
 
         /* =====================================================================

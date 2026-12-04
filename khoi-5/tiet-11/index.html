@@ -18,6 +18,8 @@
     <script src="../../shared/js/docx-grader.js"></script>
     <script src="../../shared/js/ui-components.js"></script>
     <script src="../../shared/js/demon-mode.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 
     <style>
@@ -3542,15 +3544,179 @@
             }
         });
 
+        const LESSON_KEY = 'K5_T11';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k5_tiet_11_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+
+        function syncLiveSubmissions(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const humanTeams = teams.filter(t => !t.isDemon);
+            const bridge = {
+                startingScore: STARTING_SCORE,
+                teams: humanTeams.map(t => ({ id: t.id, name: t.name, score: t.score })),
+                students: studentsList.map(s => s.name),
+                doneStudents: Array.from(calledStudents),
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: telemetryLogs.map(l => ({
+                    time: l.time || l.timestamp || '', stage: l.stage || l.type || 'Thực hành Word',
+                    teamName: l.teamName || '', studentName: l.studentName || '',
+                    content: l.ticketTitle || l.comment || l.type || 'Chấm bài .docx',
+                    result: l.result || (l.isPass ? 'ĐẠT' : ''), deltaScore: Number(l.earnedBonus || -l.deduct || 0),
+                    tt27: l.isPass ? 'T' : '', liveTag: l.liveTag
+                }))
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Săn Bug Word .docx (Live)',
+                defaultItemLabel: 'Bài thực hành .docx',
+                onNotify: (msg, type) => window.toast && window.toast(msg, 2800, type === 'bad' ? 'var(--coral)' : 'var(--mint)'),
+                onAfterApply: () => {
+                    teams = bridge.teams.map((t, idx) => ({
+                        id: idx + 1,
+                        name: t.name,
+                        score: t.score,
+                        isDemon: false
+                    }));
+                    bridge.students.forEach(name => {
+                        if (!studentsList.some(s => s.name === name)) {
+                            studentsList.push({ id: studentsList.length + 1, name, isDemon: false });
+                        }
+                    });
+                    bridge.doneStudents.forEach(n => calledStudents.add(n));
+                    const nonLive = telemetryLogs.filter(l => !l.liveTag);
+                    const liveOnly = bridge.logs.filter(l => l.liveTag).map(l => ({
+                        type: 'live_docx',
+                        stage: l.stage,
+                        teamName: l.teamName,
+                        studentName: l.studentName,
+                        ticketTitle: l.content,
+                        result: l.result,
+                        isPass: l.tt27 === 'T',
+                        earnedBonus: l.deltaScore,
+                        time: l.time,
+                        liveTag: l.liveTag
+                    }));
+                    telemetryLogs = nonLive.concat(liveOnly);
+                    renderTeams();
+                    if (currentSlide === 8) renderLeaderboard();
+                    saveLocalStorage();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '5',
+                lessonNo: '11',
+                getState: () => ({
+                    classId: currentClass,
+                    startingScore: STARTING_SCORE,
+                    isDemonMode: Boolean(isDemonMode),
+                    demons: demonRecords,
+                    teams: teams.filter(t => !t.isDemon),
+                    students: studentsList.map(s => s.name),
+                    doneStudents: Array.from(calledStudents),
+                    logs: telemetryLogs.map(l => ({
+                        time: l.time || l.timestamp || '',
+                        stage: l.stage || l.type || 'Thực hành Word',
+                        teamName: l.teamName || '',
+                        studentName: l.studentName || '',
+                        content: l.ticketTitle || l.comment || l.type || 'Bài Word .docx',
+                        result: l.result || (l.isPass ? 'Đạt' : ''),
+                        deltaScore: Number(l.earnedBonus || (l.deduct ? -l.deduct : 0)) || 0,
+                        tt27: l.isPass ? 'T' : (l.type === 'stage_grade' ? 'H' : '')
+                    })),
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => saveLocalStorage(),
+                renderTeamsSidebar: () => renderTeams(),
+                onNotify: (msg, type) => window.toast && window.toast(msg, 2600, type === 'bad' ? 'var(--coral)' : 'var(--mint)'),
+                isTeamStationMode: isTeamStationMode,
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Thực hành thành thạo định dạng kí tự (nhóm Font) và bố trí hình ảnh (Layout Options – Square) trong Word.';
+                    if (tt27 === 'H') return 'Hoàn thành bài thực hành định dạng kí tự và chèn hình ảnh theo hướng dẫn.';
+                    if (tt27 === 'C') return 'Cần rèn thêm thao tác định dạng kí tự và bố trí hình ảnh trong Word.';
+                    return 'Tham gia thực hành định dạng văn bản Word tại lớp.';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG CÁC TỔ LOÀI NGƯỜI',
+                    logTitle: 'NHẬT KÝ SĂN BUG WORD .DOCX (TIẾT 11)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                },
+                demonConfig: {
+                    excludeDemons: true,
+                    sectionTitle: 'THEO DÕI HÀNH VI & KỶ LUẬT (PHE QUỶ)'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 5 · Bài 6 (Tiết 1): Định dạng kí tự & Bố trí hình ảnh',
+                    storagePrefix: STORAGE_PREFIX
+                });
+            }
+        });
+
         async function startGame() {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
             const classSelect = document.getElementById('s-class');
             currentClass = classSelect ? classSelect.value : '5_1';
-            STORAGE_KEY = buildStorageKey(currentClass);
+            STORAGE_KEY = (window.TeamHub && typeof window.TeamHub.buildStorageKey === 'function')
+                ? window.TeamHub.buildStorageKey(STORAGE_PREFIX, currentClass)
+                : buildStorageKey(currentClass);
+
+            const initHubForLesson = (startScoreVal) => {
+                if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                    window.TeamHub.initRuntime({
+                        lessonKey: LESSON_KEY,
+                        lessonTitle: 'Tin học 5 · Bài 6 (Tiết 1): Định dạng kí tự & Bố trí hình ảnh',
+                        classId: currentClass,
+                        storagePrefix: STORAGE_PREFIX,
+                        activityType: 'office_file',
+                        studentShell: {
+                            layout: 'split-screen',
+                            hideSelectors: ['#slide-1', '#slide-2', '#slide-7', '#slide-8']
+                        },
+                        getStageItems: () => telemetryLogs.filter(l => l.type === 'stage_grade' || l.type === 'live_docx').map((l, idx) => ({
+                            id: `docx_${idx + 1}`,
+                            label: l.ticketTitle || `Chặng ${l.stage || 1}`,
+                            done: true,
+                            pass: Boolean(l.isPass),
+                            score: Number(l.earnedBonus) || 0,
+                            student: l.studentName || ''
+                        })),
+                        getTotalScore: () => Math.max(0, ((teams[0] && teams[0].score) || startScoreVal) - startScoreVal),
+                        getSummaryMetric: () => `${telemetryLogs.filter(l => l.isPass).length} bài đạt · ${Math.max(0, ((teams[0] && teams[0].score) || startScoreVal) - startScoreVal)} Xu`,
+                        onApplySubmissions: (items) => syncLiveSubmissions(items, { silent: false }),
+                        onLiveUpdated: (items) => syncLiveSubmissions(items, { silent: true })
+                    });
+                }
+            };
 
             // Tự động khôi phục nếu có phiên học dở dang (ví dụ khi cúp điện / sập nguồn)
             const existingState = loadLocalStorage(currentClass);
             if (existingState && existingState.teams && existingState.teams.length > 0) {
                 await restoreSession(existingState);
+                initHubForLesson(STARTING_SCORE);
+                if (isTeamStationMode()) { currentSlide = 4; updateSlideView(); }
                 if (window.toast) {
                     window.toast(`⚡ Đã tự động khôi phục dữ liệu phiên trước của Lớp ${currentClass.replace('_', '/')}`, 2500, 'var(--mint)');
                 }
@@ -3583,6 +3749,8 @@
             document.getElementById('game-screen').classList.add('active');
 
             await loadStudentsForClass(currentClass);
+            initHubForLesson(baseScore);
+            if (isTeamStationMode()) currentSlide = 4;
             renderTeams();
             renderConsolidationQuestions();
             updateSlideView();
@@ -3703,6 +3871,7 @@
         }
 
         async function loadStudentsForClass(classKey) {
+            let loadedOk = false;
             if (typeof window.loadLessonStudents === 'function') {
                 try {
                     const loaded = await window.loadLessonStudents(classKey);
@@ -3712,22 +3881,11 @@
                             name: item.displayName || item.name,
                             isDemon: false
                         }));
-                        return;
+                        loadedOk = true;
                     }
                 } catch (e) { }
             }
-            try {
-                const res = await fetch(`../../assets/data/students_5_2026_2027.json`);
-                if (res.ok) {
-                    const data = await res.json();
-                    const list = data[classKey] || data['5_1'] || [];
-                    studentsList = list.map((item, idx) => ({
-                        id: idx + 1,
-                        name: typeof item === 'string' ? item : item.name,
-                        isDemon: false
-                    }));
-                }
-            } catch(e) {
+            if (!loadedOk) {
                 const fb = typeof window.getClassStudents === 'function' ? window.getClassStudents(classKey, '5_1') : [];
                 studentsList = fb.map((name, idx) => ({
                     id: idx + 1,
@@ -3761,7 +3919,7 @@
 
         function populateStudentSelects() {
             const optionsHtml = '<option value="">-- Chọn học sinh --</option>' +
-                studentsList.map(s => `<option value="${s.name}">${s.name} ${s.isDemon ? '😈 (Tổ Quỷ)' : ''}</option>`).join('');
+                studentsList.map(s => `<option value="${s.name}">${s.name} ${s.isDemon ? '😈 (Phe Quỷ)' : ''}</option>`).join('');
             document.querySelectorAll('.qc-student-select').forEach(select => {
                 if (select.disabled) return;
                 const prevVal = select.value;
@@ -3816,7 +3974,7 @@
             const chosen = pool[Math.floor(Math.random() * pool.length)];
 
             if (select.disabled) {
-                select.innerHTML = `<option value="${chosen.name}" selected>${chosen.name} ${isDemonContext ? '😈 (Tổ Quỷ)' : ''}</option>`;
+                select.innerHTML = `<option value="${chosen.name}" selected>${chosen.name} ${isDemonContext ? '😈 (Phe Quỷ)' : ''}</option>`;
             } else {
                 select.value = chosen.name;
             }
@@ -4314,7 +4472,11 @@
                 const val = parseInt(input.value, 10);
                 const team = teams.find(t => t.id === teamId);
                 if (team && !isNaN(val)) {
+                    const prev = team.score;
                     team.score = team.isDemon ? Math.min(STARTING_SCORE, Math.max(0, val)) : Math.max(0, val);
+                    if (!team.isDemon && team.score !== prev && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                        window.TeamHub.recordManualOffset(__hubState, team.name, team.score - prev);
+                    }
                     saveLocalStorage();
                     if (currentSlide === 8) renderLeaderboard();
                     if (window.toast) {
@@ -4355,6 +4517,9 @@
             const deduct = Math.round(team.score * 0.1);
             const actualDeduct = deduct > 0 ? deduct : 1;
             team.score = Math.max(0, team.score - actualDeduct);
+            if (!team.isDemon && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, team.name, -actualDeduct);
+            }
 
             if (AudioSys && AudioSys.playNoiseAlert) {
                 AudioSys.playNoiseAlert();
@@ -4760,7 +4925,7 @@
             const isDemoTicket = !!(ticket.isDemo || ticket.teamId === 0);
 
             // KIỂM TRA ĐÁNH GIÁ CHÉO (SỬ DỤNG HÀM CHUẨN WINDOW.CHECKPEERASSESSMENTCOMPLETE TRONG CORE.JS HOẶC FALLBACK)
-            if (!isDemoTicket) {
+            if (!isDemoTicket && !isTeamStationMode()) {
                 const otherTeams = teams.filter(t => !t.isDemon && t.id !== ticket.teamId);
                 const currentBets = stageBets[stageNum] || {};
                 let isComplete = true;
@@ -4953,6 +5118,10 @@
             renderTeams();
             updateDemonFundUI();
             saveLocalStorage();
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
+            }
         }
 
         /* ================= 7. CHỐT KIẾN THỨC ACTIVE RECALL & CỦNG CỐ TỪNG TỔ (SLIDE 9) ================= */
@@ -5256,6 +5425,10 @@
 
         /* ================= 9. XUẤT CSV BÁO CÁO UTF-8 CÓ BOM (QUY CHUẨN 6 & 10.2 & 12.8) ================= */
         function exportCsvSession() {
+            if (__reviewCtrl && typeof __reviewCtrl.exportLessonCsv === 'function') {
+                __reviewCtrl.exportLessonCsv();
+                return;
+            }
             const now = new Date();
             const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             const timeStr = `${String(now.getHours()).padStart(2, '0')}h${String(now.getMinutes()).padStart(2, '0')}p${String(now.getSeconds()).padStart(2, '0')}s`;
@@ -5522,6 +5695,10 @@
             renderTeams();
             updateDemonFundUI();
             saveLocalStorage();
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
+            }
         }
 
         function openDemonPunishModal(studentIdx = 0) {
@@ -5624,6 +5801,10 @@
             renderTeams();
             updateDemonFundUI();
             saveLocalStorage();
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
+            }
         }
 
         function executeDemonPunish(faultType, penaltyAmount) {
@@ -5640,15 +5821,14 @@
             // 2. Tăng số lần vi phạm
             demon.violations = (demon.violations || 0) + 1;
 
-            // 3. Quỹ Cứu Trợ: Bơm điểm phạt chia đều cho các tổ Loài Người
-            demonReliefFund += penaltyAmount;
+            // 3. Chia đều ngay điểm phạt cho các tổ Loài Người (Phe Quỷ v2)
             const humanTeams = teams.filter(t => !t.isDemon);
             let shareMsg = '';
             let share = 0;
             if (humanTeams.length > 0) {
                 share = Math.floor(penaltyAmount / humanTeams.length);
                 humanTeams.forEach(ht => ht.score += share);
-                shareMsg = `<br><span style="font-size:15px; color:#a7f3d0;">🎁 Điểm phạt (-${penaltyAmount} Xu) chuyển thẳng vào Quỹ Cứu Trợ (+${share} Xu cho mỗi tổ Loài Người)!</span>`;
+                shareMsg = `<br><span style="font-size:15px; color:#a7f3d0;">🎁 Điểm phạt (-${penaltyAmount} Xu) được chia đều ngay cho các tổ Loài Người (+${share} Xu/tổ)!</span>`;
             }
 
             let faultLabel = 'Mất trật tự';

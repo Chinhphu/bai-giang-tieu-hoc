@@ -40,7 +40,8 @@ Nạp CSS và script trong thẻ `<head>` của từng tiết:
 <script src="../../assets/data/students_all_2026_2027.js"></script>
 <script src="../../shared/js/core.js"></script>
 <script src="../../shared/js/ui-components.js"></script>
-<!-- Từ Tuần 14+: nạp thêm ../../shared/js/team-hub.js và ../../shared/js/review-export.js -->
+<script src="../../shared/js/team-hub.js"></script>
+<script src="../../shared/js/review-export.js"></script>
 ```
 
 Đặt các component trong `<body>`:

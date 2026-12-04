@@ -18,7 +18,7 @@ Slide bài giảng HTML/CSS/JS cho khối 1, 2, 3, 4, 5 và Kho mini-games.
   - Nếu giáo viên chủ động muốn tải lại: Bấm **Tải lại / Reload**.
 
 ### 3. Quy ước dùng chung cho các file HTML tạo mới sau này:
-1. **Hồ sơ tiện ích dùng chung (`shared/js/`):** Nạp `prevent-reload.js`, `core.js`, `students_all_2026_2027.js`, `sfx.js`, `confetti.js`, `ui-components.js` (nếu dùng Web Components), và `ooxml-core.js` trước `docx-grader.js` / `pptx-grader.js` (nếu sinh/chấm tệp `.docx`/`.pptx` offline). Từ Tuần 14+, nạp thêm `team-hub.js` và `review-export.js`. (Tham khảo khung chuẩn tại `shared/template.html`.)
+1. **Hồ sơ tiện ích dùng chung (`shared/js/`):** Nạp `prevent-reload.js`, `core.js`, `students_all_2026_2027.js`, `sfx.js`, `confetti.js`, `team-hub.js`, `review-export.js`, `ui-components.js` (nếu dùng Web Components), và `ooxml-core.js` trước `docx-grader.js` / `pptx-grader.js` (nếu sinh/chấm tệp `.docx`/`.pptx` offline). (Tham khảo khung chuẩn tại `shared/template.html`.)
 2. **Nếu tạo HTML độc lập**: Chỉ cần chèn thẻ script sau vào trong `<head>`:
    ```html
    <!-- Chèn theo đúng độ sâu thư mục -->
@@ -65,7 +65,7 @@ KetQua_TinHoc{Khoi}_Lop_{Lop}_Tiet_{Tiet}_Ngay_{YYYY}-{MM}-{DD}_{HH}h{MM}p{SS}s.
 
 Để phục vụ các tình huống giảng dạy thực tế đặc thù của Giáo viên (đảo bài Khối 4 lên Khối 5, Khối 3 cho Khối 4, ôn tập hoặc dạy bù liên khối):
 1. **Dropdown chọn lớp hỗ trợ 100% các lớp trong toàn trường:** Mọi bài giảng từ Khối 1 đến Khối 5 đều cho phép chọn bất kỳ lớp nào từ Khối 1 đến Khối 5 qua menu phân nhóm `<optgroup>` gọn gàng.
-2. **Nạp dữ liệu học sinh tập trung:** Tự động nạp danh sách học sinh (đủ 48 lớp, 2.020 HS) từ nguồn duy nhất `assets/data/students_all_2026_2027.js` (`{ hoTen, ten, ngaySinh, gioiTinh }`) và tự động phân biệt học sinh trùng họ tên `(1)`, `(2)`.
+2. **Nạp dữ liệu học sinh tập trung:** Tự động nạp danh sách học sinh (đủ 48 lớp Khối 1–5, sĩ số cập nhật linh hoạt theo dữ liệu năm học) từ nguồn duy nhất `assets/data/students_all_2026_2027.js` (`{ hoTen, ten, ngaySinh, gioiTinh }`) và tự động phân biệt học sinh trùng họ tên `(1)`, `(2)`.
 3. **Báo cáo CSV thích ứng linh hoạt:** Dù là bài giảng của khối nào, khi chọn lớp nào thì file CSV xuất ra sẽ ghi nhận chính xác Khối & Lớp thực tế đó.
 
 ---
@@ -151,8 +151,10 @@ Phòng máy tính tiểu học thường xuyên gặp sự cố cúp điện đ�
 
 ## 🖥️ Kiến Trúc Phòng Máy `TeamHub`, `Student Shell` & Phân Khu `arena/`
 
-* **Phòng máy 3 chế độ (`shared/js/team-hub.js`, `vao/index.html`, `backend-gas/TeamHub.gs` — Từ Tuần 14+):**
+* **Phòng máy 3 chế độ (`shared/js/team-hub.js`, `vao/index.html`, `backend-gas/TeamHub.gs` — Áp dụng 100% toàn repo tiết dạy):**
   * Chuyển từ 1 máy TV (`legacy`) sang mô hình phòng máy tổng quát cho **100% mọi dạng bài** (trắc nghiệm, ghép chuột, luyện gõ phím WPM/Telex, Visual Novel/tình huống, mini-game tương tác, và thực hành Office `.docx`/`.pptx` dùng `ooxml-core.js`):
     **Trình duyệt máy HS chấm cục bộ (`Local Grade`) → Tự động gửi JSON kết quả (`Auto-Sync`) về máy Giáo viên → Máy GV chiếu Bảng Live (`summaryMetric`) cho cả lớp quan sát → Chỉ máy GV rà soát Slide 6–7 (`shared/js/review-export.js`) & xuất CSV lên Drive.**
-  * **Cổng vào `vao/index.html` & Vỏ Học Sinh (`Student Shell`):** Học sinh vào trực tiếp qua `/vao/` (`role === 'team'`), bỏ qua màn Setup 3 vai trò và công cụ GV, hiển thị thanh trạng thái đỉnh ~48px, hỗ trợ sân khấu Full-focus hoặc 1 cột chia đôi màn hình (`500–600px`), tuyệt đối không lộ nút tải CSV dự phòng trước mặt học sinh.
-* **Phân khu Đấu Trường Toàn Trường (`arena/`):** Hoạt động độc lập hoàn toàn với hệ thống bài giảng `khoi-1` đến `khoi-5` và `games/`, tổng hợp Bảng vàng 2 tầng (High Score từng game + Sao Danh Vọng ⭐ toàn trường) theo từng năm học. Xem chi tiết tại [arena/README.md](./arena/README.md).
+  * **Cổng vào `vao/index.html` & Vỏ Học Sinh (`Student Shell`):** Học sinh vào trực tiếp qua `vao/index.html` (`role === 'team'`), bỏ qua màn Setup 3 vai trò và công cụ GV, hiển thị thanh trạng thái đỉnh ~48px, hỗ trợ sân khấu Full-focus hoặc 1 cột chia đôi màn hình (`500–600px`), tuyệt đối không lộ nút tải CSV dự phòng trước mặt học sinh.
+* **Phân khu Đấu Trường Toàn Trường (`arena/`) & Kho Mini-games Độc Lập (`games/`):**
+  * `arena/`: Độc lập hoàn toàn với `khoi-1..5` và `games/`, tổng hợp Bảng vàng 2 tầng theo từng năm học. Xem [arena/README.md](./arena/README.md).
+  * `games/`: Kho mini-game chia sẻ độc lập cho người dùng khác, tuyệt đối không làm ảnh hưởng tới bài giảng `khoi-1..5` và `arena/`. Xem [games/README.md](./games/README.md).

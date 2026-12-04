@@ -1,5 +1,5 @@
 /**
- * Dữ liệu học sinh toàn trường (Khối 1 - Khối 5, 48 lớp, 2.020 học sinh) - Niên khóa 2026-2027.
+ * Dữ liệu học sinh toàn trường (Khối 1 - Khối 5, 48 lớp, sĩ số cập nhật linh hoạt) - Niên khóa 2026-2027.
  * Nguồn dữ liệu học sinh duy nhất toàn hệ thống (dùng cho cả GitHub Pages và offline file:///).
  * Mỗi học sinh gồm: { hoTen, ten, ngaySinh, gioiTinh }.
  * Tên học sinh trùng trong cùng lớp đã được đánh số sẵn (1), (2) trực tiếp trong dữ liệu.

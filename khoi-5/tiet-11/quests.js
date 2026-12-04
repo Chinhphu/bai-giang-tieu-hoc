@@ -240,8 +240,8 @@ window.QUESTS_DATA = {
       {
         id: "t1-demon",
         teamId: 99,
-        teamName: "Tổ Quỷ 😈",
-        title: "⚠️ TICKET MA VƯƠNG: ĐỊNH DẠNG TỔNG HỢP",
+        teamName: "Phe Quỷ 😈",
+        title: "⚠️ TICKET PHE QUỶ: ĐỊNH DẠNG TỔNG HỢP",
         targetText: "Tiêu đề & Cả 2 Đề mục",
         reqText: "• <b>Tiêu đề:</b> 18pt, In đậm (B), Màu Đỏ (Red)<br>• <b>Cả 2 đề mục ('Nguyên liệu:' & 'Các bước thực hiện:'):</b> 14pt, In đậm (B), Màu Xanh dương (Blue)",
         timeLimit: 45,
@@ -513,10 +513,10 @@ window.QUESTS_DATA = {
       {
         id: "t2-demon",
         teamId: 99,
-        teamName: "Tổ Quỷ 😈",
-        title: "⚠️ TICKET MA VƯƠNG: BỐ CỤC SQUARE THẦN TỐC",
-        targetText: "Toàn bộ trang văn bản (Trên tệp của Tổ Quỷ)",
-        reqText: "• Mở tiếp tệp của <b>Tổ Quỷ</b> → Đổi bố cục ảnh sang <b>Square (Bao quanh)</b><br>• Giữ nguyên Tiêu đề (18pt, Đậm, Đỏ) và Đề mục 'Nguyên liệu:' (14pt, Đậm, Xanh dương)",
+        teamName: "Phe Quỷ 😈",
+        title: "⚠️ TICKET PHE QUỶ: BỐ CỤC SQUARE THẦN TỐC",
+        targetText: "Toàn bộ trang văn bản (Trên tệp của Phe Quỷ)",
+        reqText: "• Mở tiếp tệp của <b>Phe Quỷ</b> → Đổi bố cục ảnh sang <b>Square (Bao quanh)</b><br>• Giữ nguyên Tiêu đề (18pt, Đậm, Đỏ) và Đề mục 'Nguyên liệu:' (14pt, Đậm, Xanh dương)",
         timeLimit: 45,
         rules: [
           {
@@ -654,7 +654,7 @@ window.QUESTS_DATA = {
       {
         id: "sum-qdemon",
         teamId: 99,
-        forTeam: "Tổ Quỷ 😈",
+        forTeam: "Phe Quỷ 😈",
         question: "Bố trí hình ảnh kiểu Square mang lại lợi ích gì cho người đọc văn bản?",
         answer: "Giúp bài viết liền mạch, tiết kiệm diện tích trang và bố cục chuyên nghiệp, đẹp mắt hơn."
       }

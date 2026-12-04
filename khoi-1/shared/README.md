@@ -1,7 +1,7 @@
 # 🌟 BỘ THƯ VIỆN DÙNG CHUNG KHỐI 1 (LỚP 1)
 **Thư viện dùng chung cho các bài Tin học Lớp 1 (`tiet-01` đến `tiet-35`)**
 
-> Hiện chỉ các trang `tiet-01`, `tiet-05` và `tiet-08` có nội dung. Các trang còn lại đang để trống; không nhân bản nội dung bài mẫu sang những tiết này nếu chưa có nội dung chương trình.
+> Các trang chưa có nội dung chương trình được giữ trống; không nhân bản nội dung bài mẫu sang những tiết trống nếu chưa có nội dung bài học. Toàn bộ các tiết đã soạn đều áp dụng kiến trúc Phòng máy (`../../shared/js/team-hub.js`, `../../shared/js/review-export.js`) đồng bộ với phần còn lại của repo.
 
 ---
 

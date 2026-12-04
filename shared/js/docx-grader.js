@@ -1491,7 +1491,12 @@
         });
 
         const csvContent = '\uFEFF' + headerSection + '\r\n' + tableHeader + '\r\n' + rows.join('\r\n');
-        const fileName = `KetQua_DocxGrader_TinHoc5_Tiet_11_Ngay_${dateStr}_${timeStr}.csv`;
+        const lessonMatch = (typeof window !== 'undefined' && window.location && window.location.pathname)
+            ? window.location.pathname.match(/tiet-(\d{1,2})/i) : null;
+        const lessonNo = lessonMatch ? String(lessonMatch[1]).padStart(2, '0') : '00';
+        const fileName = (typeof window.buildExportFileName === 'function')
+            ? window.buildExportFileName({ grade: 5, classId: className || '5_1', lesson: lessonNo, prefix: 'KetQua_DocxGrader_TinHoc' })
+            : `KetQua_DocxGrader_TinHoc5_Tiet_${lessonNo}_Ngay_${dateStr}_${timeStr}.csv`;
 
         if (window.uploadCsvToDrive) {
             window.uploadCsvToDrive(csvContent, fileName);

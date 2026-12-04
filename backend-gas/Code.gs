@@ -19,7 +19,7 @@
  * 
  * 2. Tab 2: Tạo trang tính mới và đổi tên thành: "Leaderboard"
  *    - Tại ô A1 của tab "Leaderboard", dán công thức QUERY sau để tự động lấy điểm cao nhất của mỗi em:
- *      =QUERY(Raw_Scores!A:G, "SELECT B, C, D, E, MAX(F) WHERE B IS NOT NULL AND B != 'Họ và Tên' GROUP BY B, C, D, E ORDER BY MAX(F) DESC LABEL B 'Họ và Tên', C 'Lớp', D 'Khối', E 'Mã Game', MAX(F) 'Điểm Số'")
+ *      =QUERY(Raw_Scores!A:G, "SELECT B, C, D, E, MAX(F) WHERE B IS NOT NULL AND B != 'Họ và Tên' GROUP BY B, C, D, E ORDER BY E, MAX(F) DESC LABEL B 'Họ và Tên', C 'Lớp', D 'Khối', E 'Mã Game', MAX(F) 'Điểm Số'")
  * 
  * BƯỚC 3: XUẤT BẢN TAB LEADERBOARD RA ĐỊNH DẠNG CSV
  * 1. Trên Google Sheets, chọn menu: Tệp (File) -> Chia sẻ (Share) -> Xuất bản lên web (Publish to web).

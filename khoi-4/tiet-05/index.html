@@ -125,9 +125,23 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 </head>
 <body>
+    <div id="setup-screen" style="position:fixed;inset:0;z-index:99990;background:linear-gradient(135deg,#312e81,#0f766e);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
+        <div class="setup-card" style="background:#fff;border-radius:22px;padding:26px 28px;max-width:620px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.35);">
+            <div style="font-size:.82rem;font-weight:900;color:#4f46e5;margin-bottom:4px;">TIN HỌC KHỐI 4 • TIẾT 05</div>
+            <h1 style="margin:0 0 6px;font-size:1.55rem;color:#0f172a;">🌐 Bài 3: Thông Tin Trên Trang Web – Caro Trí Tuệ</h1>
+            <p style="margin:0 0 16px;color:#475569;font-size:.95rem;font-weight:700;">Nhận diện văn bản, hình ảnh, âm thanh, siêu liên kết qua bàn cờ Caro 7×7</p>
+            <div class="setup-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+                <label for="classSel" style="font-weight:800;color:#1e293b;">Lớp giảng dạy:</label>
+                <select id="classSel" style="padding:8px 12px;border:2px solid #cbd5e1;border-radius:10px;font-weight:800;min-width:160px;"></select>
+            </div>
+            <button type="button" class="btn-start-lesson" onclick="startLesson()" style="width:100%;margin-top:12px;padding:13px;border-radius:14px;border:0;background:#4f46e5;color:#fff;font-size:1.1rem;font-weight:900;cursor:pointer;">VÀO TIẾT HỌC 🚀</button>
+        </div>
+    </div>
     <!-- Cảnh báo Phạt -->
     <div id="customAlert" class="custom-alert">
         <span style="font-size: 2.5rem;">⚠</span>
@@ -270,7 +284,8 @@
                 <div id="teamsListWrapper"></div>
                 <div style="padding: 8px 10px; text-align: center; display: flex; flex-direction: column; gap: 6px;">
                     <button class="btn yellow" style="width: 100%; font-size: 0.8rem; padding: 6px 10px; border-radius: 6px;" onclick="initCaroGame()">🔄 Tạo bàn cờ mới</button>
-                    <button type="button" class="btn red" style="width: 100%; font-size: 0.8rem; padding: 6px 10px; border-radius: 6px; background:#fee2e2; color:#ef4444; border:1px solid #f87171; font-weight:800; cursor:pointer;" onclick="if(window.sessionManager)window.sessionManager.clear();" title="Xóa dữ liệu phiên để bắt đầu lớp mới">🗑️ Xóa phiên</button>
+                    <button type="button" class="btn" style="width: 100%; font-size: 0.8rem; padding: 6px 10px; border-radius: 6px; background:#2563eb; color:#fff;" onclick="openReviewOverlay()">📋 Chốt sổ &amp; CSV</button>
+                    <button type="button" class="btn red" style="width: 100%; font-size: 0.8rem; padding: 6px 10px; border-radius: 6px; background:#fee2e2; color:#ef4444; border:1px solid #f87171; font-weight:800; cursor:pointer;" onclick="if(window.sessionManager)window.sessionManager.clear();" title="Bắt đầu tiết dạy mới cho lớp tiếp theo">🔄 Dạy Lớp Mới</button>
                 </div>
             </aside>
         </div>
@@ -322,7 +337,24 @@
             showScreen('game');
         }
 
-        // --- 4. LÕI GAME CARO ---
+        // --- 4. LÕI GAME CARO + TEAMHUB & REVIEW-EXPORT ---
+        const LESSON_KEY = 'K4_T05';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k4_tiet_05_';
+        let currentClass = '4_1';
+        let students = [];
+        let activityLogs = [];
+        let caroTeams = [
+            { id: 1, name: 'ĐỘI 1', score: 1000 },
+            { id: 2, name: 'ĐỘI 2', score: 1000 },
+            { id: 3, name: 'ĐỘI 3', score: 1000 }
+        ];
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
         const teamSymbols = ['X', 'O', '✔'];
         let numTeams = 3;
         let activeTeam = 0;
@@ -332,6 +364,132 @@
         let selectedCellId = null;
         let currentQData = null;
         let isWaitingForNextTurn = false;
+
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+
+        function syncLiveSubmissions(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 1000,
+                teams: caroTeams.slice(),
+                students: students.slice(),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: activityLogs.slice()
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Caro Trí Tuệ – Thông tin trên trang Web (Live)',
+                defaultItemLabel: 'Ô Caro trí tuệ',
+                onNotify: (msg, type) => window.showToast && window.showToast(msg, type),
+                onAfterApply: () => {
+                    caroTeams = bridge.teams;
+                    students = bridge.students;
+                    activityLogs = bridge.logs;
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '4',
+                lessonNo: '05',
+                getState: () => ({
+                    classId: currentClass,
+                    startingScore: 1000,
+                    teams: caroTeams,
+                    students,
+                    logs: activityLogs,
+                    doneStudents: __hubState.doneStudents,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => { if (window.sessionManager) window.sessionManager.save({ boardState, activeTeam, caroTeams }); },
+                renderTeamsSidebar: () => {},
+                onNotify: (msg, type) => window.showToast && window.showToast(msg, type),
+                isTeamStationMode: isTeamStationMode,
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Phân biệt tốt các dạng thông tin trên trang web (văn bản, hình ảnh, âm thanh, siêu liên kết).';
+                    if (tt27 === 'H') return 'Hoàn thành các câu hỏi nhận biết thông tin trên trang web.';
+                    if (tt27 === 'C') return 'Cần rèn thêm cách nhận diện siêu liên kết và các dạng thông tin trên web.';
+                    return 'Tham gia học tập bài Thông tin trên trang Web.';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG CARO TRÍ TUỆ',
+                    logTitle: 'NHẬT KÝ CARO TRÍ TUỆ – THÔNG TIN TRÊN TRANG WEB (TIẾT 05)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.getElementById('classSel');
+            if (sel && typeof window.renderAllClassOptions === 'function') {
+                sel.innerHTML = window.renderAllClassOptions('4_1');
+                sel.value = '4_1';
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 3: Thông tin trên trang Web – Caro Trí Tuệ',
+                    storagePrefix: STORAGE_PREFIX
+                });
+            }
+        });
+
+        window.startLesson = async function () {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
+            const sel = document.getElementById('classSel');
+            currentClass = (sel && sel.value) || '4_1';
+            try {
+                if (typeof window.loadLessonStudents === 'function') {
+                    const loaded = await window.loadLessonStudents(currentClass, '../../assets/data/');
+                    if (Array.isArray(loaded) && loaded.length) students = loaded.map(s => s.displayName || s.name);
+                }
+            } catch (_) {}
+            if (!students.length && typeof window.getClassStudents === 'function') {
+                students = window.getClassStudents(currentClass, '4_1');
+            }
+            const setupEl = document.getElementById('setup-screen');
+            if (setupEl) setupEl.style.display = 'none';
+
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 3: Thông tin trên trang Web – Caro Trí Tuệ',
+                    classId: currentClass,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'quiz',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: ['#screen-0']
+                    },
+                    getStageItems: () => activityLogs.map((l, idx) => ({
+                        id: `caro_${idx + 1}`,
+                        label: l.content,
+                        done: true,
+                        pass: l.tt27 === 'T',
+                        score: l.deltaScore,
+                        student: l.studentName
+                    })),
+                    getTotalScore: () => Math.max(0, ((caroTeams[0] && caroTeams[0].score) || 1000) - 1000),
+                    getSummaryMetric: () => `${activityLogs.filter(l => l.tt27 === 'T').length} ô đúng · ${Math.max(0, ((caroTeams[0] && caroTeams[0].score) || 1000) - 1000)} điểm`,
+                    onApplySubmissions: (items) => syncLiveSubmissions(items, { silent: false }),
+                    onLiveUpdated: (items) => syncLiveSubmissions(items, { silent: true })
+                });
+            }
+            if (isTeamStationMode()) {
+                openGameScreen(1);
+                openGameScreen(2);
+                openGameScreen(3);
+            }
+        };
 
         function setupTeams() {
             numTeams = parseInt(document.getElementById('teamCountSel').value);
@@ -513,6 +671,24 @@
                 qArea.style.background = '#eafaf1';
                 qArea.style.borderColor = 'var(--green)';
 
+                const curTeam = caroTeams[activeTeam] || caroTeams[0];
+                if (curTeam) curTeam.score += 100;
+                const profile = (window.TeamHub && window.TeamHub.getStationProfile) ? window.TeamHub.getStationProfile() : { members: [], stationName: '' };
+                activityLogs.push({
+                    time: new Date().toLocaleTimeString('vi-VN'),
+                    stage: 'Caro Trí Tuệ',
+                    teamName: isTeamStationMode() ? (profile.stationName || (curTeam && curTeam.name) || 'ĐỘI 1') : ((curTeam && curTeam.name) || `ĐỘI ${activeTeam + 1}`),
+                    studentName: (profile.members && profile.members[0]) || `Đại diện Đội ${activeTeam + 1}`,
+                    content: (currentQData && currentQData.q) || 'Câu hỏi Caro',
+                    result: 'Đúng (+100đ)',
+                    deltaScore: 100,
+                    tt27: 'T'
+                });
+                if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                    window.TeamHub.refreshProgress();
+                    window.TeamHub.scheduleAutoSync();
+                }
+
                 // Chiếm ô ngay lập tức
                 claimCell(activeTeam);
                 
@@ -615,6 +791,16 @@
                         cellEl.disabled = false;
                     }, 1000); 
 
+                    const curTeam = caroTeams[teamIdx];
+                    if (curTeam) {
+                        curTeam.score = Math.max(0, curTeam.score - 50);
+                        if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                            window.TeamHub.recordManualOffset(__hubState, curTeam.name, -50);
+                        }
+                    }
+                    if (typeof window.announcePointDeduction === 'function') {
+                        window.announcePointDeduction(tName, 1, 'ô cờ');
+                    }
                     showAlert(`🚨 ${tName} mất trật tự! Đã bị xóa 1 ô.`);
                 }, 600);
             } else {

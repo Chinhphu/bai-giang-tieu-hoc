@@ -37,7 +37,7 @@ khoi-4/
    - `window.getClassStudents(classId, '4_1')` & `../../assets/data/students_all_2026_2027.js`.
 3. **Bộ Sinh & Chấm Tệp Office Offline (`../../shared/js/ooxml-core.js` + `../../shared/js/pptx-grader.js`):**
    - Nạp `ooxml-core.js` trước `pptx-grader.js` để dùng chung lõi ZIP/Color/XML/Dropzone (tránh lặp code với `docx-grader.js`).
-4. **Phòng máy `TeamHub` & Rà soát Slide 6–7 (Từ Tuần 14+):**
+4. **Phòng máy `TeamHub` & Rà soát Slide 6–7 (100% tiết dạy):**
    - Nạp `../../shared/js/team-hub.js` và `../../shared/js/review-export.js` để hỗ trợ chế độ máy HS tự chấm cục bộ (`Local Grade → Auto-Sync`), chiếu Bảng Live trên máy GV và rà soát TT27/SMAS ở Slide 6–7.
 
 ---
@@ -133,7 +133,8 @@ Khi tạo tiết học mới cho Khối 4 (ví dụ: `khoi-4/tiet-12/index.html`
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
-    <!-- Từ Tuần 14+: nạp thêm ../../shared/js/team-hub.js và ../../shared/js/review-export.js -->
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 
     <!-- QUESTS DATA OFFLINE-FIRST -->
     <script src="quests.js"></script>

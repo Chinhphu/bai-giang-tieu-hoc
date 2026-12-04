@@ -687,6 +687,8 @@
   </style>
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 </head>
 <body>
   <div class="app-container">
@@ -1040,9 +1042,14 @@
         <span style="font-size:14px; font-weight:800; color:#64748B;">
           💡 Thầy/Cô có thể bấm vào nút tick hoặc ngôi sao để chỉnh sửa trạng thái thủ công của học sinh.
         </span>
-        <button class="k1-btn k1-btn-mint k1-btn-sm" type="button" onclick="SettingsManager.exportExcel()">
-          📥 Xuất CSV SMAS
-        </button>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="k1-btn k1-btn-sky k1-btn-sm" type="button" onclick="SettingsManager.close(); if(window.openReviewOverlay)window.openReviewOverlay();">
+            📋 Rà soát TT27 & SMAS
+          </button>
+          <button class="k1-btn k1-btn-mint k1-btn-sm" type="button" onclick="SettingsManager.exportExcel()">
+            📥 Xuất CSV SMAS
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1103,23 +1110,7 @@
           }
         }
 
-        // Tải danh sách học sinh từ file JSON chung của trường
-        let loadedNames = null;
-        try {
-          const paths = ['../../assets/data/students_1_2026_2027.json', '../assets/data/students_1_2026_2027.json'];
-          for (const p of paths) {
-            const res = await fetch(p);
-            if (res.ok) {
-              const data = await res.json();
-              if (data && data[cls]) {
-                loadedNames = data[cls].map(item => typeof item === 'string' ? item : (item.name || item.hoTen));
-                break;
-              }
-            }
-          }
-        } catch (_) {}
-
-        const namesSource = (loadedNames && loadedNames.length > 0) ? loadedNames : (typeof window.getClassStudents === 'function' ? window.getClassStudents(cls, '1_6') : []);
+        const namesSource = (typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClass, '1_6') : []);
         students = namesSource.map((name, idx) => ({
           id: idx + 1,
           code: `HS1_${String(idx + 1).padStart(2, '0')}`,
@@ -1142,6 +1133,10 @@
             activeStudent,
             nextStudent
           }));
+          if (typeof isTeamStationMode === 'function' && isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+            window.TeamHub.refreshProgress();
+            window.TeamHub.scheduleAutoSync();
+          }
         } catch (error) {
           console.error('Không thể lưu dữ liệu học sinh của Tiết 8.', error);
           Khoi1Components.showToast('Không lưu được dữ liệu trên thiết bị này.', true);
@@ -2351,13 +2346,145 @@
       return { open, close, setFilter, onClassChange, renderList, resetRound, clearSavedData, exportExcel };
     })();
 
+    const LESSON_KEY = 'K1_T08';
+    const STORAGE_PREFIX = 'bgtieu_hoc_k1_tiet_08_';
+    const __hubState = {
+      studentOverrides: {},
+      manualOffsetByStation: {},
+      appliedLiveByClient: {},
+      studentTeamMap: {},
+      doneStudents: [],
+      logs: []
+    };
+    function isTeamStationMode() {
+      return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+    }
+    function syncK1T08Live(items, opts) {
+      if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+      const stus = StudentStore.getStudents();
+      const totalSc = stus.reduce((s, x) => s + (x.score || 0), 0);
+      const bridge = {
+        startingScore: 0,
+        teams: [{ id: 1, name: 'Cả lớp', score: totalSc }],
+        students: stus.map(s => s.name),
+        doneStudents: __hubState.doneStudents,
+        studentTeamMap: __hubState.studentTeamMap,
+        manualOffsetByStation: __hubState.manualOffsetByStation,
+        appliedLiveByClient: __hubState.appliedLiveByClient,
+        logs: __hubState.logs
+      };
+      window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+        stageLabel: 'Bảng chữ cái cùng máy tính (Live)',
+        defaultItemLabel: 'Hái táo & Xếp toa tàu chữ cái',
+        onNotify: (msg, type) => Khoi1Components.showToast(msg, type === 'err'),
+        onAfterApply: () => { __hubState.logs = bridge.logs; }
+      }, opts || {}));
+    }
+    function recordK1T08Penalty(delta) {
+      if (delta && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+        window.TeamHub.recordManualOffset(__hubState, 'Cả lớp', delta);
+      }
+      if (delta < 0 && typeof window.announcePointDeduction === 'function') {
+        window.announcePointDeduction('Cả lớp', Math.abs(delta), 'điểm');
+      }
+    }
+    const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+      ? window.ReviewExport.mountReviewOverlay({
+          grade: '1',
+          lessonNo: '08',
+          getState: () => {
+            const stus = StudentStore.getStudents();
+            const doneList = stus.filter(s => s.status === 'done');
+            const totalSc = stus.reduce((s, x) => s + (x.score || 0), 0);
+            return {
+              classId: StudentStore.getCurrentClass(),
+              teams: [{ id: 1, name: 'Vui học Bảng chữ cái', score: totalSc }],
+              students: stus.map(s => s.name),
+              doneStudents: Array.from(new Set([...doneList.map(s => s.name), ...__hubState.doneStudents])),
+              logs: doneList.map(s => ({
+                team: 'Cả lớp',
+                student: s.name,
+                action: 'Hái táo & Xếp toa tàu',
+                result: `Hoàn thành (${s.score || 0}đ)`,
+                delta: s.score || 10
+              })).concat(__hubState.logs),
+              studentTeamMap: __hubState.studentTeamMap,
+              studentOverrides: __hubState.studentOverrides
+            };
+          },
+          onSave: () => {},
+          onToast: (msg, type) => Khoi1Components.showToast(msg, type === 'err'),
+          onCustomExport: () => SettingsManager.exportExcel()
+        })
+      : null;
+
+    window.startK1T08Lesson = async function () {
+      const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+        ? window.TeamHub.readSetupProfile({ classSelectId: 'setupClassSel' })
+        : null;
+      const sel = document.getElementById('setupClassSel');
+      const chosen = (profile && profile.classId) || (sel ? sel.value : '1_6');
+      if (chosen !== StudentStore.getCurrentClass()) {
+        await StudentStore.init(chosen);
+      }
+      const sc = document.getElementById('setup-screen');
+      if (sc) sc.style.display = 'none';
+      if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+        window.TeamHub.initRuntime({
+          lessonKey: LESSON_KEY,
+          lessonTitle: 'Tin học 1 · Bài 7: Vui học bảng chữ cái',
+          classId: StudentStore.getCurrentClass(),
+          storagePrefix: STORAGE_PREFIX,
+          activityType: 'game',
+          studentShell: {
+            layout: 'full-focus',
+            hideSelectors: []
+          },
+          getStageItems: () => StudentStore.getStudents().filter(s => s.status === 'done').map((s, idx) => ({
+            id: `stu_${idx + 1}`,
+            label: 'Hái táo & Xếp toa tàu',
+            done: true,
+            pass: true,
+            score: s.score || 10,
+            student: s.name
+          })),
+          getTotalScore: () => StudentStore.getStudents().reduce((sum, s) => sum + (s.score || 0), 0),
+          getSummaryMetric: () => `${StudentStore.getStudents().filter(s => s.status === 'done').length} HS hoàn thành`,
+          onApplySubmissions: (items) => syncK1T08Live(items, { silent: false }),
+          onLiveUpdated: (items) => syncK1T08Live(items, { silent: true })
+        });
+      }
+    };
+
     /* KHỞI ĐỘNG HỆ THỐNG KHI TẢI TRANG */
     window.addEventListener('DOMContentLoaded', async () => {
       await StudentStore.init('1_6');
       AppleGame.init();
       TrainGame.render();
       AppManager.renderSummaryBoard();
+      const sel = document.getElementById('setupClassSel');
+      if (sel && typeof window.renderAllClassOptions === 'function') {
+        sel.innerHTML = window.renderAllClassOptions('1_6');
+      }
+      if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+        window.TeamHub.mountSetup({
+          lessonKey: LESSON_KEY,
+          classSelectId: 'setupClassSel'
+        });
+      }
     });
   </script>
+  <div id="setup-screen" style="position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,0.88);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="setup-card" style="background:#ffffff;color:#0f172a;border-radius:20px;padding:24px 28px;max-width:520px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">
+      <div style="font-size:2.4rem;">🔤🍎</div>
+      <h2 style="margin:6px 0 8px;color:#1e3a8a;font-size:1.5rem;">BÀI 7: VUI HỌC BẢNG CHỮ CÁI</h2>
+      <p style="color:#475569;font-weight:700;margin:0 0 14px;">Hái táo & Xếp toa tàu chữ cái · Tin học 1 (Tiết 08)</p>
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+        <label for="setupClassSel" style="font-weight:800;">Lớp học:</label>
+        <select id="setupClassSel" style="padding:8px 14px;border-radius:10px;border:2px solid #cbd5e1;font-weight:800;"></select>
+      </div>
+      <button type="button" class="btn-start-lesson" onclick="startK1T08Lesson()" style="width:100%;padding:12px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:1.1rem;font-weight:900;border:none;cursor:pointer;margin-top:8px;">▶ VÀO TIẾT HỌC</button>
+    </div>
+  </div>
 </body>
 </html>

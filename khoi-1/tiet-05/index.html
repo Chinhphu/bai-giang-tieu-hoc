@@ -287,6 +287,8 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 </head>
 <body>
 
@@ -300,9 +302,12 @@
     <!-- SLIDE MỞ ĐẦU -->
     <div id="intro-slide" class="intro-slide">
         <div class="intro-content">
-            <div id="intro-date" class="intro-date nb-date" id="current-date-line"></div>
+            <div id="intro-date" class="intro-date nb-date"></div>
             <div class="intro-subject">Tin học</div>
             <div class="intro-title">BÀI 5:<br>THAO TÁC NHÁY ĐÚP CHUỘT</div>
+            <div id="setup-screen" style="margin:0 auto 14px; max-width:520px; width:100%;">
+                <div class="setup-card" style="padding:0; background:transparent; box-shadow:none; border:none;"></div>
+            </div>
             <button class="btn-enter" type="button" onclick="enterGame()">Tham Gia Vòng Quay 🎁</button>
         </div>
     </div>
@@ -350,6 +355,7 @@
             <div class="stats-board" style="display: none;" id="stats-board">
                 <span class="stat-badge">🏆 Điểm Lớp: <span id="score">0</span></span>
                 <span class="stat-badge">🎯 Còn: <span id="counter">0</span> bạn</span>
+                <button type="button" class="btn-start" style="background:#0284c7; padding:6px 12px; font-size:16px;" onclick="if(window.openReviewOverlay)window.openReviewOverlay();" title="Rà soát TT27 & Xuất CSV">📋 Rà soát & CSV</button>
             </div>
         </div>
 
@@ -378,15 +384,109 @@
     </div>
 
     <script>
+        const LESSON_KEY = 'K1_T05';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k1_tiet_05_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: [],
+            logs: []
+        };
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+        function syncK1T05Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 0,
+                teams: [{ id: 1, name: 'Cả lớp', score: score }],
+                students: currentClassList,
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: __hubState.logs
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Trạm Gacha Nháy Đúp (Live)',
+                defaultItemLabel: 'Mở hộp Gacha bằng nháy đúp',
+                onNotify: (msg, type) => window.showToast && window.showToast(msg, type),
+                onAfterApply: () => { __hubState.logs = bridge.logs; }
+            }, opts || {}));
+        }
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '1',
+                lessonNo: '05',
+                getState: () => ({
+                    classId: (document.getElementById('class-select') && document.getElementById('class-select').value) || '1_6',
+                    teams: [{ id: 1, name: 'Trạm Gacha Nháy Đúp', score: score }],
+                    students: currentClassList.length ? currentClassList : (typeof window.getClassStudents === 'function' ? window.getClassStudents('1_6') : []),
+                    doneStudents: Array.from(new Set([...playedStudents, ...__hubState.doneStudents])),
+                    logs: playedStudents.map(nm => ({
+                        team: 'Cả lớp',
+                        student: nm,
+                        action: 'Nháy đúp mở rương Gacha',
+                        result: 'Hoàn thành',
+                        delta: 50
+                    })).concat(__hubState.logs),
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides
+                }),
+                onSave: () => {},
+                onToast: (msg, type) => window.showToast && window.showToast(msg, type)
+            })
+            : null;
+
         window.onload = function() {
             const today = new Date();
             const days = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
             document.getElementById("intro-date").innerText = `${days[today.getDay()]}, ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    classSelectId: 'class-select'
+                });
+            }
         };
 
         function enterGame() {
+            const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+                ? window.TeamHub.readSetupProfile({ classSelectId: 'class-select' })
+                : null;
+            if (profile && profile.classId) {
+                const cs = document.getElementById('class-select');
+                if (cs) cs.value = profile.classId;
+            }
             document.getElementById("intro-slide").style.display = "none";
             document.getElementById("app-container").style.display = "flex";
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 1 · Bài 5: Trạm Gacha Nháy Đúp',
+                    classId: (document.getElementById('class-select') && document.getElementById('class-select').value) || '1_6',
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'game',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: ['#intro-slide']
+                    },
+                    getStageItems: () => playedStudents.map((nm, idx) => ({
+                        id: `box_${idx + 1}`,
+                        label: 'Nháy đúp mở quà',
+                        done: true,
+                        pass: true,
+                        score: 50,
+                        student: nm
+                    })),
+                    getTotalScore: () => score,
+                    getSummaryMetric: () => `${playedStudents.length} HS · ${score}đ`,
+                    onApplySubmissions: (items) => syncK1T05Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK1T05Live(items, { silent: true })
+                });
+            }
         }
 
         // TẠO ÂM THANH "BUZZER" (Tiếng Bíp Bíp cảnh báo sai)
@@ -435,10 +535,9 @@
         const errorMsg = document.getElementById("error-msg");
         const banNotification = document.getElementById("ban-notification");
 
-        fetch('../../assets/data/students_1_2026_2027.json')
-            .then(response => response.json())
-            .then(data => { classLists = data; })
-            .catch(error => { console.error("Lỗi tải JSON:", error); });
+        classLists = (typeof window.getStudentNamesMap === 'function')
+            ? window.getStudentNamesMap()
+            : (window.SCHOOL_STUDENTS_2026_2027 || {});
 
         function shuffleArray(array) {
             for (let i = array.length - 1; i > 0; i--) {
@@ -649,6 +748,10 @@
             
             score += reward.pts;
             document.getElementById("score").innerText = score;
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
+            }
 
             clearTimeout(turnTimer);
             turnTimer = setTimeout(() => {
@@ -690,6 +793,12 @@
             if (!bannedStudents.includes(studentName)) bannedStudents.push(studentName);
             const idx = remainingStudents.indexOf(studentName);
             if (idx > -1) remainingStudents.splice(idx, 1);
+            if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, 'Cả lớp', -10);
+            }
+            if (typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(studentName, 1, 'lượt chơi');
+            }
             
             // 1. Phát âm thanh
             playBanSound();

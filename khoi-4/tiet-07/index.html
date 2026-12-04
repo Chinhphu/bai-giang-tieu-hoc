@@ -925,6 +925,8 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <script src="quests.js"></script>
 </head>
 
@@ -1280,7 +1282,8 @@
 
     <!-- MÀN HÌNH KHỞI ĐẦU -->
     <div class="start-screen" id="startScreen">
-        <div class="start-box">
+        <div id="setup-screen" style="display:contents;">
+        <div class="start-box setup-card">
             <div style="font-size:3.8rem;">💣</div>
             <h1 style="margin:4px 0; font-size:2.4rem; color:#1e3a8a;">ĐẤU TRƯỜNG GỠ BOM TỪ KHOÁ</h1>
             <p style="color:#475569; font-weight:700;">Bài 4: Tìm kiếm thông tin trên Internet · Tin học 4 (Thời lượng:
@@ -1316,7 +1319,8 @@
                 id="startWireCalcText">
                 👉 4 tổ × 2 dây = 8 dây cần cắt mỗi quả bom
             </div>
-            <button class="btn success huge" onclick="confirmStart()">▶ Bắt đầu đếm ngược 35 phút</button>
+            <button class="btn success huge btn-start-lesson" onclick="confirmStart()">▶ Bắt đầu đếm ngược 35 phút</button>
+        </div>
         </div>
     </div>
 
@@ -2114,6 +2118,12 @@
             if (!team) return;
             const pen = team.score > SCORE_FLOOR ? Math.max(1, Math.ceil(team.score * NOISE_PERCENT / 100)) : 0;
             const lost = applyScore(team, -pen);
+            if (lost < 0 && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, team.n, lost);
+            }
+            if (lost < 0 && typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(team.n, -lost, 'điểm');
+            }
             renderTeams();
             toast(lost < 0 ? `🔊 ${team.n} mất trật tự: Trừ ${-lost} điểm (−${NOISE_PERCENT}%)!` : `🔊 ${team.n} đang ở điểm sàn!`, 'bad');
         }
@@ -2122,7 +2132,10 @@
             if (ev) ev.stopPropagation();
             const team = TEAMS[i];
             if (!team) return;
-            applyScore(team, 20);
+            const gained = applyScore(team, 20);
+            if (gained > 0 && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, team.n, gained);
+            }
             renderTeams();
             toast(`🌟 Thưởng nóng ${team.n} +20 điểm!`, 'ok');
         }
@@ -2216,14 +2229,16 @@
 
         async function loadClassData(classId) {
             currentClassID = classId;
-            let studentNames;
+            let studentNames = [];
             try {
-                const res = await fetch('../../assets/data/students_4_2026_2027.json');
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const data = await res.json();
-                studentNames = Array.isArray(data[classId]) ? data[classId] : FALLBACK_STUDENTS["4_1"];
-            } catch (err) {
-                studentNames = FALLBACK_STUDENTS[classId] || FALLBACK_STUDENTS["4_1"];
+                if (typeof window.loadLessonStudents === 'function') {
+                    const loaded = await window.loadLessonStudents(classId, '../../assets/data/');
+                    if (Array.isArray(loaded) && loaded.length) studentNames = loaded.map(s => s.displayName || s.name);
+                }
+            } catch (err) { }
+            if (!studentNames.length) {
+                studentNames = (typeof window.getClassStudents === 'function' ? window.getClassStudents(classId, '4_1') : null)
+                    || FALLBACK_STUDENTS[classId] || FALLBACK_STUDENTS["4_1"];
             }
 
             classStudents = studentNames.map((name, i) => ({
@@ -2306,9 +2321,17 @@
                 result: result,
                 goal: curQ ? curQ.goal : ''
             });
+            if (window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team') {
+                if (typeof window.TeamHub.refreshProgress === 'function') window.TeamHub.refreshProgress();
+                if (typeof window.TeamHub.scheduleAutoSync === 'function') window.TeamHub.scheduleAutoSync();
+            }
         }
 
         function exportCSV() {
+            if (__reviewCtrl && typeof __reviewCtrl.openReviewOverlay === 'function') {
+                __reviewCtrl.openReviewOverlay();
+                return;
+            }
             let csv = "\uFEFFSTT,Mã học sinh,Họ tên,Tổ,Số lượt ĐÚNG,Số lượt NỔ BOM,Chi tiết thao tác\n";
             const stats = new Map();
 
@@ -2397,7 +2420,91 @@
             if (el) el.textContent = `👉 ${startTeams} tổ × ${startWiresPerTeam} dây = ${total} dây cần cắt mỗi quả bom`;
         }
 
+        const LESSON_KEY = 'K4_T07';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k4_tiet_07_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+
+        function syncK4T07Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: START_SCORE,
+                teams: TEAMS.map((t, i) => ({ id: i, name: t.n, score: t.score })),
+                students: classStudents.map(s => s.displayName || s.name),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: gameLog.map(l => ({
+                    time: l.time, stage: 'Đấu Trường Gỡ Bom', teamName: l.team, studentName: l.student,
+                    content: l.action, result: l.result, deltaScore: l.result === 'ĐÚNG' ? CUT_RIGHT_POINTS : -BOOM_PENALTY,
+                    tt27: l.result === 'ĐÚNG' ? 'T' : 'H', liveTag: l.liveTag
+                }))
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Đấu Trường Gỡ Bom Từ Khoá (Live)',
+                defaultItemLabel: 'Cắt dây từ khoá',
+                onNotify: (msg, type) => toast(msg, type === 'bad' ? 'bad' : 'ok'),
+                onAfterApply: () => {
+                    TEAMS = bridge.teams.map((t, i) => ({
+                        id: i, n: t.name, color: TEAM_COLORS[i % TEAM_COLORS.length], score: t.score
+                    }));
+                    const nonLive = gameLog.filter(l => !l.liveTag);
+                    const liveOnly = bridge.logs.filter(l => l.liveTag).map(l => ({
+                        time: l.time, classID: currentClassID, student: l.studentName,
+                        team: l.teamName, action: l.content, result: l.tt27 === 'T' ? 'ĐÚNG' : 'NỔ BOM', liveTag: l.liveTag
+                    }));
+                    gameLog = nonLive.concat(liveOnly);
+                    renderTeams();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '4',
+                lessonNo: '07',
+                getState: () => ({
+                    classId: currentClassID,
+                    startingScore: START_SCORE,
+                    teams: TEAMS.map((t, i) => ({ id: i, name: t.n, score: t.score })),
+                    students: classStudents.map(s => s.displayName || s.name),
+                    logs: gameLog.map(l => ({
+                        time: l.time, stage: 'Đấu Trường Gỡ Bom', teamName: l.team, studentName: l.student,
+                        content: l.action, result: l.result, deltaScore: l.result === 'ĐÚNG' ? CUT_RIGHT_POINTS : -BOOM_PENALTY,
+                        tt27: l.result === 'ĐÚNG' ? 'T' : 'H'
+                    })),
+                    doneStudents: __hubState.doneStudents,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => {},
+                renderTeamsSidebar: () => renderTeams(),
+                onNotify: (msg, type) => toast(msg, type === 'bad' ? 'bad' : 'ok'),
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Chọn từ khoá tìm kiếm ngắn gọn, chính xác để tìm thông tin trên Internet.';
+                    if (tt27 === 'H') return 'Hoàn thành nhiệm vụ gỡ bom chọn từ khoá tìm kiếm theo hướng dẫn.';
+                    if (tt27 === 'C') return 'Cần rèn thêm cách rút gọn từ khoá khi tìm kiếm trên Internet.';
+                    return 'Tham gia học tập bài Tìm kiếm thông tin trên Internet (Tiết 1).';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG ĐẤU TRƯỜNG GỠ BOM',
+                    logTitle: 'NHẬT KÝ GỠ BOM TỪ KHOÁ (TIẾT 07)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            })
+            : null;
+
         function confirmStart() {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
             const scInput = $('#startScoreInput');
             if (scInput) {
                 const s = parseInt(scInput.value, 10);
@@ -2411,12 +2518,48 @@
             if (startClass !== currentClassID) changeClass(startClass);
             $('#startScreen').classList.add('hidden');
             startLessonClock();
+
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 4 (Tiết 1): Đấu Trường Gỡ Bom Từ Khoá',
+                    classId: currentClassID,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'quiz',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: ['#slide-intro', '#slide-note-1', '#slide-note-2', '#slide-note-3', '#slide-final']
+                    },
+                    getStageItems: () => gameLog.map((l, idx) => ({
+                        id: `wire_${idx + 1}`,
+                        label: l.action,
+                        done: true,
+                        pass: l.result === 'ĐÚNG',
+                        score: l.result === 'ĐÚNG' ? CUT_RIGHT_POINTS : 0,
+                        student: l.student
+                    })),
+                    getTotalScore: () => Math.max(0, ((TEAMS[0] && TEAMS[0].score) || START_SCORE) - START_SCORE),
+                    getSummaryMetric: () => `${gameLog.filter(l => l.result === 'ĐÚNG').length} dây đúng · ${Math.max(0, ((TEAMS[0] && TEAMS[0].score) || START_SCORE) - START_SCORE)}đ`,
+                    onApplySubmissions: (items) => syncK4T07Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK4T07Live(items, { silent: true })
+                });
+            }
+            if (window.TeamHub && window.TeamHub.getRole && window.TeamHub.getRole() === 'team') {
+                showSlide(2);
+            }
         }
 
         window.addEventListener('DOMContentLoaded', async () => {
             const now = new Date();
             const weekdays = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
             $('#lessonDate').textContent = `${weekdays[now.getDay()]}, ngày ${now.getDate()} tháng ${now.getMonth() + 1} năm ${now.getFullYear()}`;
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 4 (Tiết 1): Đấu Trường Gỡ Bom Từ Khoá',
+                    storagePrefix: STORAGE_PREFIX
+                });
+            }
             initTeams();
             updateWiresInfo();
             renderGameSearchQuest();

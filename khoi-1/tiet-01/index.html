@@ -13,6 +13,8 @@
   <script src="../shared/components.js"></script>
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 </head>
 <body>
   <div class="k1-layout">
@@ -30,6 +32,9 @@
         <div class="k1-stage-tools">
           <button class="k1-btn k1-btn-yellow k1-btn-sm" type="button" onclick="Khoi1Audio.startBGM()">
             🎵 Nhạc nền
+          </button>
+          <button class="k1-btn k1-btn-blue k1-btn-sm" type="button" onclick="if(window.openReviewOverlay)window.openReviewOverlay();" title="Rà soát TT27 & Xuất CSV">
+            📋 Rà soát & CSV
           </button>
           <button class="k1-btn k1-btn-white k1-btn-sm" type="button" onclick="Khoi1Audio.toggleMute()">
             🔊 Bật/Tắt âm
@@ -118,6 +123,65 @@
   </div>
 
   <script>
+    const LESSON_KEY = 'K1_T01';
+    const STORAGE_PREFIX = 'bgtieu_hoc_k1_tiet_01_';
+    let currentClassId = '1_6';
+    const __hubState = {
+      studentOverrides: {},
+      manualOffsetByStation: {},
+      appliedLiveByClient: {},
+      studentTeamMap: {},
+      doneStudents: [],
+      logs: []
+    };
+    function isTeamStationMode() {
+      return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+    }
+    function syncK1T01Live(items, opts) {
+      if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+      const bridge = {
+        startingScore: 0,
+        teams: [{ id: 1, name: 'Cả lớp', score: harvestedApples * 10 }],
+        students: (typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '1_6') : []),
+        doneStudents: __hubState.doneStudents,
+        studentTeamMap: __hubState.studentTeamMap,
+        manualOffsetByStation: __hubState.manualOffsetByStation,
+        appliedLiveByClient: __hubState.appliedLiveByClient,
+        logs: __hubState.logs
+      };
+      window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+        stageLabel: 'Thu hoạch Táo (Live)',
+        defaultItemLabel: 'Luyện nhấp chuột trái',
+        onNotify: (msg, type) => window.showToast && window.showToast(msg, type),
+        onAfterApply: () => { __hubState.logs = bridge.logs; }
+      }, opts || {}));
+    }
+    function recordK1T01Penalty(delta) {
+      if (delta && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+        window.TeamHub.recordManualOffset(__hubState, 'Cả lớp', delta);
+      }
+      if (delta < 0 && typeof window.announcePointDeduction === 'function') {
+        window.announcePointDeduction('Cả lớp', Math.abs(delta), 'điểm');
+      }
+    }
+    const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+      ? window.ReviewExport.mountReviewOverlay({
+          grade: '1',
+          lessonNo: '01',
+          getState: () => ({
+            classId: currentClassId,
+            teams: [{ id: 1, name: 'Thu hoạch Táo', score: harvestedApples * 10 }],
+            students: (typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '1_6') : []),
+            doneStudents: __hubState.doneStudents,
+            logs: __hubState.logs,
+            studentTeamMap: __hubState.studentTeamMap,
+            studentOverrides: __hubState.studentOverrides
+          }),
+          onSave: () => {},
+          onToast: (msg, type) => window.showToast && window.showToast(msg, type)
+        })
+      : null;
+
     // Logic Minigame Hái Táo Cho Lớp 1
     let harvestedApples = 0;
     function spawnApples() {
@@ -141,6 +205,10 @@
           document.getElementById('apple-score').textContent = `⭐ Táo thu được: ${harvestedApples} quả`;
           Khoi1Audio.playVictoryFanfare();
           Khoi1Confetti.fire();
+          if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+            window.TeamHub.refreshProgress();
+            window.TeamHub.scheduleAutoSync();
+          }
           this.style.transform = 'scale(1.4)';
           this.style.opacity = '0';
           setTimeout(() => {
@@ -153,7 +221,66 @@
         orchard.appendChild(apple);
       }
     }
-    document.addEventListener('DOMContentLoaded', spawnApples);
+
+    window.startK1T01Lesson = function () {
+      const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+        ? window.TeamHub.readSetupProfile({ classSelectId: 'setupClassSel' })
+        : null;
+      const sel = document.getElementById('setupClassSel');
+      currentClassId = (profile && profile.classId) || (sel ? sel.value : '1_6');
+      const sc = document.getElementById('setup-screen');
+      if (sc) sc.style.display = 'none';
+      if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+        window.TeamHub.initRuntime({
+          lessonKey: LESSON_KEY,
+          lessonTitle: 'Tin học 1 · Tiết 01: Làm quen với Chuột máy tính',
+          classId: currentClassId,
+          storagePrefix: STORAGE_PREFIX,
+          activityType: 'game',
+          studentShell: {
+            layout: 'full-focus',
+            hideSelectors: []
+          },
+          getStageItems: () => [{
+            id: 'harvest_apples',
+            label: `Thu hoạch ${harvestedApples} quả táo`,
+            done: harvestedApples > 0,
+            pass: harvestedApples > 0,
+            score: harvestedApples * 10
+          }],
+          getTotalScore: () => harvestedApples * 10,
+          getSummaryMetric: () => `${harvestedApples} quả táo`,
+          onApplySubmissions: (items) => syncK1T01Live(items, { silent: false }),
+          onLiveUpdated: (items) => syncK1T01Live(items, { silent: true })
+        });
+      }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      spawnApples();
+      const sel = document.getElementById('setupClassSel');
+      if (sel && typeof window.renderAllClassOptions === 'function') {
+        sel.innerHTML = window.renderAllClassOptions('1_6');
+      }
+      if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+        window.TeamHub.mountSetup({
+          lessonKey: LESSON_KEY,
+          classSelectId: 'setupClassSel'
+        });
+      }
+    });
   </script>
+  <div id="setup-screen" style="position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,0.88);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="setup-card" style="background:#ffffff;color:#0f172a;border-radius:20px;padding:24px 28px;max-width:520px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">
+      <div style="font-size:2.4rem;">🖱️🍎</div>
+      <h2 style="margin:6px 0 8px;color:#1e3a8a;font-size:1.5rem;">BÀI 1: LÀM QUEN VỚI CON CHUỘT</h2>
+      <p style="color:#475569;font-weight:700;margin:0 0 14px;">Thu hoạch táo ngọt · Tin học 1 (Tiết 01)</p>
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+        <label for="setupClassSel" style="font-weight:800;">Lớp học:</label>
+        <select id="setupClassSel" style="padding:8px 14px;border-radius:10px;border:2px solid #cbd5e1;font-weight:800;"></select>
+      </div>
+      <button type="button" class="btn-start-lesson" onclick="startK1T01Lesson()" style="width:100%;padding:12px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:1.1rem;font-weight:900;border:none;cursor:pointer;margin-top:8px;">▶ VÀO TIẾT HỌC</button>
+    </div>
+  </div>
 </body>
 </html>

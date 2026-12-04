@@ -107,29 +107,7 @@
         } catch (_) {}
       }
 
-      let rawNames = null;
-      const gradeMatch = String(cls).match(/^[1-5]/);
-      const grade = gradeMatch ? gradeMatch[0] : '1';
-      const paths = [
-        `../../assets/data/students_${grade}_2026_2027.json`,
-        `../assets/data/students_${grade}_2026_2027.json`
-      ];
-      for (const p of paths) {
-        try {
-          const res = await fetch(p);
-          if (res.ok) {
-            const json = await res.json();
-            if (json && json[cls]) {
-              rawNames = json[cls].map(item => typeof item === 'string' ? item : (item.hoTen || item.name || item.fullName));
-              break;
-            }
-          }
-        } catch (_) {}
-      }
-
-      if (!rawNames || rawNames.length === 0) {
-        rawNames = getFallbackClassNames(cls);
-      }
+      const rawNames = getFallbackClassNames(cls);
 
       students = rawNames.map((n, i) => ({
         id: i + 1,
@@ -346,7 +324,7 @@
             </button>
           </div>
           <button class="k1-btn k1-btn-coral k1-btn-sm" style="width:100%;" type="button" onclick="Khoi1Components.clearSavedData()">
-            🗑️ Xóa dữ liệu lớp
+            🔄 Dạy Lớp Mới
           </button>
         </div>
       `;
@@ -440,7 +418,7 @@
       }
       const d = new Date(), pad = n => String(n).padStart(2, '0');
       const c = String(classKey || currentClass || '1_1').replace(/[^a-zA-Z0-9\-]/g, '-');
-      return `KetQua_TinHoc1_Lop_${c}_Tiet_${String(lessonNum).padStart(2, '0')}_${pad(d.getHours())}h${pad(d.getMinutes())}p${pad(d.getSeconds())}s_Ngay_${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}.csv`;
+      return `KetQua_TinHoc1_Lop_${c}_Tiet_${String(lessonNum).padStart(2, '0')}_Ngay_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}h${pad(d.getMinutes())}p${pad(d.getSeconds())}s.csv`;
     }
 
     function exportRows(rows, fileName, sheetName = 'Danh_Gia_SMAS') {

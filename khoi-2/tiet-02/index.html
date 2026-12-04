@@ -10,6 +10,8 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 </head>
 
 <body>
@@ -285,7 +287,9 @@
     <div class="slide">
         <h1>KẾT THÚC THI ĐẤU</h1>
         <h2>Lớp mình quá xuất sắc!</h2>
-        <!-- <div class="instruction">Đội chiến thắng sẽ nhận Sticker! Cả lớp trật tự để thầy xách bàn phím xuống cho sờ phím F và J nhé!</div> -->
+        <div style="margin-top:20px;">
+            <button type="button" onclick="if(window.openReviewOverlay)window.openReviewOverlay();" style="padding:14px 28px;font-size:1.3rem;font-weight:900;border-radius:14px;background:#0284c7;color:#fff;border:none;cursor:pointer;">📋 Rà soát TT27 & Xuất CSV</button>
+        </div>
     </div>
 
     <script>
@@ -295,17 +299,137 @@
         const slides = document.querySelectorAll('.slide');
         const scoreboard = document.getElementById('scoreboard');
 
+        const LESSON_KEY = 'K2_T02';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k2_tiet_02_';
+        let currentClassId = '2_2';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: [],
+            logs: []
+        };
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+        function syncK2T02Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 0,
+                teams: [
+                    { id: 1, name: 'Dãy Trái', score: scoreLeft },
+                    { id: 2, name: 'Dãy Phải', score: scoreRight }
+                ],
+                students: (typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '2_2') : []),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: __hubState.logs
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Hàng phím cơ sở (Live)',
+                defaultItemLabel: 'Thi đấu Hàng phím cơ sở',
+                onNotify: (msg, type) => window.showToast && window.showToast(msg, type),
+                onAfterApply: () => {
+                    scoreLeft = bridge.teams[0].score;
+                    scoreRight = bridge.teams[1].score;
+                    document.getElementById('scoreL').innerText = scoreLeft;
+                    document.getElementById('scoreR').innerText = scoreRight;
+                    __hubState.logs = bridge.logs;
+                }
+            }, opts || {}));
+        }
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '2',
+                lessonNo: '02',
+                getState: () => ({
+                    classId: currentClassId,
+                    teams: [
+                        { id: 1, name: 'Dãy Trái', score: scoreLeft },
+                        { id: 2, name: 'Dãy Phải', score: scoreRight }
+                    ],
+                    students: (typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '2_2') : []),
+                    doneStudents: __hubState.doneStudents,
+                    logs: __hubState.logs,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides
+                }),
+                onSave: () => {},
+                onToast: (msg, type) => window.showToast && window.showToast(msg, type)
+            })
+            : null;
+
         function addScore(team, amount) {
             if (team === 'left') {
-                scoreLeft += amount;
-                if (scoreLeft < 0) scoreLeft = 0;
+                scoreLeft = Math.max(0, scoreLeft + amount);
                 document.getElementById('scoreL').innerText = scoreLeft;
             } else {
-                scoreRight += amount;
-                if (scoreRight < 0) scoreRight = 0;
+                scoreRight = Math.max(0, scoreRight + amount);
                 document.getElementById('scoreR').innerText = scoreRight;
             }
+            const tName = team === 'left' ? 'Dãy Trái' : 'Dãy Phải';
+            if (amount && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, tName, amount);
+            }
+            if (amount < 0 && typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(tName, Math.abs(amount), 'điểm');
+            }
+            if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                window.TeamHub.refreshProgress();
+                window.TeamHub.scheduleAutoSync();
+            }
         }
+
+        window.startK2T02Lesson = function () {
+            const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+                ? window.TeamHub.readSetupProfile({ classSelectId: 'setupClassSel' })
+                : null;
+            const sel = document.getElementById('setupClassSel');
+            currentClassId = (profile && profile.classId) || (sel ? sel.value : '2_2');
+            const sc = document.getElementById('setup-screen');
+            if (sc) sc.style.display = 'none';
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 2 · Bài 2 (Tiết 1): Hàng phím cơ sở',
+                    classId: currentClassId,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'quiz',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: []
+                    },
+                    getStageItems: () => __hubState.logs.map((l, idx) => ({
+                        id: `q_${idx + 1}`,
+                        label: l.action || `Câu ${idx + 1}`,
+                        done: true,
+                        pass: true,
+                        score: l.delta || 1,
+                        student: l.student || ''
+                    })),
+                    getTotalScore: () => scoreLeft + scoreRight,
+                    getSummaryMetric: () => `Trái ${scoreLeft} - Phải ${scoreRight}`,
+                    onApplySubmissions: (items) => syncK2T02Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK2T02Live(items, { silent: true })
+                });
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.getElementById('setupClassSel');
+            if (sel && typeof window.renderAllClassOptions === 'function') {
+                sel.innerHTML = window.renderAllClassOptions('2_2');
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    classSelectId: 'setupClassSel'
+                });
+            }
+        });
 
         function changeSlide(direction) {
             slides[currentSlide].classList.remove('active');
@@ -364,6 +488,18 @@
             updateTimerDisplay();
         }
     </script>
+    <div id="setup-screen" style="position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,0.88);display:flex;align-items:center;justify-content:center;padding:16px;">
+        <div class="setup-card" style="background:#ffffff;color:#0f172a;border-radius:20px;padding:24px 28px;max-width:520px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">
+            <div style="font-size:2.4rem;">⌨️</div>
+            <h2 style="margin:6px 0 8px;color:#1e3a8a;font-size:1.5rem;">BÀI 2: HÀNG PHÍM CƠ SỞ</h2>
+            <p style="color:#475569;font-weight:700;margin:0 0 14px;">Truy tìm bảo bối Hàng phím cơ sở · Tin học 2</p>
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+                <label for="setupClassSel" style="font-weight:800;">Lớp học:</label>
+                <select id="setupClassSel" style="padding:8px 14px;border-radius:10px;border:2px solid #cbd5e1;font-weight:800;"></select>
+            </div>
+            <button type="button" class="btn-start-lesson" onclick="startK2T02Lesson()" style="width:100%;padding:12px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:1.1rem;font-weight:900;border:none;cursor:pointer;margin-top:8px;">▶ VÀO TIẾT HỌC</button>
+        </div>
+    </div>
 </body>
 
 </html>

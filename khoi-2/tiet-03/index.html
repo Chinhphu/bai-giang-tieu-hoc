@@ -74,6 +74,8 @@
     <script src="../../shared/js/prevent-reload.js"></script>
     <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
 </head>
 
 <body>
@@ -99,9 +101,10 @@
         <div id="game-bg" class="game-layout theme-left">
             
             <!-- BỘ ĐẾM SỐ LƯỢNG (Chỉ để thầy biết đã gọi bao nhiêu em) -->
-            <div style="position: absolute; top: 20px; left: 20px; font-size: 1.5rem; font-weight: bold; color: #666; background: rgba(255,255,255,0.7); padding: 5px 15px; border-radius: 10px; display:flex; align-items:center;">
+            <div style="position: absolute; top: 20px; left: 20px; font-size: 1.5rem; font-weight: bold; color: #666; background: rgba(255,255,255,0.7); padding: 5px 15px; border-radius: 10px; display:flex; align-items:center; gap:8px;">
                 <span>Đã gõ thành công: <span id="counter" style="color: #D50000; font-size: 2rem;">0</span> phím</span>
-                <button type="button" onclick="if(window.sessionManager)window.sessionManager.clear();" style="margin-left:10px; background:#fee2e2; color:#ef4444; border:1px solid #f87171; border-radius:6px; font-weight:800; padding:4px 8px; cursor:pointer;" title="Xóa dữ liệu phiên">🗑️ Xóa phiên</button>
+                <button type="button" onclick="if(window.openReviewOverlay)window.openReviewOverlay();" style="background:#0284c7; color:#fff; border:none; border-radius:6px; font-weight:800; padding:4px 10px; cursor:pointer;" title="Rà soát TT27 & Xuất CSV">📋</button>
+                <button type="button" onclick="if(window.sessionManager)window.sessionManager.clear();" style="background:#fee2e2; color:#ef4444; border:1px solid #f87171; border-radius:6px; font-weight:800; padding:4px 8px; cursor:pointer;" title="Dạy Lớp Mới">🔄 Dạy Lớp Mới</button>
             </div>
 
             <!-- CHỮ CÁI ĐỂ GÕ -->
@@ -121,6 +124,9 @@
         <div class="instruction notebook-content" style="border-color: #4CAF50; text-align: center; font-size: 2.5rem; background: #E8F5E9;">
             Lớp mình hôm nay ngồi học rất ngoan và trật tự!<br>
             Thầy khen cả lớp nhé! 👏
+        </div>
+        <div style="margin-top:20px;">
+            <button type="button" onclick="if(window.openReviewOverlay)window.openReviewOverlay();" style="padding:14px 28px;font-size:1.3rem;font-weight:900;border-radius:14px;background:#0284c7;color:#fff;border:none;cursor:pointer;">📋 Rà soát TT27 & Xuất CSV</button>
         </div>
     </div>
 
@@ -214,6 +220,10 @@
                         totalKeysTyped++;
                         document.getElementById('counter').innerText = totalKeysTyped;
                         if (window.sessionManager) window.sessionManager.save({ totalKeysTyped });
+                        if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+                            window.TeamHub.refreshProgress();
+                            window.TeamHub.scheduleAutoSync();
+                        }
 
                         // Hiệu ứng phím to lên
                         targetEl.classList.add('pulse');
@@ -251,6 +261,125 @@
             window.sessionManager.restore();
         }
 
+        const LESSON_KEY = 'K2_T03';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k2_tiet_03_';
+        let currentClassId = '2_2';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: [],
+            logs: []
+        };
+        function isTeamStationMode() {
+            return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+        }
+        function syncK2T03Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 0,
+                teams: [{ id: 1, name: 'Cả lớp', score: totalKeysTyped }],
+                students: (typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '2_2') : []),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: __hubState.logs
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Thực hành Hàng phím cơ sở (Live)',
+                defaultItemLabel: 'Gõ phím cơ sở',
+                onNotify: (msg, type) => window.showToast && window.showToast(msg, type),
+                onAfterApply: () => {
+                    __hubState.logs = bridge.logs;
+                }
+            }, opts || {}));
+        }
+        function recordK2T03Penalty(delta) {
+            if (delta && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, 'Cả lớp', delta);
+            }
+            if (delta < 0 && typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction('Cả lớp', Math.abs(delta), 'điểm');
+            }
+        }
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '2',
+                lessonNo: '03',
+                getState: () => ({
+                    classId: currentClassId,
+                    teams: [{ id: 1, name: 'Thực hành Hàng phím cơ sở', score: totalKeysTyped }],
+                    students: (typeof window.getClassStudents === 'function' ? window.getClassStudents(currentClassId, '2_2') : []),
+                    doneStudents: __hubState.doneStudents,
+                    logs: __hubState.logs,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides
+                }),
+                onSave: () => { if (window.sessionManager) window.sessionManager.save({ totalKeysTyped }); },
+                onToast: (msg, type) => window.showToast && window.showToast(msg, type)
+            })
+            : null;
+
+        window.startK2T03Lesson = function () {
+            const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+                ? window.TeamHub.readSetupProfile({ classSelectId: 'setupClassSel' })
+                : null;
+            const sel = document.getElementById('setupClassSel');
+            currentClassId = (profile && profile.classId) || (sel ? sel.value : '2_2');
+            const sc = document.getElementById('setup-screen');
+            if (sc) sc.style.display = 'none';
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 2 · Bài 2 (Tiết 2): Thực hành Hàng phím cơ sở',
+                    classId: currentClassId,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'game',
+                    studentShell: {
+                        layout: 'full-focus',
+                        hideSelectors: []
+                    },
+                    getStageItems: () => [{
+                        id: 'typing_home_row',
+                        label: `Gõ đúng ${totalKeysTyped} phím cơ sở`,
+                        done: totalKeysTyped > 0,
+                        pass: totalKeysTyped > 0,
+                        score: totalKeysTyped * 10
+                    }],
+                    getTotalScore: () => totalKeysTyped * 10,
+                    getSummaryMetric: () => `${totalKeysTyped} phím đúng`,
+                    onApplySubmissions: (items) => syncK2T03Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK2T03Live(items, { silent: true })
+                });
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.getElementById('setupClassSel');
+            if (sel && typeof window.renderAllClassOptions === 'function') {
+                sel.innerHTML = window.renderAllClassOptions('2_2');
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    classSelectId: 'setupClassSel'
+                });
+            }
+        });
     </script>
+    <div id="setup-screen" style="position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,0.88);display:flex;align-items:center;justify-content:center;padding:16px;">
+        <div class="setup-card" style="background:#ffffff;color:#0f172a;border-radius:20px;padding:24px 28px;max-width:520px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">
+            <div style="font-size:2.4rem;">⌨️</div>
+            <h2 style="margin:6px 0 8px;color:#1e3a8a;font-size:1.5rem;">THỰC HÀNH HÀNG PHÍM CƠ SỞ</h2>
+            <p style="color:#475569;font-weight:700;margin:0 0 14px;">Luyện gõ 10 phím A S D F G H J K L ; · Tin học 2</p>
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+                <label for="setupClassSel" style="font-weight:800;">Lớp học:</label>
+                <select id="setupClassSel" style="padding:8px 14px;border-radius:10px;border:2px solid #cbd5e1;font-weight:800;"></select>
+            </div>
+            <button type="button" class="btn-start-lesson" onclick="startK2T03Lesson()" style="width:100%;padding:12px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:1.1rem;font-weight:900;border:none;cursor:pointer;margin-top:8px;">▶ BẮT ĐẦU THỰC HÀNH</button>
+        </div>
+    </div>
 </body>
 </html>

@@ -11,6 +11,8 @@
   <script src="../../shared/js/prevent-reload.js"></script>
   <script src="../../assets/data/students_all_2026_2027.js"></script>
   <script src="../../shared/js/core.js"></script>
+  <script src="../../shared/js/team-hub.js"></script>
+  <script src="../../shared/js/review-export.js"></script>
   <script src="../../shared/js/confetti.js"></script>
   <script src="quests.js"></script>
 
@@ -1527,6 +1529,9 @@
               <button class="btn-control" id="btnToggleSound" style="padding: 8px; background: #f1f5f9; border: 1px solid #cbd5e1;">
                 🔊 Âm Thanh: Đang Bật
               </button>
+              <button class="btn-control" style="padding: 10px; background: #0284c7; color: #fff;" onclick="if(window.openReviewOverlay)window.openReviewOverlay();">
+                📋 Rà soát TT27 & SMAS
+              </button>
               <button class="btn-control btn-csv" id="btnExportCsvDrawer" style="padding: 10px; background: #16a34a; color: #fff;">
                 📑 Xuất File CSV Điểm Danh & Telemetry
               </button>
@@ -1684,20 +1689,71 @@
       // -------------------------------------------------------------
       async function loadStudentData(classId) {
         state.classId = classId;
-        try {
-          const resp = await fetch('../../assets/data/students_1_2026_2027.json');
-          if (resp.ok) {
-            const data = await resp.json();
-            if (data && data[classId] && data[classId].length) {
-              state.students = [...data[classId]];
-              return;
-            }
-          }
-        } catch (err) {
-          console.warn('Dùng danh sách học sinh dự phòng offline:', err);
-        }
         state.students = (typeof window.getClassStudents === 'function' ? window.getClassStudents(classId, '1_6') : []);
       }
+
+      const LESSON_KEY = 'K1_T10';
+      const STORAGE_PREFIX = 'bgtieu_hoc_k1_tiet_10_';
+      const __hubState = {
+        studentOverrides: {},
+        manualOffsetByStation: {},
+        appliedLiveByClient: {},
+        studentTeamMap: {},
+        doneStudents: [],
+        logs: []
+      };
+      function isTeamStationMode() {
+        return Boolean(window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team');
+      }
+      function syncK1T10Live(items, opts) {
+        if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+        const bridge = {
+          startingScore: 0,
+          teams: [{ id: 1, name: 'Đoàn Tàu Bất Tận', score: state.completedCars * 100 }],
+          students: state.students,
+          doneStudents: __hubState.doneStudents,
+          studentTeamMap: __hubState.studentTeamMap,
+          manualOffsetByStation: __hubState.manualOffsetByStation,
+          appliedLiveByClient: __hubState.appliedLiveByClient,
+          logs: __hubState.logs
+        };
+        window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+          stageLabel: 'Đoàn Tàu Bất Tận (Live)',
+          defaultItemLabel: 'Toa tàu Về Ga',
+          onNotify: (msg) => showToastNotice(msg, 'reward'),
+          onAfterApply: () => {
+            __hubState.logs = bridge.logs;
+            saveState();
+          }
+        }, opts || {}));
+      }
+      const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+        ? window.ReviewExport.mountReviewOverlay({
+            grade: '1',
+            lessonNo: '10',
+            getState: () => {
+              const doneNames = (state.doneStudents || []).map(i => state.students[i]).filter(Boolean);
+              const teleLogs = Object.entries(state.telemetry || {}).map(([nm, info]) => ({
+                team: 'Cả lớp',
+                student: nm,
+                action: info.type || 'Toa tàu Về Ga',
+                result: info.result || 'Hoàn thành',
+                delta: (info.misclicks || 0) === 0 ? 100 : 50
+              }));
+              return {
+                classId: state.classId,
+                teams: [{ id: 1, name: 'Đoàn Tàu Bất Tận', score: state.completedCars * 100 }],
+                students: state.students,
+                doneStudents: Array.from(new Set([...doneNames, ...__hubState.doneStudents])),
+                logs: teleLogs.concat(__hubState.logs),
+                studentTeamMap: __hubState.studentTeamMap,
+                studentOverrides: __hubState.studentOverrides
+              };
+            },
+            onSave: () => saveState(),
+            onToast: (msg, type) => showToastNotice(msg, type === 'err' ? 'penalty' : 'reward')
+          })
+        : null;
 
       function saveState() {
         try {
@@ -1713,6 +1769,10 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
         } catch (e) {
           console.warn('Lỗi lưu localStorage:', e);
+        }
+        if (isTeamStationMode() && window.TeamHub && typeof window.TeamHub.scheduleAutoSync === 'function') {
+          window.TeamHub.refreshProgress();
+          window.TeamHub.scheduleAutoSync();
         }
       }
 
@@ -2116,7 +2176,14 @@
       function deductHeart(reason = 'Lớp ồn ào! Trừ 1 Trái Tim!') {
         if (state.hearts > 0) {
           state.hearts--;
-          AudioEngine.penaltyBeep();
+          if (window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+            window.TeamHub.recordManualOffset(__hubState, 'Đoàn Tàu Bất Tận', -50);
+          }
+          if (typeof window.announcePointDeduction === 'function') {
+            window.announcePointDeduction('Cả lớp', 1, 'trái tim');
+          } else {
+            AudioEngine.penaltyBeep();
+          }
           showToastNotice(`⚠️ ${reason}`, 'penalty');
           updateHeader();
           saveState();
@@ -2432,6 +2499,46 @@
       // -------------------------------------------------------------
       // 16. KHỞI ĐỘNG GAME (BOOTSTRAP)
       // -------------------------------------------------------------
+      window.startK1T10Lesson = async function () {
+        const profile = (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function')
+          ? window.TeamHub.readSetupProfile({ classSelectId: 'setupClassSel' })
+          : null;
+        const sel = document.getElementById('setupClassSel');
+        const chosen = (profile && profile.classId) || (sel ? sel.value : state.classId || '1_6');
+        if (chosen && chosen !== state.classId) {
+          await loadStudentData(chosen);
+          state.targetCars = Math.min(35, state.students.length || 35);
+          nextQuest(false);
+        }
+        const sc = document.getElementById('setup-screen');
+        if (sc) sc.style.display = 'none';
+        if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+          window.TeamHub.initRuntime({
+            lessonKey: LESSON_KEY,
+            lessonTitle: 'Tin học 1 · Tiết 10: Đoàn Tàu Bất Tận - Về Ga',
+            classId: state.classId,
+            storagePrefix: STORAGE_PREFIX,
+            activityType: 'game',
+            studentShell: {
+              layout: 'full-focus',
+              hideSelectors: []
+            },
+            getStageItems: () => Object.entries(state.telemetry || {}).map(([nm, info], idx) => ({
+              id: `car_${idx + 1}`,
+              label: info.type || `Toa ${idx + 1}`,
+              done: true,
+              pass: (info.misclicks || 0) <= 2,
+              score: (info.misclicks || 0) === 0 ? 100 : 50,
+              student: nm
+            })),
+            getTotalScore: () => state.completedCars * 100,
+            getSummaryMetric: () => `${state.completedCars}/${state.targetCars} toa · ${state.hearts} tim`,
+            onApplySubmissions: (items) => syncK1T10Live(items, { silent: false }),
+            onLiveUpdated: (items) => syncK1T10Live(items, { silent: true })
+          });
+        }
+      };
+
       async function initGame() {
         await loadStudentData('1_6');
         const restored = restoreState();
@@ -2439,12 +2546,34 @@
           state.targetCars = Math.min(35, state.students.length || 35);
         }
         nextQuest(false);
+        const sel = document.getElementById('setupClassSel');
+        if (sel && typeof window.renderAllClassOptions === 'function') {
+          sel.innerHTML = window.renderAllClassOptions(state.classId || '1_6');
+        }
+        if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+          window.TeamHub.mountSetup({
+            lessonKey: LESSON_KEY,
+            classSelectId: 'setupClassSel'
+          });
+        }
       }
 
       window.addEventListener('DOMContentLoaded', initGame);
 
     })();
   </script>
+  <div id="setup-screen" style="position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,0.88);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="setup-card" style="background:#ffffff;color:#0f172a;border-radius:20px;padding:24px 28px;max-width:520px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">
+      <div style="font-size:2.4rem;">🚂💖</div>
+      <h2 style="margin:6px 0 8px;color:#1e3a8a;font-size:1.5rem;">TIẾT 10: ĐOÀN TÀU BẤT TẬN - VỀ GA</h2>
+      <p style="color:#475569;font-weight:700;margin:0 0 14px;">Hợp sức ghép toa tàu về ga · Tin học 1</p>
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+        <label for="setupClassSel" style="font-weight:800;">Lớp học:</label>
+        <select id="setupClassSel" style="padding:8px 14px;border-radius:10px;border:2px solid #cbd5e1;font-weight:800;"></select>
+      </div>
+      <button type="button" class="btn-start-lesson" onclick="startK1T10Lesson()" style="width:100%;padding:12px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:1.1rem;font-weight:900;border:none;cursor:pointer;margin-top:8px;">▶ VÀO ĐOÀN TÀU</button>
+    </div>
+  </div>
 </body>
 
 </html>

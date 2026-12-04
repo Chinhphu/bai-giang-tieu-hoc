@@ -852,11 +852,25 @@
         }
     </style>
     <script src="../../shared/js/core.js"></script>
+    <script src="../../shared/js/team-hub.js"></script>
+    <script src="../../shared/js/review-export.js"></script>
     <!-- NGÂN HÀNG CÂU HỎI / QUESTS OFFLINE-FIRST -->
     <script src="quests.js"></script>
 </head>
 
 <body>
+    <div id="setup-screen" style="position:fixed;inset:0;z-index:99990;background:linear-gradient(135deg,#0f172a,#0f766e);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
+        <div class="setup-card" style="background:#fff;border-radius:22px;padding:26px 28px;max-width:620px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.35);">
+            <div style="font-size:.82rem;font-weight:900;color:#0f766e;margin-bottom:4px;">TIN HỌC KHỐI 4 • TIẾT 10</div>
+            <h1 style="margin:0 0 6px;font-size:1.55rem;color:#0f172a;">📁 Bài 5: Thao Tác Với Tệp &amp; Thư Mục (Tiết 2)</h1>
+            <p style="margin:0 0 16px;color:#475569;font-size:.95rem;font-weight:700;">Luyện tập thực hành cây thư mục &amp; đua tốc độ thao tác tệp</p>
+            <div class="setup-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+                <label for="classSel" style="font-weight:800;color:#1e293b;">Lớp giảng dạy:</label>
+                <select id="classSel" style="padding:8px 12px;border:2px solid #cbd5e1;border-radius:10px;font-weight:800;min-width:160px;"></select>
+            </div>
+            <button type="button" class="btn-start-lesson" onclick="startLesson()" style="width:100%;margin-top:12px;padding:13px;border-radius:14px;border:0;background:#0f766e;color:#fff;font-size:1.1rem;font-weight:900;cursor:pointer;">VÀO TIẾT HỌC 🚀</button>
+        </div>
+    </div>
     <header>
         <div class="nb-date" id="current-date-line" style="font-size:13px; font-weight:700; color:#ffd84d; margin-right:12px;">Đang cập nhật ngày...</div>
         <h1>📁 Bài 5: Thao tác với tệp và thư mục (Tiết 2) – Tin học 4</h1>
@@ -2149,13 +2163,143 @@ pause
         }
         for (let i = 2; i <= 6; i++) $('#nTeams').add(new Option(i + ' tổ', i, i === 4, i === 4));
 
+        const LESSON_KEY = 'K4_T10';
+        const STORAGE_PREFIX = 'bgtieu_hoc_k4_tiet_10_';
+        const __hubState = {
+            studentOverrides: {},
+            manualOffsetByStation: {},
+            appliedLiveByClient: {},
+            studentTeamMap: {},
+            doneStudents: []
+        };
+
+        function syncK4T10Live(items, opts) {
+            if (!window.TeamHub || typeof window.TeamHub.applyLiveSubmissions !== 'function') return;
+            const bridge = {
+                startingScore: 1000,
+                teams: scores.map((s, i) => ({ id: i + 1, name: `Tổ ${i + 1}`, score: s })),
+                students: students.map(s => s.name),
+                doneStudents: __hubState.doneStudents,
+                studentTeamMap: __hubState.studentTeamMap,
+                manualOffsetByStation: __hubState.manualOffsetByStation,
+                appliedLiveByClient: __hubState.appliedLiveByClient,
+                logs: []
+            };
+            window.TeamHub.applyLiveSubmissions(bridge, items, Object.assign({
+                stageLabel: 'Thực hành Tệp & Thư mục Tiết 2 (Live)',
+                defaultItemLabel: 'Nhiệm vụ thư mục',
+                onNotify: (msg, type) => gMsg(msg, type === 'bad' ? 'bad' : 'ok'),
+                onAfterApply: () => {
+                    scores = bridge.teams.map(t => t.score);
+                    numTeams = scores.length;
+                    drawTeams();
+                }
+            }, opts || {}));
+        }
+
+        const __reviewCtrl = (window.ReviewExport && typeof window.ReviewExport.mountReviewOverlay === 'function')
+            ? window.ReviewExport.mountReviewOverlay({
+                grade: '4',
+                lessonNo: '10',
+                getState: () => ({
+                    classId: ($('#cls') && $('#cls').value) || '4_1',
+                    startingScore: 1000,
+                    teams: scores.map((s, i) => ({ id: i + 1, name: `Tổ ${i + 1}`, score: s })),
+                    students: students.map(s => s.name),
+                    logs: activeMissions.map((m, i) => status[i] ? ({
+                        time: '',
+                        stage: 'Thực hành thư mục',
+                        teamName: `Tổ ${turnTeam(i) + 1}`,
+                        studentName: (typeof doneBy !== 'undefined' && doneBy[i]) || `Đại diện Tổ ${turnTeam(i) + 1}`,
+                        content: m.t || m.title || `Nhiệm vụ ${i + 1}`,
+                        result: status[i] === 'ok' ? 'Đạt' : 'Chưa đạt',
+                        deltaScore: status[i] === 'ok' ? 100 : 0,
+                        tt27: status[i] === 'ok' ? 'T' : 'H'
+                    }) : null).filter(Boolean),
+                    doneStudents: __hubState.doneStudents,
+                    studentTeamMap: __hubState.studentTeamMap,
+                    studentOverrides: __hubState.studentOverrides,
+                    manualOffsetByStation: __hubState.manualOffsetByStation
+                }),
+                saveState: () => {},
+                renderTeamsSidebar: () => drawTeams(),
+                onNotify: (msg, type) => gMsg(msg, type === 'bad' ? 'bad' : 'ok'),
+                getDefaultSmasForTt27: (tt27) => {
+                    if (tt27 === 'T') return 'Thực hành nhanh và chính xác các thao tác tạo, sao chép, di chuyển và xóa tệp/thư mục.';
+                    if (tt27 === 'H') return 'Hoàn thành nhiệm vụ thực hành quản lý tệp và thư mục theo hướng dẫn.';
+                    if (tt27 === 'C') return 'Cần rèn thêm thao tác quản lý thư mục trên máy tính.';
+                    return 'Tham gia thực hành bài Thao tác với tệp và thư mục (Tiết 2).';
+                },
+                csvSections: {
+                    rankTitle: 'BẢNG XẾP HẠNG THAO TÁC TỆP & THƯ MỤC (TIẾT 2)',
+                    logTitle: 'NHẬT KÝ THỰC HÀNH TỆP & THƯ MỤC (TIẾT 10)',
+                    studentTitle: 'ĐÁNH GIÁ HỌC SINH THEO THÔNG TƯ 27 & SMAS'
+                }
+            })
+            : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.getElementById('classSel');
+            if (sel && typeof window.renderAllClassOptions === 'function') {
+                sel.innerHTML = window.renderAllClassOptions('4_1');
+                sel.value = '4_1';
+            }
+            if (window.TeamHub && typeof window.TeamHub.mountSetup === 'function') {
+                window.TeamHub.mountSetup({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 5 (Tiết 2): Thực hành Thao tác Tệp & Thư mục',
+                    storagePrefix: STORAGE_PREFIX
+                });
+            }
+        });
+
+        window.startLesson = async function () {
+            if (window.TeamHub && typeof window.TeamHub.readSetupProfile === 'function') {
+                window.TeamHub.readSetupProfile();
+            }
+            const sel = document.getElementById('classSel');
+            const chosen = (sel && sel.value) || '4_1';
+            if ($('#cls')) $('#cls').value = chosen;
+            await loadClass(chosen);
+            const setupEl = document.getElementById('setup-screen');
+            if (setupEl) setupEl.style.display = 'none';
+
+            if (window.TeamHub && typeof window.TeamHub.initRuntime === 'function') {
+                window.TeamHub.initRuntime({
+                    lessonKey: LESSON_KEY,
+                    lessonTitle: 'Tin học 4 · Bài 5 (Tiết 2): Thực hành Thao tác Tệp & Thư mục',
+                    classId: chosen,
+                    storagePrefix: STORAGE_PREFIX,
+                    activityType: 'interactive_lab',
+                    studentShell: {
+                        layout: 'split-screen',
+                        hideSelectors: []
+                    },
+                    getStageItems: () => activeMissions.map((m, i) => ({
+                        id: `m_${i + 1}`,
+                        label: m.t || m.title || `Nhiệm vụ ${i + 1}`,
+                        done: Boolean(status[i]),
+                        pass: status[i] === 'ok',
+                        score: status[i] === 'ok' ? 100 : 0,
+                        student: (typeof doneBy !== 'undefined' && doneBy[i]) || ''
+                    })),
+                    getTotalScore: () => Math.max(0, (scores[0] || 1000) - 1000),
+                    getSummaryMetric: () => `Đạt ${Object.values(status || {}).filter(v => v === 'ok').length}/${activeMissions.length} nhiệm vụ`,
+                    onApplySubmissions: (items) => syncK4T10Live(items, { silent: false }),
+                    onLiveUpdated: (items) => syncK4T10Live(items, { silent: true })
+                });
+            }
+        };
+
         async function loadClass(id) {
             let names = [];
             try {
-                const r = await fetch('../../assets/data/students_4_2026_2027.json');
-                if (r.ok) { const d = await r.json(); if (Array.isArray(d[id])) names = d[id]; }
+                if (typeof window.loadLessonStudents === 'function') {
+                    const loaded = await window.loadLessonStudents(id, '../../assets/data/');
+                    if (Array.isArray(loaded) && loaded.length) names = loaded.map(s => s.displayName || s.name);
+                }
             } catch (e) { }
-            if (!names.length) names = FALLBACK;
+            if (!names.length) names = (typeof window.getClassStudents === 'function' ? window.getClassStudents(id, '4_1') : null) || FALLBACK;
             const cnt = {}, seen = {};
             names = names.map(n => (typeof n === 'string' ? n : n.name || '').trim());
             names.forEach(n => cnt[n] = (cnt[n] || 0) + 1);
@@ -2171,15 +2315,27 @@ pause
         function penalizeNoise(teamIdx) {
             const current = scores[teamIdx];
             if (current <= 0) return gMsg(`Tổ ${teamIdx + 1} đang có 0 điểm, nhắc nhở giữ trật tự!`, 'bad');
-            const pen = Math.max(20, Math.round(current * 0.05)); // Phạt 5% (~50đ trên base 1000)
+            const pen = Math.max(20, Math.round(current * 0.10));
             scores[teamIdx] = Math.max(0, current - pen);
+            const lost = current - scores[teamIdx];
+            if (lost > 0 && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, `Tổ ${teamIdx + 1}`, -lost);
+            }
+            if (lost > 0 && typeof window.announcePointDeduction === 'function') {
+                window.announcePointDeduction(`Tổ ${teamIdx + 1}`, lost, 'điểm');
+            }
             drawTeams(); beep(false);
-            gMsg(`🔇 Phạt Tổ ${teamIdx + 1} mất trật tự: −${pen} điểm (còn ${scores[teamIdx]}đ)`, 'bad');
+            gMsg(`🔇 Phạt Tổ ${teamIdx + 1} mất trật tự (-10%): −${pen} điểm (còn ${scores[teamIdx]}đ)`, 'bad');
         }
 
         function setTeamScore(teamIdx, val) {
             const num = parseInt(val, 10);
+            const prev = scores[teamIdx] || 0;
             scores[teamIdx] = isNaN(num) ? 0 : Math.max(0, num);
+            const diff = scores[teamIdx] - prev;
+            if (diff !== 0 && window.TeamHub && typeof window.TeamHub.recordManualOffset === 'function') {
+                window.TeamHub.recordManualOffset(__hubState, `Tổ ${teamIdx + 1}`, diff);
+            }
             drawTeams();
         }
         window.setTeamScore = setTeamScore;
@@ -2195,10 +2351,14 @@ pause
                         ${timeText ? `<small style="font-size:.76rem;font-weight:800;color:#0284c7">${timeText}</small>` : ''}
                     </div>
                     <input type="number" class="score-input" value="${s}" min="0" onchange="setTeamScore(${i}, this.value)">
-                    <button class="noise-btn" data-pen="${i}">🔇 -5%</button>
+                    <button class="noise-btn" data-pen="${i}">🤫 -10%</button>
                 </div>
             `}).join('');
             $$('#teams [data-pen]').forEach(b => b.onclick = () => penalizeNoise(+b.dataset.pen));
+            if (window.TeamHub && typeof window.TeamHub.getRole === 'function' && window.TeamHub.getRole() === 'team') {
+                if (typeof window.TeamHub.refreshProgress === 'function') window.TeamHub.refreshProgress();
+                if (typeof window.TeamHub.scheduleAutoSync === 'function') window.TeamHub.scheduleAutoSync();
+            }
         }
 
         $('#cls').onchange = e => loadClass(e.target.value);
@@ -2401,6 +2561,10 @@ pause
         }
 
         function exportCsvLocal() {
+            if (__reviewCtrl && typeof __reviewCtrl.openReviewOverlay === 'function') {
+                __reviewCtrl.openReviewOverlay();
+                return buildExportName();
+            }
             let out = '\uFEFF';
             reportData().forEach(([t, rows]) => {
                 out += `=== ${t.toUpperCase()} ===\r\n` + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') + '\r\n\r\n';

@@ -39,10 +39,11 @@ bai-giang-tieu-hoc/
 ├── STANDARDS.md               # Cẩm nang kỹ thuật & sư phạm toàn diện (File này)
 ├── README.md                  # Hướng dẫn nhanh cho người dùng
 ├── assets/
-│   ├── data/                  # Danh sách học sinh toàn trường niên khóa 2026-2027 (48 lớp, 2.020 HS)
+│   ├── data/                  # Danh sách học sinh toàn trường niên khóa 2026-2027 (48 lớp, sĩ số cập nhật linh hoạt)
 │   │   └── students_all_2026_2027.js
 │   ├── fonts/                 # Bộ font Google Fonts (.woff2) chạy 100% offline
-│   └── images/                # Hình ảnh, icon dùng chung
+│   └── images/
+│       └── minh-hoa/          # Kho ảnh minh họa dùng chung toàn hệ thống
 ├── shared/
 │   ├── template.html          # Bộ khung bài giảng chuẩn duy nhất toàn hệ thống
 │   ├── css/
@@ -69,7 +70,8 @@ bai-giang-tieu-hoc/
 │   ├── tiet-01/               # Bài học Tiết 1
 │   │   └── index.html
 │   └── tiet-35/
-└── games/                     # Kho mini-games hỗ trợ tiết dạy (caro, gõ phím, lật thẻ...)
+├── arena/                     # Phân khu Đấu Trường Đua Top Toàn Trường (độc lập, xem arena/README.md)
+└── games/                     # Phân khu mini-games độc lập dùng chung cho người khác (xem games/README.md)
 ```
 
 ### 1.2 Triển Khai GitHub Pages & Kiến Trúc Tự Chủ Tài Nguyên (Zero-External CDN & Self-Contained)
@@ -78,7 +80,7 @@ bai-giang-tieu-hoc/
 * **Lý do:** Tường lửa mạng trường học thường chặn các CDN quốc tế, hoặc đường truyền chập chờn. Việc đóng gói toàn bộ tài nguyên nội bộ giúp bài giảng nạp siêu tốc, độc lập hoàn toàn và chạy ổn định 100% trên lớp.
 * **BẮT BUỘC 100% Relative Paths:** Tuyệt đối không dùng đường dẫn tuyệt đối bắt đầu bằng `/` (như `/assets/...`), luôn dùng đường dẫn tương đối (`../../assets/...`) để tương thích hoàn toàn với subpath của GitHub Pages.
 * Tất cả hiệu ứng Confetti, âm thanh, xuất CSV phải hoàn toàn xử lý bằng JavaScript nội bộ.
-* Toàn bộ Google Fonts (Baloo 2, Nunito, Quicksand, Be Vietnam Pro) được lưu trữ cục bộ dưới dạng file `.woff2` tại `assets/fonts/` và khai báo `@font-face` trong `shared/css/core.css`. Tuyệt đối không dùng CDN font ngoài và không để thiếu font làm rơi về font mặc định Segoe UI. Sử dụng Emoji/Unicode chuẩn hóa thay cho font icon ngoài.
+* Toàn bộ Google Fonts (Baloo 2, Nunito, Quicksand, Be Vietnam Pro) được lưu trữ cục bộ dưới dạng file `.woff2` tại `assets/fonts/`, khai báo `@font-face` tập trung tại `shared/css/fonts.css` và được nạp tự động qua `shared/css/core.css`. Tuyệt đối không dùng CDN font ngoài và không để thiếu font làm rơi về font mặc định Segoe UI. Sử dụng Emoji/Unicode chuẩn hóa thay cho font icon ngoài.
 * **Kho ảnh minh họa & tệp Office:** Toàn bộ hình ảnh minh họa đặt tập trung tại `assets/images/minh-hoa/` (tham chiếu bằng `../../assets/images/minh-hoa/...`), không để rải rác trong thư mục `tiet-X/`. Không lưu tệp `.docx`/`.pptx` nhị phân trong repo; tệp thực hành mẫu sinh động bằng JS qua `OoxmlCore.SimpleZipBuilder` và các vùng kéo thả tệp dùng thống nhất **`OoxmlCore.setupOfficeDropzone`**.
 
 ---
@@ -168,40 +170,13 @@ Mẫu HTML chuẩn (dùng chung toàn bộ 5 khối):
 </div>
 ```
 
-Script cập nhật ngày tháng Tiếng Việt chuẩn thời gian thực & Fullscreen Toggle:
+Script cập nhật ngày tháng Tiếng Việt & Fullscreen Toggle (đã tích hợp sẵn trong `shared/js/core.js`):
 ```javascript
-function updateVietnameseDate() {
-    const now = new Date();
-    const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-    const dayName = days[now.getDay()];
-    const date = String(now.getDate()).padStart(2, '0');
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const year = now.getFullYear();
-
-    const dateStr = `${dayName}, ngày ${date} tháng ${month} năm ${year}`;
-    document.querySelectorAll('.currentDateDisplay, .notebookDateDisplay, #current-date-line').forEach(el => el.innerText = dateStr);
-}
-updateVietnameseDate();
-
-function toggleNotebookFullscreen() {
-    const target = document.getElementById('notebook-box');
-    if (!target) return;
-    const isFs = target.classList.toggle('fullscreen-mode');
-    const btn = document.getElementById('btn-toggle-fs');
-    if (btn) btn.style.display = isFs ? 'none' : 'inline-flex';
-}
-
-// Lắng nghe phím Esc để đóng modal toàn màn hình chép bài
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-        const target = document.getElementById('notebook-box');
-        if (target && target.classList.contains('fullscreen-mode')) {
-            target.classList.remove('fullscreen-mode');
-            const btn = document.getElementById('btn-toggle-fs');
-            if (btn) btn.style.display = 'inline-flex';
-        }
-    }
-});
+// shared/js/core.js tự động gọi window.updateVietnameseDate() khi DOMContentLoaded
+// và cung cấp sẵn hàm window.toggleNotebookFullscreen(selector) kèm phím Esc:
+window.updateVietnameseDate();
+// Khi bấm nút ⛶ / ✖: gọi window.toggleNotebookFullscreen('#notebook-slide-2')
+// CSS core.css tự động ẩn .btn-fs-toggle và hiện .btn-fs-close khi có class .fullscreen-mode
 ```
 
 ### 3.4 Quy Chuẩn Ghi Bài 1 Lần Duy Nhất — Bãi Bỏ Chép Bài Chặng (No Progressive Chunking)
@@ -326,7 +301,7 @@ $$\text{1. Chờ (Waiting)} \xrightarrow[\text{Bấm Gacha lại để quay ti�
    * Bấm Gacha tự động bốc ngẫu nhiên từ mảng học sinh chưa tham gia (`remainingStudents`).
    * Pop-up hiện tên thật to để cả lớp cùng quan sát bạn bước lên máy tính.
 2. **Chế độ Thi đua Theo Tổ ("Gacha tới khi nào trúng thì thôi"):**
-   * **Thực tế lớp học & Lý do KHÔNG gán tổ cố định:** Trong thực tế giảng dạy tiểu học, mỗi lần giáo viên gặp lại bất kỳ lớp nào (mỗi tuần, mỗi buổi học) là lớp đó lại đổi chỗ ngồi một lần (do GVCN sắp xếp lại vị trí hoặc học sinh tự đổi máy). Do đó, hệ thống **CHỦ ĐÍCH KHÔNG GÁN TỔ NGAY TỪ ĐẦU** cho học sinh trong dữ liệu JSON hay danh sách lớp.
+   * **Thực tế lớp học & Lý do KHÔNG gán tổ cố định:** Trong thực tế giảng dạy tiểu học, mỗi lần giáo viên gặp lại bất kỳ lớp nào (mỗi tuần, mỗi buổi học) là lớp đó lại đổi chỗ ngồi một lần (do GVCN sắp xếp lại vị trí hoặc học sinh tự đổi máy). Do đó, hệ thống **CHỦ ĐÍCH KHÔNG GÁN TỔ NGAY TỪ ĐẦU** cho học sinh trong tệp `students_all_2026_2027.js` hay danh sách lớp.
    * **Không phải là lỗi (NOT A BUG):** Việc đến lượt thi của Tổ này nhưng bấm Gacha lại hiện tên học sinh đang ngồi ở Tổ khác là **hoàn toàn bình thường và đúng chủ đích thiết kế**. AI Agent TUYỆT ĐỐI KHÔNG xem đây là lỗi và không được tự ý ép gán cứng học sinh vào tổ hay khóa bộ lọc Gacha theo tổ giả định trong code.
    * **Quy trình bấm Gacha của Giáo viên:** Giáo viên bấm nút Gacha liên tục cho đến khi hiện ra tên một em đang ngồi ở **Tổ đang đến lượt** thì dừng lại và chốt em đó lên bảng (*"Gacha tới khi nào trúng thì thôi"*).
    * **Nguyên tắc an toàn lượt:** Nhờ nguyên tắc *Picked ≠ Done*, việc bấm Gacha nhiều lần để tìm đúng bạn thuộc tổ hoàn toàn không làm mất lượt của các bạn đã hiện tên trước đó.
@@ -355,7 +330,7 @@ $$\text{1. Chờ (Waiting)} \xrightarrow[\text{Bấm Gacha lại để quay ti�
      * Hiện Toast thông báo: `🎯 Đã chuyển lượt sang [Tên Tổ]!`.
      * Tự động lưu trạng thái lượt mới vào `localStorage`.
   2. **Bảo vệ bằng `event.stopPropagation()` trên các nút con:**
-     * Thẻ tổ thường chứa các nút chức năng nhỏ: Nút Phạt ồn (`🔇 -10%`), Ô sửa điểm inline (`.tscore` / `<input>`), Dropdown chọn học sinh (`<select>`), Nút xúc xắc (`🎲`).
+     * Thẻ tổ thường chứa các nút chức năng nhỏ: Nút Phạt ồn (`🤫 -10%`), Ô sửa điểm inline (`.team-card-score` / `<input>`), Dropdown chọn học sinh (`<select>`), Nút xúc xắc (`🎲`).
      * TẤT CẢ các phần tử con này **bắt buộc phải có `event.stopPropagation()`** để khi giáo viên bấm vào sửa điểm hay chọn học sinh thì **KHÔNG** bị kích hoạt nhầm sự kiện chuyển lượt của thẻ cha.
   3. **Đoạn mã chuẩn (Template):**
      ```javascript
@@ -438,9 +413,9 @@ KetQua_TinHoc{Khoi}_Lop_{Lop}_Tiet_{Tiet}_Ngay_{YYYY}-{MM}-{DD}_{HH}h{MM}p{SS}s.
 ```text
 "=== PHẦN 1: BẢNG XẾP HẠNG TỔ ==="
 "Thứ Hạng","Huy Chương","Danh Hiệu","Tổ / Đội","Điểm Số","Đồng Hạng","Ghi Chú"
-"Hạng 1","🥇","ĐỒNG QUÁN QUÂN","TỔ 1","1100","Có (Đồng điểm)","Xuất sắc"
-"Hạng 1","🥇","ĐỒNG QUÁN QUÂN","TỔ 3","1100","Có (Đồng điểm)","Xuất sắc"
-"Hạng 3","🥉","HẠNG BA","TỔ 2","1050","Không","Hoàn thành tốt"
+"Hạng 1","Huy chương Vàng","ĐỒNG QUÁN QUÂN","TỔ 1","1100","Có (Đồng điểm)","Xuất sắc"
+"Hạng 1","Huy chương Vàng","ĐỒNG QUÁN QUÂN","TỔ 3","1100","Có (Đồng điểm)","Xuất sắc"
+"Hạng 3","Huy chương Đồng","HẠNG BA","TỔ 2","1050","Không","Hoàn thành tốt"
 
 "=== PHẦN 2: ĐÁNH GIÁ THEO DÕI HỌC SINH (TT27 / SMAS) ==="
 "STT","Họ và Tên","Lớp","Câu hỏi","Kết quả","Bấm trượt","Di chuột (s)","Đánh giá TT27","Nhận xét SMAS"
@@ -496,7 +471,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
 #### 7.3.2 Cơ Chế Ẩn/Hiện Bằng Nút Hamburger (`☰`)
 * **Toàn quyền áp dụng:** Hệ thống **CHO PHÉP VÀ KHUYẾN KHÍCH** chuyển các thanh điều khiển, thanh công cụ giáo viên (Teacher Toolbar) hoặc sidebar quản trị thành giao diện trượt / ngăn kéo (Drawer / Collapsible Panel) đóng mở bằng nút Hamburger (`☰`).
 * **Cấu trúc UI chuẩn:**
-  1. **Nút Hamburger (`.btn-hamburger-toggle`):** BẮT BUỘC là **nút vuông độc lập (Square button tỷ lệ 1:1, khoảng 44px - 48px, KHÔNG CHỮ)**, chỉ chứa icon (`☰` khi đang đóng, `◀` hoặc `✕` khi đang mở). Nút luôn ghim cố định ở cạnh trên bên trái (`position: fixed; top: 12px - 14px; left: 12px - 14px; z-index: 9999;`). TUYỆT ĐỐI CẤM lồng nút vào thanh topbar hay container khác.
+  1. **Nút Hamburger (`.btn-hamburger-toggle`):** BẮT BUỘC là **nút vuông độc lập (Square button tỷ lệ 1:1, khoảng 44px - 48px, KHÔNG CHỮ)**, chỉ chứa icon (`☰` khi đang đóng, `◀` hoặc `✕` khi đang mở). Nút luôn ghim cố định nổi trên overlay (`position: fixed; top: 12px - 14px; left: 12px - 14px; z-index: 100020;`; riêng Khối 3 có Sidebar bên phải thì ghim góc trên bên phải tương ứng). TUYỆT ĐỐI CẤM lồng nút vào thanh topbar hay container khác.
   2. **Nút Điều Khiển Duy Nhất (Single Master Toggle):** Đây là công tắc duy nhất để đóng/mở sidebar. TUYỆT ĐỐI CẤM tạo thêm nút ẩn/thu gọn riêng bên trong Sidebar (như nút "◀ Thu gọn" trong header sidebar) gây lặp thừa thãi.
   3. **Lớp phủ nền mờ (`.teacher-drawer-overlay` / Backdrop):** Khi dùng dạng Drawer trượt toàn phần, phủ toàn màn hình (`position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(6px); z-index: 100010;`), giúp làm nổi bật menu khi mở.
   4. **Ngăn kéo điều khiển (`.teacher-drawer` hoặc Sidebar):** Trượt ra từ mép trái màn hình với animation mượt mà (`transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);`).
@@ -907,7 +882,7 @@ function resetLessonSession() {
 ### 10.4 Quy Chuẩn Luồng Giảng Dạy: Lên Lần Lượt Từng Em Trên Bảng — CẤM "Chấm Hàng Loạt" (Ở Chế Độ `legacy`)
 * **Luồng tương tác trên lớp (`legacy`):** Học sinh được gọi lên bảng lần lượt từng em (qua dropdown chọn tên hoặc bốc thăm Gacha) để trực tiếp thao tác máy, giải quyết ticket hoặc trả lời câu hỏi.
 * **CẤM Chấm Hàng Loạt thủ công (Batch Auto-grader) ở chế độ `legacy`:** Tuyệt đối không đưa các tính năng upload 35 file zip/docx thủ công lên máy giáo viên để chấm đồng loạt trong slide bài giảng truyền thống (`legacy`), gây rối giao diện và phá vỡ luồng sư phạm tương tác trực tiếp.
-* **Phân biệt với `TeamHub` (từ Tuần 14+):** Quy tắc này không mâu thuẫn với `TeamHub` — nơi trình duyệt của từng máy học sinh tự chấm cục bộ (`Local Grade`) rồi chỉ đẩy JSON kết quả gọn nhẹ (`Auto-Sync`) về Bảng Chiếu Live trên máy Giáo viên.
+* **Phân biệt với `TeamHub`:** Quy tắc này không mâu thuẫn với `TeamHub` — nơi trình duyệt của từng máy học sinh tự chấm cục bộ (`Local Grade`) rồi chỉ đẩy JSON kết quả gọn nhẹ (`Auto-Sync`) về Bảng Chiếu Live trên máy Giáo viên.
 
 ---
 
@@ -1004,7 +979,7 @@ Mỗi cá thể trong Phe Quỷ phải tuân theo 3 hệ số bất công tuyệ
     $$\text{Tổ 1} \longrightarrow \text{Tổ 2} \longrightarrow \text{Tổ 3} \longrightarrow \text{Tổ 4} \longrightarrow \mathbf{\text{Phe Quỷ (Debuff)}} \longrightarrow \dots$$
 * **CẤM Giơ tay tự do ở Lượt Quỷ:**
   * Ở lượt của Phe Quỷ, giao diện hiển thị cảnh báo đỏ/tím đậm kèm dòng chữ: *"⚠️ LƯỢT ĐẤU PHE QUỶ — HỆ SỐ BẤT CÔNG KÍCH HOẠT"*.
-  * Khóa quyền xung phong tự do. Giáo viên bấm nút `🎲 Gacha Phe Quỷ` để hệ thống tự động bốc ngẫu nhiên một em chưa hóa Slime trong danh sách Phe Quỷ lên bảng trả lời hoặc thực hành.
+  * Khóa quyền xung phong tự do. Giáo viên bấm nút `🎲` (`title="Bốc thăm ngẫu nhiên Phe Quỷ"`) để hệ thống tự động bốc ngẫu nhiên một em chưa hóa Slime trong danh sách Phe Quỷ lên bảng trả lời hoặc thực hành.
 
 ### 12.6.1 Quy Chuẩn Bắt Buộc Về Bộ Giao Diện Tương Tác Phe Quỷ (Demon UI/UX Components)
 Mọi bài học của Khối 5 khi hỗ trợ Phe Quỷ BẮT BUỘC phải trang bị đầy đủ bộ giao diện điều khiển thực tế, tuyệt đối CẤM chỉ code ngầm hoặc để thẻ rỗng:
@@ -1022,7 +997,7 @@ Mọi bài học của Khối 5 khi hỗ trợ Phe Quỷ BẮT BUỘC phải tra
      * Màn chiếu TV kích hoạt **Banner Sấm Sét Nổ Tung đỏ rực**: `💥 [TÊN HỌC SINH] ĐÃ BỊ NỔ TUNG (-[X] XU)! Điểm phạt chia đều cho Loài Người! Em bị phong ấn thành Slime Câm Lặng 🔇!`
 3. **Nút `😈 Phe Quỷ` trên Sidebar:** Đặt ngay trong khu vực công cụ của Giáo viên (cùng cụm Thêm HS, Quản lí HS). Click chuột là mở ngay Modal Add Phe Quỷ mà không cần nhớ phím tắt ngầm `Ctrl + Alt + D`.
 4. **Modal Add Phe Quỷ Tối Giản — Chuẩn Danh Sách Dọc (Single Vertical List) & 1 Nút Done Duy Nhất:**
-   * **TUYỆT ĐỐI CẤM Ô TEXT INPUT:** Không tạo ô gõ chữ nhập tên học sinh thủ công vì danh sách lớp đã có sẵn đầy đủ từ file JSON đồng bộ toàn trường.
+   * **TUYỆT ĐỐI CẤM Ô TEXT INPUT:** Không tạo ô gõ chữ nhập tên học sinh thủ công vì danh sách lớp đã có sẵn đầy đủ từ tệp `students_all_2026_2027.js` đồng bộ toàn trường.
    * **TUYỆT ĐỐI CẤM PHÂN MẢNH 2 BẢNG:** Không chia đôi thành bảng cả lớp dạng chip rồi bảng danh sách quỷ bên dưới gây lu bu rườm rà.
    * **Cấu trúc chuẩn mực:** Chỉ gồm **DUY NHẤT 1 DANH SÁCH XẾP DỌC** chứa toàn bộ học sinh trong lớp:
      - Mỗi học sinh là 1 hàng (row) xếp dọc theo thứ tự danh sách lớp (STT, Tên học sinh, Nút trạng thái bên phải).
@@ -1044,12 +1019,12 @@ Mọi bài học của Khối 5 khi hỗ trợ Phe Quỷ BẮT BUỘC phải tra
      * `🤡 Cố tình quậy phá / Cà khịa / Phá bĩnh: -150 Xu`
    * Bấm xong: Trừ điểm em đó, nếu vi phạm $\ge 3$ lần hoặc điểm $< 800$ Xu thì tự động kích hoạt **NỔ TUNG**.
 7. **Gacha Phe Quỷ:**
-   * Khi đến lượt Phe Quỷ: Nút `🎲 Gacha Phe Quỷ` chỉ bốc thăm trong số các em quỷ chưa bị biến thành Slime. Nếu chưa có ai ở Phe Quỷ, tự động mở Modal Add Phe Quỷ để giáo viên thêm trước.
+   * Khi đến lượt Phe Quỷ: Nút `🎲` (`title="Bốc thăm ngẫu nhiên Phe Quỷ"`, tuân thủ quy chuẩn chỉ hiển thị emoji `🎲` không chữ) chỉ bốc thăm trong số các em quỷ chưa bị biến thành Slime. Nếu chưa có ai ở Phe Quỷ, tự động mở Modal Add Phe Quỷ để giáo viên thêm trước.
 
 8. **Quyền Thực Hành Máy Tính Của Phe Quỷ (Vé Thử Thách Ma Giới Chặng 1 & 2):**
    * Học sinh Phe Quỷ vẫn có quyền được học và thực hành Tin học (chỉ khi hóa Slime mới bị tước quyền).
    * Trong Chặng 1 và Chặng 2, nếu lớp có học sinh Phe Quỷ, hệ thống tự động kích hoạt **Vé Thử Thách Của Phe Quỷ (Lượt Ma Giới - ticket.teamId: 99)** vào danh sách thi đấu.
-   * Đến lượt Phe Quỷ: Bấm `🎲 Gacha Phe Quỷ` để bốc 1 em quỷ lên máy làm bài Word. Các tổ Loài Người tham gia cược Đoán ĐẠT hay Bắt LỖI.
+   * Đến lượt Phe Quỷ: Bấm `🎲` để bốc 1 em quỷ lên máy làm bài Word. Các tổ Loài Người tham gia cược Đoán ĐẠT hay Bắt LỖI.
    * Máy Auto-Grader chấm: PASS thì cộng điểm cá nhân (trần 1000 Xu); FAIL/BUG thì trừ điểm cá nhân (-100 Xu), điểm phạt chia đều cho Loài Người, kiểm tra nổ tung nếu rớt sàn (< 800 Xu) hoặc vi phạm lần 3.
 
 ### 12.7 Kiến Trúc Kỹ Thuật & Phương Thức Kích Hoạt Ẩn
@@ -1088,10 +1063,10 @@ Mọi bài học của Khối 5 khi hỗ trợ Phe Quỷ BẮT BUỘC phải tra
   Hệ thống tự động bổ sung một sheet/bảng độc lập ở cuối file CSV xuất ra:
   ```text
   "=== PHẦN 3: HỒ SƠ THEO DÕI HÀNH VI & KỶ LUẬT (PHE QUỶ) ==="
-  "STT","Họ và Tên","Tổ Gốc","Điểm Cuối Tiết","Trạng Thái","Số Lần Phạt","Chép Vở","Đánh Giá TT27","Nhận Xét Kỷ Luật / SMAS"
-  "1","Nguyễn Văn X","Tổ 2","850 Xu","Chưa hoàn lương","2","Chưa đủ","H","Còn vi phạm trật tự, chịu án phạt Phe Quỷ; chưa hoàn thành việc chép bài vào vở, cần nhắc nhở."
-  "2","Trần Văn Y","Tổ 1","0 Xu","Slime Câm Lặng (Nổ tung)","3","Không chép","C","Cố ý gây mất trật tự vi phạm 3 lần/rớt sàn dưới 800 Xu và hóa Slime Câm Lặng; phạt chép phạt bài và cần GVCN chấn chỉnh."
-  "3","Lê Văn Z","Tổ 4","1000 Xu","Đã Ân Xá Hoàn Lương","1","Đầy đủ","H","Ban đầu có vi phạm nhưng đã tiếp thu tốt, nghiêm túc chép bài và được ân xá về lại tổ cũ."
+  "STT","Họ và Tên","Lớp","Điểm Cuối Tiết","Trạng Thái","Số Lần Phạt","Đánh Giá TT27","Nhận Xét Kỷ Luật / SMAS"
+  "1","Nguyễn Văn X","5-1","850 Xu","Chưa hoàn lương","2","H","Còn vi phạm trật tự, chịu án phạt Phe Quỷ; cần nhắc nhở thêm ý thức giờ học."
+  "2","Trần Văn Y","5-1","0 Xu","Slime Câm Lặng (Nổ tung)","3","C","Cố ý gây mất trật tự vi phạm 3 lần/rớt sàn dưới 800 Xu và hóa Slime Câm Lặng; cần GVCN và gia đình phối hợp chấn chỉnh."
+  "3","Lê Văn Z","5-1","1000 Xu","Đã Ân Xá Hoàn Lương","1","H","Ban đầu có vi phạm nhưng đã tiếp thu tốt, nghiêm túc học tập và được ân xá."
   ```
 * **Ma trận Sinh Câu Nhận Xét Kỷ Luật Tự Động:**
   1. **Nổ tung hóa Slime hoặc rớt dưới mốc sàn (< 800 Xu):** Đánh giá TT27 mức **C (Chưa hoàn thành)**. Nhận xét: *"Vi phạm kỷ luật giờ học (từ 3 lỗi hoặc tổng điểm rớt sàn dưới 800 Xu) và hóa Slime Câm Lặng; chưa hoàn thành yêu cầu tiết học, cần GVCN và gia đình phối hợp chấn chỉnh."*
@@ -1237,7 +1212,7 @@ Mẫu CSS chuẩn:
 
 ---
 
-## 16. QUY CHUẨN PHÒNG MÁY (`TeamHub`), CHẤM LOCAL MỌI DẠNG BÀI (`Local Grade → Auto-Sync`), CỔNG VÀO (`/vao/`) & RÀ SOÁT SLIDE 6–7 (`review-export.js`)
+## 16. QUY CHUẨN PHÒNG MÁY (`TeamHub`), CHẤM LOCAL MỌI DẠNG BÀI (`Local Grade → Auto-Sync`), CỔNG VÀO (`vao/index.html`) & RÀ SOÁT SLIDE 6–7 (`review-export.js`) — ÁP DỤNG 100% TOÀN REPO TIẾT DẠY
 
 ### 16.1 Định Nghĩa Lại `TeamHub` Là Lớp Đồng Bộ Kết Quả Tổng Quát (Transport Layer)
 * **TUYỆT ĐỐI không đóng khung `TeamHub` vào riêng bài nộp file Word/PowerPoint.**
@@ -1251,7 +1226,7 @@ Mẫu CSS chuẩn:
   2. `teacher` (**👨‍🏫 Máy Giáo Viên** — bảo vệ bằng PIN):
      * **Luôn là Demo thuần:** Không cộng/trừ điểm các tổ và không ghi log học sinh khi GV làm mẫu trên bất kỳ slide nào; luôn có nút `🔄 Làm lại Demo` (giữ nguyên điểm tổ).
      * Có nút **`📢 Mở cổng HS`** phát bài & lớp đang dạy ra trang [vao/index.html](vao/index.html) (`set_room`) và nút **`📡 Thu Bài Live`** mở **Bảng Chiếu Live** hiển thị to rõ (cự ly 8–10m) cho cả lớp quan sát tiến độ và thi đua.
-  3. `team` (**🛡️ Máy Học Sinh / Máy Tổ — Vỏ Học Sinh Tối Giản `Student Shell` từ Tiết 14+, không sửa ngược Tiết 13**):
+  3. `team` (**🛡️ Máy Học Sinh / Máy Tổ — Vỏ Học Sinh Tối Giản `Student Shell`, áp dụng cho 100% tiết dạy toàn repo**):
      * **Xóa cửa ải Setup GV:** Khi vào qua `/vao/` (`role === 'team'`), tuyệt đối không hiện Setup 3 vai trò, không hiện nút `Cài Link Thu Bài`, `Điểm sàn`, `Dọn dữ liệu máy` hay công cụ GV. Chỉ có 2 bước chạm (chọn Tổ/Máy hoặc tự nhận `Máy XX` cố định + chạm chọn thẻ tên 1 chạm) rồi bấm nút trung tâm `🚀 VÀO LÀM BÀI`.
      * **Thanh trạng thái đỉnh siêu mỏng (~48px) & 2 kiểu sân khấu:** Ẩn hoàn toàn các slide TV (Khởi động, Ghi bài, Vòng quay, Bảng vàng, Rà soát), xóa Sidebar `355px` & thanh tab nhiều slide; thay bằng 1 thanh trạng thái mảnh ~48px trên đỉnh (`[Tên Tổ/Máy | Tiến độ | ☁️ Đã gửi thầy]`). Hỗ trợ 2 kiểu sân khấu: **Toàn màn hình (Full-focus)** cho game chuột/phím/trắc nghiệm/truyện và **1 cột hẹp chia đôi màn hình (`500px–600px`)** cho bài dùng phần mềm ngoài (Word/PowerPoint/Paint). **Không khóa cứng `100vh; overflow: hidden`** (giảm chữ & element để vừa khung, nếu lỡ tràn thì cho cuộn bình thường).
      * **Ngôn ngữ trẻ em & Checklist cục bộ:** Chuyển thuật ngữ kỹ thuật sang ngôn ngữ hành động (`Bước 1`, `Kiểm tra bài`, `1. Tải bài về máy`), cắt bỏ `lead-text` dài, `.econ-note`, `<textarea readonly>` lặp đề; tách đề thành từng dòng ngắn có checkbox tự tick.
@@ -1285,7 +1260,7 @@ Mẫu CSS chuẩn:
 * Mọi thao tác phạt ồn (`-10%`) hoặc sửa điểm trực tiếp (Sidebar / Slide 7) phải gọi `TeamHub.recordManualOffset(state, teamName, delta)` để áp dụng công thức `startingScore + liveScore + manualOffset`, tuyệt đối không bị ghi đè mất điểm phạt/thưởng khi nạp Live lại.
 
 ### 16.5 Slide 6–7 Rà Soát TT27 / SMAS & Xuất CSV Dùng Chung (`shared/js/review-export.js`)
-* Chỉ máy Giáo viên thực hiện khâu tổng kết: mọi tiết từ Tuần 14 trở đi nhúng `../../shared/js/review-export.js` và khởi tạo `ReviewExport.createController(...)` để quản lý thống nhất:
+* Chỉ máy Giáo viên thực hiện khâu tổng kết: **100% các tiết dạy toàn repo** nhúng `../../shared/js/review-export.js` và khởi tạo `ReviewExport.createController(...)` để quản lý thống nhất:
   1. **Slide 6:** Bảng vàng vinh danh xếp dọc chuẩn đồng hạng (`calculateRankings`).
   2. **Slide 7 (`#slide-7`):** Lưới sửa điểm Tổ/Máy, thanh tìm kiếm + bộ lọc (`Tất cả` / `Đã thực hành` / `Chưa thực hành`), pills sửa mức `T / H / C / Chưa`, ô sửa trực tiếp nhận xét `SMAS`, nút `🔄 Tính lại theo Nhật ký`.
   3. **Xuất CSV Multi-Section:** Đóng gói bảng xếp hạng + nhật ký + đánh giá HS toàn lớp (+ section `demonConfig` cho Khối 5) gọi `window.uploadCsvToDrive` và `LessonExport.buildFileName`.
@@ -1299,7 +1274,7 @@ Mẫu CSS chuẩn:
   * Nav & Sidebar: `.top-nav`, `.top-lesson-meta`, `.nav-tabs`, `.nav-tab[data-slide="6"]`, `.nav-tab[data-slide="7"]`, `#sidebarPanel` hoặc `#sidebar`.
   * Slide 6–7: `#winnerBanner`, `#leaderboardList`, `#btn-slide6-export`, `#btn-slide6-review`, `#reviewTeamsGrid`, `#reviewStudentStats`, `#reviewSearchInput`, `.review-filter-btn[data-rfilter]`, `#reviewStudentsTbody`.
 
-### 16.7 Quy Hoạch Chuẩn Giao Diện PC Tự Làm Theo Từng Khối (Từ Tiết 14+, Không Sửa Ngược Tiết 13)
+### 16.7 Quy Hoạch Chuẩn Giao Diện PC Tự Làm Theo Từng Khối (Áp Dụng 100% Tiết Dạy Toàn Repo)
 * **Khối 1 & 2:** Sân chơi Full-focus trực quan 100% (chỉ 1 bài tập chuột/phím ở giữa + thanh tiến độ `3/10` ở trên); bỏ Tổ, Gacha, đồng hồ đếm giây, modal chuyển lượt; phải tự hiểu bằng hình/icon + 2–5 chữ (không phụ thuộc `speechSynthesis`).
 * **Khối 3:** Chế độ đọc truyện/tình huống Full-focus độc lập (khung minh họa + thoại ngắn + 3 nút chọn lớn); bỏ bảng Tâm trạng 4 tổ, bỏ chọn HS từng lượt, bỏ thanh giải cứu & xếp hạng ở sidebar.
 * **Khối 4:** Bố cục 1 cột chia đôi được màn hình (`500px–600px`, không khóa `100vh`): hình mẫu Slide thu gọn + 2–3 gạch đầu dòng ngắn + 1 khung thả `.pptx` chấm cục bộ & Auto-Sync. Mục AI bắt lỗi: bỏ `<textarea readonly>` lặp đề, bấm thẻ lệnh là chạy và hiện luôn 4 slide để bấm tìm lỗi.

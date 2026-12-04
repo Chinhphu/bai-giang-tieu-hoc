@@ -21,7 +21,7 @@ Mọi mã nguồn do AI sinh ra hoặc chỉnh sửa BẮT BUỘC phải tuân t
   * Âm thanh (SFX): Dùng 100% Web Audio API synthesizer sinh sóng âm, không dùng file `.mp3` ngoài.
   * Font chữ (Baloo 2, Nunito, Quicksand, Be Vietnam Pro): Lưu trữ 100% offline file `.woff2` tại `assets/fonts/` và nạp qua `shared/css/core.css`. Tuyệt đối không dùng CDN font ngoài và không để thiếu font làm rơi về font mặc định Segoe UI.
   * Sinh & Chấm tệp Office (`.docx`, `.pptx` offline): BẮT BUỘC kế thừa bộ lõi dùng chung **`shared/js/ooxml-core.js`** (`window.OoxmlCore` — gồm `SimpleZipBuilder`, `SimpleZipReader`, `classifyColorGroup`, và thống nhất dùng **`OoxmlCore.setupOfficeDropzone`** cho mọi vùng kéo thả) nạp **trước** `shared/js/docx-grader.js` hoặc `shared/js/pptx-grader.js`. Tuyệt đối không copy-paste lại mã nguồn ZIP/Color/Dropzone giữa các module. Không lưu tệp `.docx`/`.pptx` nhị phân vào repo — tệp thực hành mẫu phải được sinh động bằng JS qua `SimpleZipBuilder`.
-  * Thu bài phòng máy (`shared/js/team-hub.js`) & Bảng vàng / Rà soát Slide 6–7 / CSV (`shared/js/review-export.js`): Dùng chung cho mọi tiết từ Tuần 14 trở đi, không viết lặp lại logic Live hay Rà soát TT27/SMAS trong file HTML từng tiết.
+  * Thu bài phòng máy (`shared/js/team-hub.js`) & Bảng vàng / Rà soát Slide 6–7 / CSV (`shared/js/review-export.js`): Dùng chung cho **100% mọi tiết dạy Khối 1–5**, không viết lặp lại logic Live hay Rà soát TT27/SMAS trong file HTML từng tiết.
   * **Kho ảnh minh họa dùng chung (`assets/images/minh-hoa/`):** Toàn bộ hình ảnh minh họa của các tiết học đặt tập trung tại `assets/images/minh-hoa/` và tham chiếu bằng đường dẫn tương đối (`../../assets/images/minh-hoa/<ten-anh>.png`), không để rải rác trong từng thư mục `tiet-X/`.
 
 ### 2. An toàn & Chống mất dữ liệu (`prevent-reload`) & Ngoại lệ Hard Reload cho Giáo viên
@@ -78,7 +78,7 @@ $$\text{Chờ (Waiting)} \xrightarrow{\text{Bốc thăm Gacha / Chọn}} \text{L
   * **1. Khi phát biểu tự do (Khởi động, Khám phá, Vấn đáp giữa giờ, Chốt bài):** Thao tác chọn học sinh **CHỈ DÙNG ĐỂ GHI NHẬN (LOG) DỮ LIỆU CÁ NHÂN** (ghi nhận em đó đã tham gia, đúng/sai, xếp loại TT27 để xuất CSV cuối tiết). **TUYỆT ĐỐI KHÔNG tự động cộng/trừ điểm vào Tổ** để tránh làm loãng hoặc mất cân bằng bảng điểm thi đua.
   * **2. Chỉ khi bước vào VÒNG ĐẤU GAME / THỬ THÁCH CHÍNH THỨC:** Điểm số câu trả lời mới được kích hoạt cộng/trừ vào điểm số của Tổ thi đua!
 * **Ứng dụng linh hoạt theo chế độ & Quy chuẩn "Gacha tới khi trúng thì thôi":**
-  * **Thực tế lớp học & Lý do tuyệt đối KHÔNG gán tổ cố định:** Mỗi lần giáo viên gặp lại bất kỳ lớp nào thì lớp đó lại đổi chỗ ngồi một lần (do GVCN xếp lại chỗ hoặc học sinh tự đổi vị trí trong phòng máy). Do đó, hệ thống **QUYẾT ĐỊNH KHÔNG GÁN TỔ NGAY TỪ ĐẦU** cho học sinh trong dữ liệu JSON hay danh sách lớp.
+  * **Thực tế lớp học & Lý do tuyệt đối KHÔNG gán tổ cố định:** Mỗi lần giáo viên gặp lại bất kỳ lớp nào thì lớp đó lại đổi chỗ ngồi một lần (do GVCN xếp lại chỗ hoặc học sinh tự đổi vị trí trong phòng máy). Do đó, hệ thống **QUYẾT ĐỊNH KHÔNG GÁN TỔ NGAY TỪ ĐẦU** cho học sinh trong tệp dữ liệu `students_all_2026_2027.js` hay danh sách lớp.
   * **Chế độ Toàn lớp / Cá nhân:** Bấm Gacha để quay ngẫu nhiên cả lớp, ưu tiên em chưa tham gia.
   * **Chế độ Thi đua Theo Tổ ("Gacha tới khi nào trúng thì thôi"):** 
     * Việc lượt thi của Tổ này nhưng quay Gacha lại trúng học sinh đang ngồi ở Tổ khác là **HOÀN TOÀN BÌNH THƯỜNG VÀ ĐÚNG CHỦ ĐÍCH THIẾT KẾ**, tuyệt đối **KHÔNG PHẢI LÀ LỖI (NOT A BUG)**. AI Agent TUYỆT ĐỐI KHÔNG tự ý ép buộc gán cứng học sinh vào tổ hay khóa bộ lọc Gacha theo tổ giả định trong code.
@@ -94,7 +94,7 @@ $$\text{Chờ (Waiting)} \xrightarrow{\text{Bốc thăm Gacha / Chọn}} \text{L
     * Bật thông báo Toast nhẹ trên màn chiếu: *Ví dụ: `🎯 Đã chuyển lượt sang Tổ X!`*
     * Tự động lưu lượt mới vào `localStorage` (thông qua `sessionManager.save`).
     * **Chuyển nhanh sang Lượt Demo (teamId: 0) và Phe Quỷ (teamId: 99):** Do Thầy/Cô Demo và Phe Quỷ không nằm trong danh sách các tổ học sinh bình thường, hệ thống **bắt buộc hỗ trợ bấm trực tiếp vào tiêu đề 😈 PHE QUỶ trên Sidebar để nhảy sang lượt Quỷ (`switchTeamTurn(99)`)** và **bấm vào badge `Đội thi: ...` trên đầu thẻ Ticket để quay nhanh về lượt Demo (`switchTeamTurn(0)`)**.
-    * **Chống bấm nhầm (stopPropagation):** Các nút bấm chức năng bên trong thẻ tổ (như nút Phạt ồn `🔇`, ô sửa điểm inline `<input>` / `.tscore`, dropdown chọn học sinh `<select>`, nút xúc xắc `🎲`) BẮT BUỘC phải có `event.stopPropagation()` để khi giáo viên bấm sửa điểm hoặc phạt không bị vô tình chuyển lượt.
+    * **Chống bấm nhầm (stopPropagation):** Các nút bấm chức năng bên trong thẻ tổ (như nút Phạt ồn `🤫 -10%`, ô sửa điểm inline `<input>` / `.team-card-score`, dropdown chọn học sinh `<select>`, nút xúc xắc `🎲`) BẮT BUỘC phải có `event.stopPropagation()` để khi giáo viên bấm sửa điểm hoặc phạt không bị vô tình chuyển lượt.
 * **BẮT BUỘC Chọn Học Sinh Trước Khi: Hiện Đáp Án / Ghi Nhận Đúng Sai / Bắt Đầu Quest:**
   * **Mục đích sư phạm:** Tránh việc giáo viên hoặc học sinh vô tình bấm xem trước đáp án, ghi nhận điểm ảo khi chưa có bạn nào phát biểu, hoặc bấm đồng hồ chạy khi chưa có học sinh lên máy.
   * **Quy tắc chặn tuyệt đối:**
@@ -196,7 +196,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
 ### 11. Quy Chuẩn Nút Làm Mới Tiết Học / Dạy Lớp Mới (Clean Session Reset)
 * **Phạm vi áp dụng:** BẮT BUỘC có mặt trên **100% file HTML của bài học và mini-game**.
 * **Vị trí & Thiết kế — Duy Nhất 1 Nút Trong Sidebar:**
-  * **DUY NHẤT 1 NÚT** đặt gọn gàng trong Sidebar (thanh công cụ quản trị của Giáo viên), có nhãn rõ ràng: `🔄 Dạy Lớp Mới` (hoặc `🗑️ Làm mới tiết học`).
+  * **DUY NHẤT 1 NÚT** đặt gọn gàng trong Sidebar (thanh công cụ quản trị của Giáo viên), có nhãn thống nhất: `🔄 Dạy Lớp Mới`.
   * **TUYỆT ĐỐI CẤM đặt nút xóa phiên trên thanh Topbar** (màn chiếu chính trước mặt học sinh). Màn chiếu phải luôn sạch sẽ, không để lộ các nút kỹ thuật xóa dữ liệu.
 * **Cơ chế xác nhận an toàn 1 chạm:**
   * Khi giáo viên chủ động bấm nút `🔄 Dạy Lớp Mới`: Chỉ hiển thị 1 câu xác nhận ngắn gọn: `confirm('Bắt đầu tiết dạy mới cho lớp tiếp theo?')`.
@@ -229,7 +229,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
     * Mọi thao tác **bấm trừ điểm** trong tiết học hoặc mini-game (bấm nút phạt ồn `🤫 -10%`, trừ điểm trả lời sai / cá cược, nút trừ điểm nhanh, phạt Phe Quỷ `⚡ Phạt`...) **BẮT BUỘC phải phát ra tiếng động cảnh báo** (`SFX.penalty()` / `playPenaltySound()` / `playNoiseAlert()` qua Web Audio API) **kèm giọng đọc qua Web Speech API (`window.speechSynthesis`, hoàn toàn offline, không dùng `.mp3` hay API ngoài)**.
     * **Quy tắc đọc bắt buộc (Chạy 100% trên mọi máy Windows/Chrome mặc định):**
       * **Đọc Tiếng Anh mặc định để tương thích mọi máy:** Do các máy Windows/Chrome trường học mặc định chỉ cài sẵn giọng Tiếng Anh (không có sẵn gói giọng Tiếng Việt), hệ thống tự động quy đổi tên tổ sang Tiếng Anh: `"Tổ 1"` $\rightarrow$ **`"Team 1"`**, `"Tổ 2"` $\rightarrow$ **`"Team 2"`**, ..., `"Phe Quỷ"` $\rightarrow$ **`"Demon"`**.
-      * **Chỉ đọc tên tổ, đọc nhanh, dứt khoát:** Chỉ đọc duy nhất `"Team [Số]"` (không đọc dài dòng `"bị trừ ... điểm"`), thiết lập tốc độ đọc nhanh (`utter.rate = 1.25`), phát ngay sau tiếng động (`~100ms`), gán `utter.lang = 'en-US'` và chọn voice Tiếng Anh (`en-US` / `en`). Nếu phạt cá nhân theo tên học sinh có dấu Tiếng Việt mà máy không có voice `vi*`, tự đọc `"Demon"` để tránh giọng Anh đọc méo tên.
+      * **Chỉ đọc tên tổ, đọc nhanh, dứt khoát:** Chỉ đọc duy nhất `"Team [Số]"` (không đọc dài dòng `"bị trừ ... điểm"`), thiết lập tốc độ đọc nhanh (`utter.rate = 1.25`), phát ngay sau tiếng động (`~100ms`), gán `utter.lang = 'en-US'` và chọn voice Tiếng Anh (`en-US` / `en`). Riêng khi phạt cá nhân ở **Phe Quỷ Khối 5** (nếu máy không có voice `vi*`), tự đọc `"Demon"` để tránh giọng Anh đọc méo tên (tuyệt đối không đọc `"Demon"` ở Khối 1–4).
     * **An toàn & Chống dồn giọng:** Gọi `speechSynthesis.cancel()` trước khi đọc lượt mới; tôn trọng nút tắt tiếng (Mute) và bọc `try...catch` an toàn.
 
 ### 13. Cơ Chế Xếp Rank Đồng Hạng & Vinh Danh Công Bằng (Tie-Ranking)
@@ -296,8 +296,8 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
   * **Ý nghĩa sư phạm:** Học sinh cá biệt vẫn có quyền được học và thực hành Tin học (chỉ khi bị nổ tung thành Slime mới bị tước quyền). Việc cho các em lên máy làm bài Word vừa giúp các em rèn luyện kỹ năng, vừa tạo cơ hội chuộc tội gỡ điểm, biến tiết học thành một trận đấu kịch tính cao độ.
   * **Vòng thi thực hành Chặng 1 & 2:** Nếu lớp có học sinh Phe Quỷ (`demonRecords.length > 0`), hệ thống tự động kích hoạt **Vé Thử Thách Của Phe Quỷ (Lượt Ma Giới)** vào danh sách thi đấu.
   * **Đến lượt Phe Quỷ:**
-    - Bấm `🎲 Gacha Phe Quỷ` $\rightarrow$ Bốc ngẫu nhiên 1 em quỷ (chưa hóa Slime) **lên máy tính thực hành**.
-    - Em quỷ tải đề `BaiThucHanh_To_Quy_KemDuaHau.docx` về máy để làm.
+    - Bấm nút `🎲` (`title="Bốc thăm ngẫu nhiên Phe Quỷ"`) → Bốc ngẫu nhiên 1 em quỷ (chưa hóa Slime) **lên máy tính thực hành**.
+    - Em quỷ tải tệp thực hành `.docx` của bài về máy để làm.
     - Toàn bộ các tổ Loài Người quan sát và tham gia Sàn cược: `👍 Đoán ĐẠT` hay `🐛 Bắt LỖI`.
     - Máy Auto-Grader chấm:
       + **Nếu PASS:** Em quỷ được cộng điểm cá nhân (+earnedBonus, trần tối đa 1000 Xu để bảo toàn mạng sống).
@@ -316,7 +316,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
   * **1. Nút `😈 Phe Quỷ` trên Sidebar:**
     * Nằm trực quan trong cụm `🛠️ CÔNG CỤ TIẾT HỌC` của Sidebar, bấm là mở ngay Bảng Add Phe Quỷ.
   * **2. Modal Add Phe Quỷ Tối Giản — Chuẩn Danh Sách Dọc (Single Vertical List) & 1 Nút Xong Duy Nhất:**
-    * **TUYỆT ĐỐI CẤM Ô TEXT INPUT:** Không tạo ô gõ chữ nhập tên học sinh thủ công vì danh sách lớp đã có sẵn đầy đủ từ file JSON đồng bộ toàn trường.
+    * **TUYỆT ĐỐI CẤM Ô TEXT INPUT:** Không tạo ô gõ chữ nhập tên học sinh thủ công vì danh sách lớp đã có sẵn đầy đủ từ tệp `students_all_2026_2027.js` đồng bộ toàn trường.
     * **TUYỆT ĐỐI CẤM PHÂN MẢNH 2 BẢNG:** Không chia đôi thành bảng cả lớp dạng chip rồi bảng danh sách quỷ bên dưới gây lu bu rườm rà.
     * **Cấu trúc chuẩn mực:** Chỉ gồm **DUY NHẤT 1 DANH SÁCH XẾP DỌC** chứa toàn bộ học sinh trong lớp:
       - Mỗi học sinh là 1 hàng (row) xếp dọc theo thứ tự danh sách lớp (STT, Tên học sinh, Nút trạng thái bên phải).
@@ -337,7 +337,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
       - `🤡 Cố tình quậy phá / Cà khịa / Phá bĩnh: -150 Xu`
     * Bấm xong: Trừ điểm em đó, nếu vi phạm $\ge 3$ lần hoặc điểm $< 800$ Xu thì tự động kích hoạt **NỔ TUNG**.
   * **5. Gacha Phe Quỷ:**
-    * Khi đến lượt Phe Quỷ: Nút `🎲 Gacha Phe Quỷ` chỉ bốc thăm trong số các em quỷ chưa bị biến thành Slime. Nếu chưa có ai ở Phe Quỷ, tự động mở Modal Add Phe Quỷ để giáo viên thêm trước.
+    * Khi đến lượt Phe Quỷ: Nút `🎲` (`title="Bốc thăm ngẫu nhiên Phe Quỷ"`, tuân thủ quy chuẩn chỉ dùng duy nhất emoji `🎲` không chữ) chỉ bốc thăm trong số các em quỷ chưa bị biến thành Slime. Nếu chưa có ai ở Phe Quỷ, tự động mở Modal Add Phe Quỷ để giáo viên thêm trước.
 * **Báo cáo CSV Riêng Biệt & Nhận Xét Nghiêm Khắc (Anti-Sugarcoating):**
   * Tách riêng bảng: `=== THEO DÕI HÀNH VI & KỶ LUẬT (PHE QUỶ) ===`.
   * Xếp loại TT27: Mặc định là **C (Chưa hoàn thành)** nếu bị nổ tung/rớt sàn, hoặc **H (Hoàn thành nhưng cần rèn luyện thêm ý thức)** nếu chưa nổ tung. Nhận xét trung thực gửi GVCN/phụ huynh.
@@ -415,7 +415,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
     * Nút Hamburger BẮT BUỘC là một **nút vuông đơn lẻ (Square button tỷ lệ 1:1, kích thước $44\text{px} \times 44\text{px}$ hoặc $48\text{px} \times 48\text{px}$)**, bo góc nhẹ ($8\text{px} - 10\text{px}$).
     * **TUYỆT ĐỐI KHÔNG có chữ:** Chỉ hiển thị icon duy nhất (`☰` khi đang đóng, `◀` hoặc `✕` khi đang mở). TUYỆT ĐỐI CẤM gắn thêm chữ rườm rà như *"Ẩn Sidebar"*, *"Hiện Bảng Điểm"*, *"Menu Giáo Viên"*...
   * **2. Luôn Hiển Thị Cố Định Ở Cạnh Trên Bên Trái:**
-    * Nút ghim cố định ở góc trên bên trái màn hình (`position: fixed; top: 12px - 14px; left: 12px - 14px; z-index: 9999;`).
+    * Nút ghim cố định ở góc trên bên trái màn hình (`position: fixed; top: 12px - 14px; left: 12px - 14px; z-index: 100020;`, luôn nổi trên overlay drawer; riêng Khối 3 có Sidebar bên phải thì đặt nút vuông cố định góc trên bên phải tương ứng để không lệch trục đóng mở).
     * **TUYỆT ĐỐI CẤM lồng nút vào container hay thanh khác:** Không được nhét nút này vào bên trong thanh `header-topbar`, thanh header, thanh tab hay bất kỳ khung chứa nào. Nút phải đứng độc lập ở góc màn hình.
   * **3. Nút Điều Khiển Duy Nhất (Single Master Toggle) — TUYỆT ĐỐI CẤM Nút Ẩn Riêng Trong Sidebar:**
     * Nút vuông cạnh trên bên trái chính là **công tắc duy nhất** để điều khiển trạng thái mở/đóng của Sidebar:
@@ -432,7 +432,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
   * Tiết dạy trên màn chiếu TV / bảng tương tác vận hành theo mô hình: **Giáo viên gọi lần lượt từng em học sinh lên bảng** (thông qua dropdown chọn tên hoặc bốc thăm ngẫu nhiên bằng Gacha) để trực tiếp thao tác, trả lời câu hỏi, giải quyết tình huống săn bug, hoặc tương tác với phần mềm.
 * **TUYỆT ĐỐI CẤM chức năng "Chấm Hàng Loạt" thủ công (Batch Auto-grader) ở chế độ `legacy`:**
   * Không bao giờ thêm các tính năng như nộp file zip, upload hàng loạt 35 file docx/pptx của cả lớp lên máy giáo viên để chấm đồng loạt trên slide bài giảng (`legacy`).
-  * Quy tắc này **không mâu thuẫn với `TeamHub`** (từ Tuần 14+): trong mô hình phòng máy `TeamHub`, mỗi máy học sinh tự chấm cục bộ (`Local Grade`) ngay trên trình duyệt của mình rồi chỉ đẩy dữ liệu JSON kết quả gọn nhẹ (`Auto-Sync`) về Bảng Chiếu Live trên máy Giáo viên.
+  * Quy tắc này **không mâu thuẫn với `TeamHub`**: trong mô hình phòng máy `TeamHub`, mỗi máy học sinh tự chấm cục bộ (`Local Grade`) ngay trên trình duyệt của mình rồi chỉ đẩy dữ liệu JSON kết quả gọn nhẹ (`Auto-Sync`) về Bảng Chiếu Live trên máy Giáo viên.
 
 ### 22. Quy Chuẩn Vấn Đáp Quy Trình Thao Tác (Khám Phá): Show Bước Lộn Xộn & Chọn Thứ Tự Trắc Nghiệm
 * **Bản chất tâm lý & Sư phạm:** Học sinh tiểu học chưa có khả năng diễn đạt lưu loát từng bước thao tác kỹ thuật dài dòng. Nếu bắt học sinh đứng lên trả lời miệng hoặc học vẹt 4 bước thực hiện, các em sẽ lúng túng, ngập ngừng, làm chùng không khí lớp học.
@@ -466,7 +466,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
     * Nếu đặt `@media (max-width: 1200px) { grid-template-columns: 1fr; }`, giao diện sẽ tự động sập thành 1 cột dọc dài lê thê > 1400px, ép người dùng phải cuộn lên cuộn xuống liên tục và phá nát bố cục quan sát.
     * Bố cục 2 cột song song 1/3 — 2/3 trên màn chiếu TV **phải được duy trì cố định trên mọi độ phân giải màn chiếu**!
 
-### 24. Quy Chuẩn Phòng Máy Tổng Quát (`TeamHub`: Chấm Local Mọi Dạng Bài → Chiếu Live → GV Xuất CSV), Cổng Vào (`/vao/`) & Rà Soát Slide 6–7 (`review-export.js`) (Áp Dụng Từ Tuần 14+)
+### 24. Quy Chuẩn Phòng Máy Tổng Quát (`TeamHub`: Chấm Local Mọi Dạng Bài → Chiếu Live → GV Xuất CSV), Cổng Vào (`vao/index.html`) & Rà Soát Slide 6–7 (`review-export.js`) (Áp Dụng Toàn Repo 100% Tiết Dạy)
 * **1. Định nghĩa lại `TeamHub` là lớp đồng bộ kết quả tổng quát (Transport Layer):**
   * **TUYỆT ĐỐI KHÔNG đóng khung `TeamHub` vào riêng bài nộp file Word/PowerPoint.**
   * Cơ chế chuẩn áp dụng cho **100% các dạng hoạt động** (trắc nghiệm, ghép chuột, luyện gõ phím WPM/Telex, Visual Novel/tình huống, trò chơi tương tác, và thực hành Office `.docx`/`.pptx`):
@@ -476,7 +476,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
   * **`legacy` (`📺 1 Máy TV`):** Giữ nguyên 100% luồng dạy học truyền thống (mặc định).
   * **`teacher` (`👨‍🏫 Máy Giáo Viên` — khóa PIN):** **LUÔN là chế độ Demo thuần (TUYỆT ĐỐI KHÔNG cộng/trừ điểm các tổ hay ghi log học sinh khi GV thao tác thử trên các slide)**, có nút `🔄 Làm lại Demo` (giữ nguyên điểm các tổ), nút `📢 Mở cổng HS` phát link ra `/vao/`, và modal **Bảng Chiếu Live (`📡 Thu Bài Live`)** hiển thị to rõ ở cự ly 8–10m để cả lớp quan sát tiến độ và thi đua.
   * **`team` (`🛡️ Máy Học Sinh / Máy Tổ`):**
-    * Khi vào bài ở chế độ `team` (PC Học sinh), áp dụng trọn bộ **Quy chuẩn Vỏ Học Sinh Tối Giản (`Student Shell` — Mục 25, áp dụng từ Tiết 14+, không sửa ngược Tiết 13)**: vào thẳng khu thực hành, ẩn toàn bộ slide TV (Khởi động, Ghi bài, Vòng Quay, Bảng vàng, Rà soát), bỏ Sidebar `355px` & thanh nhiều tab để hỗ trợ 2 kiểu sân khấu (Toàn màn hình Full-focus hoặc 1 cột hẹp chia đôi màn hình `500px–600px`), không khóa cứng `100vh; overflow: hidden` (giảm tối đa chữ & element để tự vừa khung; lỡ tràn cho cuộn bình thường).
+    * Khi vào bài ở chế độ `team` (PC Học sinh), áp dụng trọn bộ **Quy chuẩn Vỏ Học Sinh Tối Giản (`Student Shell` — Mục 25, áp dụng cho 100% tiết dạy toàn repo)**: vào thẳng khu thực hành, ẩn toàn bộ slide TV (Khởi động, Ghi bài, Vòng Quay, Bảng vàng, Rà soát), bỏ Sidebar `355px` & thanh nhiều tab để hỗ trợ 2 kiểu sân khấu (Toàn màn hình Full-focus hoặc 1 cột hẹp chia đôi màn hình `500px–600px`), không khóa cứng `100vh; overflow: hidden` (giảm tối đa chữ & element để tự vừa khung; lỡ tràn cho cuộn bình thường).
     * **Chuẩn Payload kết quả chung & Bảng Chiếu Live (`getStageItems` / `TeamHub` Payload):**
       ```javascript
       {
@@ -506,12 +506,12 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
   * Thống nhất dùng `window.OoxmlCore.setupOfficeDropzone(...)` cho mọi vùng kéo thả `.docx`/`.pptx`.
   * Mọi nút tải tệp thực hành / ảnh mẫu cho HS BẮT BUỘC có **khóa chống bấm liên tiếp** (disable ngắn ~3–5 giây chống tải trùng `(1), (2)...`), sau đó đổi sang trạng thái `"✅ Đã tải vào Downloads"` kèm link phụ nhỏ `"Tải lại nếu lỡ xóa"`. Với bài sửa nối tiếp trên cùng 1 tệp Word/PPT, từ Bước 2 trở đi ẩn/thu gọn nút tải file gốc để HS không tải đè mất bài.
   * Đặt dải 3 bước bằng icon ngay sát nút tải: `① Mở file góc trên Chrome → bấm nút vàng [Enable Editing] → ② Sửa xong bấm [Ctrl + S] → ③ Chọn file ở mục [Downloads]`.
-* **6. Bộ DOM Hooks Chuẩn Cho `TeamHub` & `ReviewExport` (Áp Dụng Mọi Tiết Từ Tuần 14+):**
+* **6. Bộ DOM Hooks Chuẩn Cho `TeamHub` & `ReviewExport` (Áp Dụng Toàn Bộ Tiết Dạy):**
   * **Setup:** `#setup-screen` (`.setup-card` hoặc `.setup-box`), `#classSel`, `#teamCountSel`, `#startScoreInput`, `.btn-start-lesson`.
   * **Workspace & Nav:** `.top-nav`, `.top-lesson-meta`, `.nav-tabs`, `.nav-tab[data-slide="6"]`, `.nav-tab[data-slide="7"]`, Sidebar `#sidebarPanel` hoặc `#sidebar`.
   * **Slide 6–7:** `#winnerBanner`, `#leaderboardList`, `#btn-slide6-export`, `#btn-slide6-review`, `#reviewTeamsGrid`, `#reviewStudentStats`, `#reviewSearchInput`, `.review-filter-btn[data-rfilter]`, `#reviewStudentsTbody`.
 
-### 25. Quy Chuẩn UI Tối Giản Cho Học Sinh Tự Thao Tác PC (`Student Shell` — Áp Dụng Từ Tiết 14 Trở Đi, Không Sửa Ngược Tiết 13)
+### 25. Quy Chuẩn UI Tối Giản Cho Học Sinh Tự Thao Tác PC (`Student Shell` — Áp Dụng Toàn Repo 100% Tiết Dạy)
 * **Nguyên tắc cốt lõi:** Học sinh tiểu học chỉ cần **tự đọc là hiểu và tự làm được, không cần nghe giảng lại**. Giữ nguyên bộ "đồ chơi" đầy đủ (Đấu giá, Cổ đông, Chấm chéo, Phe Quỷ, Gacha, Vòng Quay, Bảng vàng) cho chế độ TV của GV; khi chạy trên PC học sinh (`role === 'team'`) phải tách sang **Vỏ Học Sinh tối giản**:
 * **1. Xóa "cửa ải hành chính" trước khi vào bài:**
   * Khi mở qua `/vao/` (`role === 'team'`), **tuyệt đối không hiển thị màn Setup 3 vai trò** (`1 Máy TV / Máy GV / Máy Tổ`), không hiện `Cài Link Thu Bài`, `Điểm sàn` hay `Dọn dữ liệu máy` hay công cụ GV.
@@ -607,8 +607,8 @@ Trước khi gửi phản hồi hoàn thành cho Giáo viên, AI phải tự rà
 - [ ] Giao diện đã tinh lọc tối đa chữ mô tả (Zero-Clutter), không nhồi nhét văn bản giải thích cơ chế ngầm, nhãn thừa thãi hay câu chữ kỹ thuật lê thê làm rác màn chiếu?
 - [ ] Thanh điều khiển/chọn tổ có thiết kế thoáng đãng, hợp nhất (`min-height: 54px - 58px; overflow: visible;`), tuyệt đối KHÔNG bị lỗi scrollbar Windows chém cụt nút bấm?
 - [ ] Bố cục chia đôi Khay làm bài & Kho tài nguyên trên màn chiếu TV (`legacy`/`teacher`) có tuân thủ chuẩn 2 cột cố định tỉ lệ 1/3 - 2/3 (CẤM dùng media query sập thành 1 cột dọc; riêng PC học sinh `Student Shell` được phép dùng 1 cột chia đôi màn hình)?
-- [ ] **Phòng máy `TeamHub` & `ReviewExport` (từ Tiết 14+):** Đã nhúng `team-hub.js` và `review-export.js`, trả về đủ payload chuẩn (`activityType`, `progress`, `score`, `summaryMetric`, `passed`, `items`), gửi cả Đạt lẫn Chưa đạt tại các mốc chốt, hiển thị `summaryMetric` rõ trên Bảng Chiếu Live máy GV, để `role === 'teacher'` là Demo thuần, và giữ `applyLiveSubmissions` + `recordManualOffset` + lưu trữ 2 tầng chưa?
-- [ ] **Vỏ Học Sinh Tối Giản PC (`role === 'team'`, từ Tiết 14+):** Đã bỏ Setup 3 vai trò / nút GV ở cửa vào (`/vao/` mặc định đóng `<details>`), bỏ Sidebar & tab slide TV, dùng thanh trạng thái mảnh ~48px ở đỉnh, chọn đúng 1 trong 2 kiểu sân khấu (Full-focus hoặc 1 cột chia đôi màn hình `500–600px`) không khóa cứng `100vh` (tràn thì cho cuộn), ngôn ngữ hành động + checklist cục bộ, ẩn nút nộp thủ công & **không lộ nút/link tải CSV dự phòng trước mặt HS**, áp dụng luồng `Local Grade → Auto-Sync` (queue `pendingResubmit` + debounce + retry), và `gameReward` là tùy chọn?
+- [ ] **Phòng máy `TeamHub` & `ReviewExport` (100% tiết dạy):** Đã nhúng `team-hub.js` và `review-export.js`, trả về đủ payload chuẩn (`activityType`, `progress`, `score`, `summaryMetric`, `passed`, `items`), gửi cả Đạt lẫn Chưa đạt tại các mốc chốt, hiển thị `summaryMetric` rõ trên Bảng Chiếu Live máy GV, để `role === 'teacher'` là Demo thuần, và giữ `applyLiveSubmissions` + `recordManualOffset` + lưu trữ 2 tầng chưa?
+- [ ] **Vỏ Học Sinh Tối Giản PC (`role === 'team'`, 100% tiết dạy):** Đã bỏ Setup 3 vai trò / nút GV ở cửa vào (`vao/index.html` mặc định đóng `<details>`), bỏ Sidebar & tab slide TV, dùng thanh trạng thái mảnh ~48px ở đỉnh, chọn đúng 1 trong 2 kiểu sân khấu (Full-focus hoặc 1 cột chia đôi màn hình `500–600px`) không khóa cứng `100vh` (tràn thì cho cuộn), ngôn ngữ hành động + checklist cục bộ, ẩn nút nộp thủ công & **không lộ nút/link tải CSV dự phòng trước mặt HS**, áp dụng luồng `Local Grade → Auto-Sync` (queue `pendingResubmit` + debounce + retry), và `gameReward` là tùy chọn?
 - [ ] **Dropzone & Tải tệp thực hành:** Đã thống nhất dùng `OoxmlCore.setupOfficeDropzone(...)`, gắn khóa chống bấm liên tiếp cho mọi nút tải tệp/ảnh mẫu và giữ link phụ tải lại khi cần chưa?
 
 ---
@@ -626,7 +626,7 @@ Trước khi gửi phản hồi hoàn thành cho Giáo viên, AI phải tự rà
 ## 🏆 5. QUY CHUẨN PHÂN KHU ĐẤU TRƯỜNG ĐUA TOP TOÀN TRƯỜNG (`arena/*`)
 
 ### 5.1 Phân Tách Ranh Giới Độc Lập
-* Phân khu `arena/` hoạt động hoàn toàn độc lập với hệ thống slide bài học (`khoi-1` đến `khoi-5`) và mini-games hỗ trợ tiết dạy (`games/`).
+* Phân khu `arena/` hoạt động hoàn toàn độc lập với hệ thống slide bài học (`khoi-1` đến `khoi-5`) và phân khu mini-games chia sẻ cho người khác (`games/` — có quy chuẩn riêng tại [games/README.md](./games/README.md), tuyệt đối không được ảnh hưởng tới bài dạy `khoi-1..5` và `arena/`).
 * **TUYỆT ĐỐI KHÔNG SỬA ĐỔI:** Giữ nguyên 100% thư mục `games/` và hệ thống bài giảng `khoi-1` đến `khoi-5` khi phát triển `arena/` (trang chủ gốc `index.html` đã được gỡ bỏ). Tuyệt đối không tự ý gắn link từ `games/` hay bài giảng sang `arena/`.
 * Mọi minigame đua top toàn trường mới đều phải nằm gọn trong thư mục con của `arena/` (ví dụ: `arena/_template/`, `arena/speed-click/`...).
 * Code backend của hệ thống đua top nằm tập trung tại `backend-gas/Code.gs`.
@@ -661,7 +661,7 @@ Mọi minigame trong `arena/` BẮT BUỘC phải nhúng và sử dụng các th
 * **Tuyệt đối KHÔNG load dồn điểm giữa các năm học:** Tránh lệch khối/lớp khi học sinh lên lớp hoặc ra trường, tránh làm học sinh mới mất động lực đua top, và tránh phình to dung lượng file CSV.
 * **Mỗi năm học là một mùa giải (Season) độc lập:**
   - Đầu tháng 9 hằng năm: Nhân bản Google Sheets cũ lưu trữ (ví dụ `Rank_TinHoc_2026_2027`), xóa sạch dữ liệu tab `Raw_Scores` của file Sheet chính đang chạy (giữ nguyên cấu trúc cột và URL Web App).
-  - Đổi biến `SCHOOL_YEAR` trong `arena/shared/config.js` sang năm học mới và nạp danh sách học sinh JSON mới.
+  - Đổi biến `SCHOOL_YEAR` trong `arena/shared/config.js` sang năm học mới và nạp tệp dữ liệu học sinh mới `assets/data/students_all_${SCHOOL_YEAR}.js`.
   - Bảng rank chính thức luôn reset trắng 100% đầu năm; có thể mở rộng nút "Bảng Vàng Lưu Trữ" ở `arena/index.html` trỏ về CSV của mùa cũ.
   - Xem tài liệu hướng dẫn chi tiết tại 👉 **[arena/README.md](./arena/README.md)**.
 

@@ -2,7 +2,7 @@
  * =========================================================================
  * REVIEW-EXPORT.JS - BẢNG VÀNG (SLIDE 6), RÀ SOÁT TT27/SMAS (SLIDE 7) & CSV
  * =========================================================================
- * Dùng chung cho mọi tiết học từ Tuần 14 trở đi (Khối 1 - Khối 5).
+ * Dùng chung cho 100% tiết học toàn repo (Khối 1 - Khối 5).
  * Hỗ trợ:
  *  - Slide 6: Bảng vàng xếp hạng dọc chuẩn đồng hạng (window.calculateRankings).
  *  - Slide 7: Chỉnh điểm Tổ/Máy (tự ghi nhận manualOffset vào TeamHub), lọc/tìm HS,
@@ -89,7 +89,48 @@
         });
     }
 
+    function injectReviewStyles() {
+        if (document.getElementById('re-shared-styles')) return;
+        const st = document.createElement('style');
+        st.id = 're-shared-styles';
+        st.textContent = `
+            .review-section-card, .review-panel { background:#fff; border:2.5px solid #cbd5e1; border-radius:18px; padding:18px 20px; margin-bottom:16px; box-shadow:0 4px 14px rgba(15,23,42,.06); text-align:left; }
+            .review-panel-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+            .review-panel-head h3 { margin:0; font-size:1.08rem; font-weight:900; color:#0f172a; }
+            .review-stats-pill { display:inline-flex; align-items:center; padding:4px 12px; border-radius:999px; background:#dbeafe; color:#1e40af; font-weight:900; font-size:.86rem; }
+            .review-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+            .review-search { flex:1; min-width:210px; padding:8px 12px; border:2px solid #cbd5e1; border-radius:10px; font-size:.94rem; font-weight:700; color:#0f172a; }
+            .review-table-wrap { width:100%; overflow-x:auto; max-height:52vh; overflow-y:auto; border:1.5px solid #e2e8f0; border-radius:12px; }
+            #reviewTeamsGrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:10px; margin-top:10px; }
+            .review-team-box { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#f8fafc; border:2px solid #cbd5e1; border-radius:12px; padding:8px 10px; font-weight:800; }
+            .review-team-box label { font-size:.9rem; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+            .review-team-box input { width:78px; padding:4px 8px; border:2px solid #0284c7; border-radius:8px; font-weight:900; font-size:1rem; text-align:center; color:#0f172a; }
+            .review-filter-btn { padding:7px 14px; border-radius:999px; border:2px solid #cbd5e1; background:#fff; color:#334155; font-weight:800; cursor:pointer; }
+            .review-filter-btn.active { background:#14213d; color:#ffd84d; border-color:#14213d; }
+            .review-table { width:100%; border-collapse:collapse; font-size:.92rem; }
+            .review-table th { position:sticky; top:0; background:#f1f5f9; color:#334155; font-weight:900; padding:10px 8px; border-bottom:2px solid #cbd5e1; text-align:left; z-index:2; }
+            .review-table td { padding:8px; border-bottom:1px solid #e2e8f0; vertical-align:middle; }
+            .tt27-pills { display:flex; gap:4px; flex-wrap:nowrap; }
+            .tt27-pill { padding:4px 9px; border-radius:8px; border:1.5px solid #cbd5e1; background:#fff; color:#475569; font-weight:900; font-size:.82rem; cursor:pointer; }
+            .tt27-pill.active-T { background:#16a34a; color:#fff; border-color:#15803d; }
+            .tt27-pill.active-H { background:#0284c7; color:#fff; border-color:#0369a1; }
+            .tt27-pill.active-C { background:#dc2626; color:#fff; border-color:#b91c1c; }
+            .tt27-pill.active-N { background:#64748b; color:#fff; border-color:#475569; }
+            .smas-edit-input { width:100%; min-width:220px; padding:6px 10px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:.86rem; font-weight:600; color:#0f172a; box-sizing:border-box; }
+            #re-review-overlay { position:fixed; inset:0; background:rgba(15,23,42,.72); z-index:99998; display:none; align-items:flex-start; justify-content:center; padding:20px; overflow-y:auto; }
+            #re-review-overlay.open { display:flex; }
+            .re-overlay-card { width:100%; max-width:1120px; background:#f8fafc; border-radius:22px; padding:22px 24px; box-shadow:0 24px 60px rgba(0,0,0,.45); border:3px solid #14213d; margin:auto; }
+            .re-overlay-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+            .re-overlay-head h2 { margin:0; font-size:1.35rem; font-weight:900; color:#14213d; }
+            .re-overlay-btn { padding:10px 16px; border-radius:12px; border:0; font-weight:900; font-size:.95rem; cursor:pointer; }
+            .re-overlay-btn.close { background:#e2e8f0; color:#0f172a; }
+            .re-overlay-btn.export { background:#16a34a; color:#fff; }
+        `;
+        document.head.appendChild(st);
+    }
+
     function createController(cfg = {}) {
+        injectReviewStyles();
         const getState = typeof cfg.getState === 'function' ? cfg.getState : () => ({});
         const saveState = typeof cfg.saveState === 'function' ? cfg.saveState : () => {};
         const renderTeamsSidebar = typeof cfg.renderTeamsSidebar === 'function' ? cfg.renderTeamsSidebar : () => {};
@@ -101,32 +142,69 @@
 
         let reviewFilterMode = 'all';
 
+        function normalizeStudentName(item) {
+            if (typeof item === 'string') return item;
+            if (item && typeof item === 'object') return item.displayName || item.name || item.hoTen || '';
+            return '';
+        }
+
+        function normalizeLogEntry(l) {
+            if (!l || typeof l !== 'object') return null;
+            return {
+                time: l.time || '',
+                stage: l.stage || l.activity || l.action || '',
+                teamName: l.teamName || l.team || '',
+                studentName: l.studentName || l.student || '',
+                content: l.content || l.action || '',
+                result: l.result || '',
+                deltaScore: l.deltaScore !== undefined ? l.deltaScore : (l.delta !== undefined ? l.delta : 0),
+                tt27: l.tt27 || (String(l.result || '').match(/đúng|đạt|tốt|hoàn thành|xuất sắc/i) ? 'T' : '')
+            };
+        }
+
         function computeStudentEvaluations() {
             const state = getState() || {};
             const doneSet = new Set(state.doneStudents || []);
             const overrides = state.studentOverrides || {};
             const teamMap = state.studentTeamMap || {};
+            const teamsList = Array.isArray(state.teams) ? state.teams : [];
             const excludeDemons = !!(cfg.demonConfig && cfg.demonConfig.excludeDemons);
             const demonSet = excludeDemons
-                ? new Set((state.demons || []).map(d => d.name))
+                ? new Set((state.demons || []).map(d => (typeof d === 'string' ? d : d.name)))
                 : new Set();
+            const normLogs = (state.logs || []).map(normalizeLogEntry).filter(Boolean);
 
             return (state.students || [])
-                .filter(name => !demonSet.has(name))
-                .map((name, idx) => {
-                    const sLogs = (state.logs || []).filter(l => l.studentName === name);
+                .map(raw => {
+                    const name = normalizeStudentName(raw);
+                    const objActions = (raw && typeof raw === 'object' && Array.isArray(raw.actions)) ? raw.actions : [];
+                    let objTeam = '';
+                    if (raw && typeof raw === 'object' && raw.team !== undefined && raw.team !== null) {
+                        const foundTeam = teamsList.find(t => t.id === raw.team) || teamsList[raw.team];
+                        if (foundTeam && foundTeam.name) objTeam = foundTeam.name;
+                    }
+                    return { name, objActions, objTeam };
+                })
+                .filter(entry => entry.name && !demonSet.has(entry.name))
+                .map((entry, idx) => {
+                    const name = entry.name;
+                    const sLogs = normLogs.filter(l => l.studentName === name);
+                    const totalTurns = Math.max(sLogs.length, entry.objActions.length);
                     const autoTt27 = sLogs.some(l => l.tt27 === 'T') ? 'T'
                         : (sLogs.some(l => l.tt27 === 'C') ? 'C'
-                            : (doneSet.has(name) || sLogs.length > 0 ? 'H' : 'Chưa phát biểu'));
+                            : (doneSet.has(name) || totalTurns > 0 ? 'H' : 'Chưa phát biểu'));
                     const ov = overrides[name] || {};
                     const tt27 = ov.tt27 || autoTt27;
                     const smas = (ov.smas !== undefined && ov.smas !== '') ? ov.smas : getSmas(tt27);
-                    const activities = Array.from(new Set(sLogs.map(l => l.content || l.stage).filter(Boolean)));
+                    const activities = Array.from(new Set([
+                        ...sLogs.map(l => l.content || l.stage),
+                        ...entry.objActions
+                    ].filter(Boolean)));
                     return {
                         idx: idx + 1,
                         name,
-                        teamName: teamMap[name] || (sLogs[0] && sLogs[0].teamName) || '',
-                        turns: sLogs.length,
+                        teamName: teamMap[name] || entry.objTeam || (sLogs[0] && sLogs[0].teamName) || '',
+                        turns: totalTurns,
                         activities,
                         tt27,
                         smas,
@@ -311,7 +389,7 @@
                 'Huy Chương': r.csvMedal
             }));
 
-            const logs = Array.isArray(state.logs) ? state.logs : [];
+            const logs = (Array.isArray(state.logs) ? state.logs : []).map(normalizeLogEntry).filter(Boolean);
             const logRows = logs.length > 0 ? logs.map((l, i) => ({
                 'STT': i + 1,
                 'Thời Gian': l.time,
@@ -403,8 +481,105 @@
         return controller;
     }
 
+    function mountReviewOverlay(cfg = {}) {
+        const controller = createController(cfg);
+
+        function ensureOverlayDom() {
+            let ov = document.getElementById('re-review-overlay');
+            if (ov) return ov;
+            ov = document.createElement('div');
+            ov.id = 're-review-overlay';
+            ov.innerHTML = `
+                <div class="re-overlay-card">
+                    <div class="re-overlay-head">
+                        <h2>📋 Rà Soát Điểm Các Tổ &amp; Đánh Giá TT27 / SMAS</h2>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button type="button" class="re-overlay-btn export" onclick="exportLessonCsv()">📥 Xuất CSV Chuẩn SMAS &amp; Lưu Drive</button>
+                            <button type="button" class="re-overlay-btn close" onclick="closeReviewOverlay()">✖ Quay lại</button>
+                        </div>
+                    </div>
+                    <div class="review-panel">
+                        <div class="review-panel-head">
+                            <h3>🛡️ 1. Rà soát điểm các tổ (Sửa trực tiếp trước khi xuất CSV)</h3>
+                        </div>
+                        <div id="reviewTeamsGrid"></div>
+                    </div>
+                    <div class="review-panel">
+                        <div class="review-panel-head">
+                            <h3>👩‍🎓 2. Bảng đánh giá Thông tư 27 &amp; Nhận xét SMAS</h3>
+                            <span class="review-stats-pill" id="reviewStudentStats">0/0 em</span>
+                        </div>
+                        <div class="review-toolbar">
+                            <input type="text" id="reviewSearchInput" class="review-search" placeholder="🔍 Tìm tên học sinh hoặc tên tổ..." oninput="renderReviewSlide()">
+                            <button type="button" class="review-filter-btn active" data-rfilter="all" onclick="setReviewFilter('all')">Tất cả</button>
+                            <button type="button" class="review-filter-btn" data-rfilter="active" onclick="setReviewFilter('active')">Đã tham gia</button>
+                            <button type="button" class="review-filter-btn" data-rfilter="idle" onclick="setReviewFilter('idle')">Chưa phát biểu</button>
+                            <button type="button" class="review-filter-btn" onclick="resetAllStudentOverrides()">↺ Đặt lại đánh giá</button>
+                        </div>
+                        <div class="review-table-wrap">
+                            <table class="review-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:46px;">STT</th>
+                                        <th>Họ và Tên · Tổ / Nhiệm vụ</th>
+                                        <th style="width:74px;text-align:center;">Lượt</th>
+                                        <th style="width:170px;">Xếp loại TT27</th>
+                                        <th>Nhận xét SMAS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="reviewStudentsTbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>`;
+            ov.addEventListener('click', (e) => { if (e.target === ov) closeReviewOverlay(); });
+            document.body.appendChild(ov);
+            return ov;
+        }
+
+        function openReviewOverlay() {
+            const ov = ensureOverlayDom();
+            controller.renderReviewSlide();
+            ov.classList.add('open');
+        }
+
+        function closeReviewOverlay() {
+            const ov = document.getElementById('re-review-overlay');
+            if (ov) ov.classList.remove('open');
+        }
+
+        function injectSummaryTrigger() {
+            const actions = document.querySelector('#end-screen .summary-actions');
+            if (actions && !document.getElementById('re-btn-open-review')) {
+                const btn = document.createElement('button');
+                btn.id = 're-btn-open-review';
+                btn.type = 'button';
+                btn.textContent = '📋 Rà soát TT27 & SMAS';
+                btn.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;';
+                btn.onclick = openReviewOverlay;
+                actions.insertBefore(btn, actions.firstChild);
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', injectSummaryTrigger);
+        } else {
+            injectSummaryTrigger();
+        }
+        setTimeout(injectSummaryTrigger, 200);
+
+        controller.openReviewOverlay = openReviewOverlay;
+        controller.closeReviewOverlay = closeReviewOverlay;
+        if (cfg.bindGlobals !== false) {
+            window.openReviewOverlay = openReviewOverlay;
+            window.closeReviewOverlay = closeReviewOverlay;
+        }
+        return controller;
+    }
+
     window.ReviewExport = {
         createController,
+        mountReviewOverlay,
         computeRankingsSafe,
         defaultSmasForTt27
     };
