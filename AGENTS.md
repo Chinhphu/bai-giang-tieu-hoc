@@ -475,15 +475,19 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
 * **2. Kiến trúc V3 — Tách Bạch 2 Role (`Giáo viên` vs `Học sinh`) & 2 Mode Dạy Học (`1 TV` vs `Phòng máy Hybrid`):**
   * **Tách hẳn 2 Cổng & 2 Trang độc lập (Triệt tiêu rò rỉ UI/đáp án GV sang máy HS):**
     * **Cổng Giáo Viên (`gv/index.html` + `shared/js/lesson-catalog.js`):** Bảng điều phối khóa PIN cho GV chọn nhanh Lớp (48 lớp) + Chế độ dạy (`📺 1 Laptop + 1 TV` hoặc `💻 Dạy trên Phòng máy`) + Danh sách 55 tiết đã phát hành (chặn 100% mở nhầm thư mục 0KB).
-    * **Trang Giáo Viên (`khoi-X/tiet-YY/index.html`):** Màn Setup chỉ hiển thị 2 Mode dạy dành cho GV (`1 Laptop + 1 TV` và `Dạy trên Phòng máy`), tích hợp chốt chặn tự động (`Student-PC Guard`) nếu học sinh trên máy trạm gõ nhầm sang `index.html`.
+    * **Trang Giáo Viên (`khoi-X/tiet-YY/index.html`):** Màn Setup chỉ hiển thị 2 Mode dạy dành cho GV (`1 Laptop + 1 TV` và `Dạy trên Phòng máy`), tích hợp **Chốt chặn đảo ngược (`Inverted Teacher-Lock Guard`)**: mặc định MỌI máy chưa mở khóa thiết bị Giáo viên (`!isTeacherUnlocked()`, kể cả máy HS vừa cài lại Windows có `localStorage` trắng tinh) khi mở `index.html` đều hiện nút xanh chuyển hướng về `hoc-sinh.html` + ô nhập PIN GV (kèm `☑️ Ghi nhớ Laptop/TV Giáo viên`).
     * **Cổng Học Sinh (`vao/index.html`) & Trang Học Sinh Độc Lập (`khoi-X/tiet-YY/hoc-sinh.html` + `shared/js/student-shell.js`):** Học sinh vào từ `/vao/` sẽ đi thẳng vào `hoc-sinh.html` (dùng chung dữ liệu `quests.js`, nhẹ tênh, **không nạp bất kỳ code/DOM/đáp án nào của Giáo viên**; các tiết cũ chưa tách `hoc-sinh.html` vẫn tương thích lùi qua `?role=team`). Khung nhập mã tiết thủ công trên `/vao/` bắt buộc kèm chọn Lớp và kiểm tra `LessonCatalog`.
   * **Luồng Giáo Viên Hybrid trong `Mode Phòng máy` (`mode = 'lab'` / `role = 'teacher'`):**
     * Tự động phát cổng `/vao/` (`publishActiveRoomToPortal`) ngay khi GV bấm vào tiết học (và tự cập nhật khi GV đổi lớp).
     * **Kết hợp linh hoạt (Hybrid):** Các chặng chung trên TV (Khởi động, Ghi bài, Vòng quay / Chốt kiến thức 5 phút cuối) vẫn cho phép GV gọi Gacha và cộng điểm Tổ cả lớp như bình thường; riêng **chặng Thực hành chính** mặc định bật công tắc **`👁️ Làm mẫu: BẬT`** (`TeamHub.isPracticeDemoActive()`, không đòi chọn HS và không cộng điểm/log ảo vào Tổ, có thể gạt sang `🎯 Chấm trên TV` bất cứ lúc nào) kết hợp **`📡 Bảng Đua Live`** chiếu to ở cự ly 8–10m.
-  * **Định danh 2 Tầng (`Máy 01..35` + `Tổ 1..6` + `Thành viên`) & Gộp Điểm Tổ Công Bằng:**
-    * Tầng 1 (`LS_PC_STATION_KEY`): Ghim cố định **Số Máy vật lý (`Máy 01`..`Máy 35`)** trên từng PC (`stationType: 'machine'`) để 35 máy nộp cùng lúc **tuyệt đối không bao giờ ghi đè dòng nhau** trên Google Sheets.
-    * Tầng 2 (`(lessonKey, classId, todayIso)`): Học sinh chạm chọn **`Tổ 1..6`** (`teamName`) và **Thẻ tên các bạn ngồi chung máy** (`members`).
-    * Khi nạp Live (`TeamHub.applyLiveSubmissions`), hệ thống **gộp điểm thực hành về đúng `Tổ 1..6` theo trung bình cộng các máy thuộc Tổ đó** (công bằng giữa tổ đông máy và ít máy, bảo toàn 100% điểm Khởi động/Củng cố trên TV và điểm phạt ồn `manualOffset`, không làm vỡ danh sách Tổ thành 35 thẻ máy), đồng thời ghi nhận đầy đủ TT27/nhật ký cho **100% thành viên ngồi chung máy**.
+  * **Kiến Trúc Phi Số Máy (`Zero-PC-Number V3.1`) — Định Danh Theo `Tổ + Nhóm Tên HS` (`GRP-TX-HASH`) & Gộp Điểm Tổ Công Bằng:**
+    * **TUYỆT ĐỐI KHÔNG bắt học sinh chọn `Số máy` (`Máy 01..35`)** (vì thực tế phòng máy không dán số, máy hay hư/cài lại Win và số lượng máy sống thất thường). Mọi máy con hoàn toàn stateless (`Zero-Config`), cài lại Windows xong chỉ cần mở `/vao/` là chạy ngay nhờ `DEFAULT_CONFIG.GAS_URL` nhúng cứng trong `shared/js/team-hub.js`.
+    * **Chỉ 2 chạm khi vào bài:** Học sinh chạm chọn **`Tổ 1..6`** (`teamName`) và **Thẻ tên các bạn đang ngồi chung máy** (`members`).
+    * **Mã Nhóm Tất Định (`buildDeterministicGroupId` / `stationType: 'group'`):** Hệ thống chuẩn hóa & sắp xếp A–Z tên các thành viên để băm ra khóa `GRP-T{n}-{HASH10}` cùng tên hiển thị gọn (`buildGroupStationName`, VD: `Minh Khôi, Bảo Ngọc`). Hai máy cùng Tổ khác học sinh sẽ có 2 mã khác nhau (0 ghi đè); khi máy bị treo/sập phải đổi sang máy khác, chọn lại đúng Tổ & Tên sẽ ra **đúng mã `GRP` cũ**, tự động gọi `fetchCloudStationProgress` (`onCloudResume`) để kéo lại tiến độ đã đồng bộ từ Google Sheets và nộp nối tiếp lên đúng dòng cũ (không sinh dòng rác 0 điểm).
+    * **Gộp Điểm Tổ Công Bằng, Bỏ Qua Dòng Nhầm & Luân Phiên Cầm Chuột:**
+      * Khi nạp Live (`TeamHub.applyLiveSubmissions`), hệ thống **gộp điểm thực hành về đúng `Tổ 1..6` theo trung bình cộng các nhóm hợp lệ của Tổ đó** (công bằng dù Tổ ít máy phải ghép 3–4 HS/máy so với Tổ nhiều máy, bảo toàn 100% điểm TV & phạt ồn `manualOffset`), đồng thời ghi nhận TT27/nhật ký cho **100% thành viên ngồi chung máy**.
+      * Trên `📡 Bảng Đua Live`, GV có nút **`🙈 Bỏ qua`** cạnh từng nhóm (và nút **`Hiện lại`**) để loại ngay các dòng máy hỏng đổi ghép nhóm hoặc HS bấm nhầm tên khỏi phép tính `Xu TB` của Tổ.
+      * Trên `StudentShell`, khi nhóm có `>= 2` bạn ngồi chung máy, hiển thị dải gợi ý luân phiên cầm chuột (`StudentShell.renderTurnBannerHtml(stepIndex, stepLabel)`) theo từng bước để tránh 1 bạn ôm chuột cả tiết.
     * **Chuẩn Payload kết quả chung & Bảng Chiếu Live (`getStageItems` / `TeamHub` Payload):**
       ```javascript
       {
@@ -516,10 +520,10 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
 * **Nguyên tắc cốt lõi:** Học sinh tiểu học chỉ cần **tự đọc là hiểu và tự làm được, không cần nghe giảng lại**. Giữ nguyên bộ "đồ chơi" đầy đủ (Đấu giá, Cổ đông, Chấm chéo, Phe Quỷ, Gacha, Vòng Quay, Bảng vàng) cho chế độ TV của GV; khi chạy trên PC học sinh (`role === 'team'`) phải tách sang **Vỏ Học Sinh tối giản**:
 * **1. Xóa "cửa ải hành chính" trước khi vào bài:**
   * Khi mở qua `/vao/` (`role === 'team'`), **tuyệt đối không hiển thị màn Setup 3 vai trò** (`1 Máy TV / Máy GV / Máy Tổ`), không hiện `Cài Link Thu Bài`, `Điểm sàn` hay `Dọn dữ liệu máy` hay công cụ GV.
-  * Màn vào cửa chỉ còn đúng 2 bước chạm: (1) Ô vuông lớn chọn Tổ/Máy (hoặc tự nhận cố định `Máy XX` của PC đó), (2) Chạm chọn nhanh thẻ tên 1 chạm của các bạn ngồi máy; nút **`🚀 VÀO LÀM BÀI`** nằm trung tâm duy nhất.
+  * Màn vào cửa chỉ còn đúng 2 bước chạm (TUYỆT ĐỐI không hỏi `Số máy`): (1) Chạm chọn **`Tổ 1..6`**, (2) Chạm chọn nhanh thẻ tên 1 chạm của các bạn ngồi chung máy; nút **`🚀 VÀO LÀM BÀI NGAY`** nằm trung tâm duy nhất.
 * **2. 2 Kiểu Sân Khấu & Thanh Trạng Thái Đỉnh Siêu Mỏng (~48px), Không Khóa Cứng `100vh`:**
   * **Xóa bỏ hoàn toàn Sidebar (`310–355px`) và thanh 5–7 tab slide** khi `role === 'team'`; vào thẳng khu thực hành chính.
-  * Thay bằng **1 thanh trạng thái/tiến độ siêu mảnh trên đỉnh (~48px)**: `[Tên Tổ/Máy | Tiến độ | ☁️ Đã gửi thầy]` (kèm chấm cam nhỏ khi đang chờ gửi lại offline).
+  * Thay bằng **1 thanh trạng thái/tiến độ siêu mảnh trên đỉnh (~48px)**: `[🚩 Tổ X | 👥 Tên các bạn | Tiến độ | ☁️ Đã gửi thầy]` (kèm chấm cam nhỏ khi đang chờ gửi lại offline, và dải gợi ý luân phiên cầm chuột khi `>= 2` bạn ngồi chung máy).
   * **Hỗ trợ 2 kiểu sân khấu theo loại bài:**
     * **Toàn màn hình (Full-focus):** Dành cho game chuột, luyện gõ phím WPM/Telex, trắc nghiệm, Visual Novel/tình huống.
     * **1 cột hẹp chia đôi màn hình (`500px–600px`, `Win + ⬅️ / ➡️`):** Dành cho bài thực hành phần mềm ngoài (Word/PowerPoint/Paint — trên là đề/checklist ngắn, dưới là nút/khung nộp để đặt Chrome nửa trái, phần mềm nửa phải).

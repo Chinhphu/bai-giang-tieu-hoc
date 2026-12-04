@@ -288,14 +288,61 @@
         return Array.from(new Set(parts));
     }
 
+    function normalizeMemberKey(name) {
+        return String(name || '')
+            .trim()
+            .replace(/\s+/g, ' ')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/gi, 'd')
+            .toLowerCase();
+    }
+
+    function shortenVietnameseName(fullName) {
+        const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+        if (parts.length <= 2) return parts.join(' ');
+        return parts.slice(-2).join(' ');
+    }
+
+    function sortMembersCanonically(members) {
+        const clean = Array.from(new Set(
+            (Array.isArray(members) ? members : [])
+                .map(m => String(m || '').trim().replace(/\s+/g, ' '))
+                .filter(Boolean)
+        ));
+        return clean.sort((a, b) => normalizeMemberKey(a).localeCompare(normalizeMemberKey(b)));
+    }
+
+    function buildGroupStationName(teamName, members) {
+        const sorted = sortMembersCanonically(members);
+        if (sorted.length === 0) return String(teamName || 'Nhóm HS').trim();
+        const shortNames = sorted.map(shortenVietnameseName);
+        if (shortNames.length === 1) return shortNames[0];
+        if (shortNames.length === 2) return `${shortNames[0]}, ${shortNames[1]}`;
+        return `${shortNames[0]}, ${shortNames[1]} (+${shortNames.length - 2})`;
+    }
+
+    function buildDeterministicGroupId(teamName, members, fallbackClientId) {
+        const sortedNorm = sortMembersCanonically(members)
+            .map(normalizeMemberKey)
+            .filter(Boolean);
+        if (sortedNorm.length === 0) {
+            return fallbackClientId || getOrCreateClientId();
+        }
+        const teamMatch = String(teamName || '').match(/\d+/);
+        const teamCode = teamMatch ? `T${teamMatch[0]}` : 'T0';
+        const hashHex = sha256PureJs(`${teamCode}|${sortedNorm.join('|')}`).slice(0, 10).toUpperCase();
+        return `GRP-${teamCode}-${hashHex}`;
+    }
+
     /* ================= TRẠNG THÁI NỘI BỘ TEAMHUB ================= */
     const hubState = {
         setupMounted: false,
         runtimeInitialized: false,
         role: 'legacy', // 'legacy' (1 TV) | 'teacher' (Phòng máy - GV) | 'team' (Máy HS)
-        stationType: 'machine', // 'machine' | 'team' | 'custom'
-        pcNumber: 'Máy 01',
-        stationName: 'Máy 01',
+        stationType: 'group', // 'group' (Tổ + Nhóm HS) | 'machine' | 'team'
+        pcNumber: '',
+        stationName: 'Tổ 1',
         teamName: 'Tổ 1',
         members: [],
         clientId: getOrCreateClientId(),
@@ -320,6 +367,7 @@
         practiceDemoActive: true,
         autoPublishedOnce: false,
         liveItems: [],
+        ignoredClientIds: new Set(),
         liveLoading: false,
         liveError: '',
         liveFingerprint: '',
@@ -976,9 +1024,13 @@
                     </div>
                     <div class="th-modal-body" style="display:flex;flex-direction:column;gap:10px;">
                         <div style="font-size:0.92rem;font-weight:800;color:#1e293b;">
-                            Nhập mật khẩu Giáo viên để mở chế độ Thu bài Live (tránh học sinh bấm nhầm):
+                            Nhập mật khẩu Giáo viên để mở khóa thiết bị trình chiếu:
                         </div>
                         <input id="th-pin-input" class="th-input" type="password" inputmode="numeric" autocomplete="off" placeholder="Nhập mật khẩu..." style="width:100%;font-size:1.15rem;text-align:center;letter-spacing:4px;">
+                        <label id="th-pin-remember-wrap" style="display:flex;align-items:center;justify-content:center;gap:7px;font-size:0.84rem;font-weight:800;color:#334155;cursor:pointer;">
+                            <input type="checkbox" id="th-pin-remember" checked style="width:16px;height:16px;cursor:pointer;">
+                            <span>Ghi nhớ đây là Laptop/TV Giáo viên (không hỏi lại)</span>
+                        </label>
                         <div id="th-pin-err" style="font-size:0.86rem;font-weight:800;color:#dc2626;min-height:18px;text-align:center;"></div>
                     </div>
                     <div class="th-modal-footer" style="justify-content:flex-end;">
@@ -997,12 +1049,21 @@
         const inp = document.getElementById('th-pin-input');
         const errEl = document.getElementById('th-pin-err');
         const submitBtn = document.getElementById('th-pin-submit');
+        const rememberWrap = document.getElementById('th-pin-remember-wrap');
+        const rememberChk = document.getElementById('th-pin-remember');
+        if (rememberWrap) rememberWrap.style.display = opts.ephemeral ? 'none' : 'flex';
+        if (rememberChk) rememberChk.checked = !opts.ephemeral;
 
         const verify = () => {
             const val = String(inp.value || '').trim();
             if (val === expectedPin) {
                 if (!opts.ephemeral) {
-                    try { sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1'); } catch (_) {}
+                    try {
+                        sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1');
+                        if (rememberChk && rememberChk.checked) {
+                            localStorage.setItem(LS_TRUSTED_TEACHER_KEY, '1');
+                        }
+                    } catch (_) {}
                 }
                 modal.classList.remove('open');
                 notify('🔓 Đã xác nhận mật khẩu Giáo viên!', 'ok');
@@ -1211,10 +1272,11 @@
     }
 
     function mountStudentPcGuardIfNeeded() {
+        // Đảo ngược chốt chặn (Zero-PC-Number V3.1):
+        // MỌI máy chưa mở khóa Giáo viên (kể cả máy HS vừa ghost/cài lại Win có localStorage trắng tinh)
+        // khi mở trực tiếp index.html đều thấy nút xanh đẩy về trang Học sinh + ô nhập PIN cho Giáo viên!
         if (hubState.role === 'team' || isTeacherUnlocked()) return false;
         if (/hoc-sinh\.html/i.test(window.location.pathname || '')) return false;
-        const pcProf = loadPcStationProfile();
-        if (!pcProf || !pcProf.pcNumber) return false;
 
         let guard = document.getElementById('th-student-pc-guard');
         if (guard) return true;
@@ -1222,31 +1284,64 @@
         guard.id = 'th-student-pc-guard';
         guard.className = 'th-student-guard-overlay';
         const studentUrl = resolveStudentRedirectForCurrentLesson();
+        const expectedPin = String((window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.TEACHER_PIN) || DEFAULT_CONFIG.TEACHER_PIN);
         guard.innerHTML = `
-            <div style="background:#ffffff;border:4px solid #38bdf8;border-radius:26px;padding:30px 28px;max-width:500px;width:100%;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
-                <div style="font-size:2.6rem;">🖥️</div>
-                <div style="display:inline-block;background:#eff6ff;color:#1d4ed8;border:1.5px solid #93c5fd;padding:4px 14px;border-radius:999px;font-weight:900;font-size:0.86rem;margin:6px 0 10px;">
-                    Máy trạm Học sinh: ${esc(pcProf.pcNumber)}
-                </div>
-                <h2 style="margin:0 0 8px;color:#0f172a;font-size:1.45rem;font-weight:900;">Khu vực này dành cho Giáo viên</h2>
-                <p style="margin:0 0 18px;color:#475569;font-weight:700;font-size:0.96rem;line-height:1.45;">
-                    Các con bấm nút màu xanh bên dưới để vào đúng trang làm bài của Học sinh nhé!
+            <div style="background:#ffffff;border:4px solid #38bdf8;border-radius:26px;padding:26px 24px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+                <div style="font-size:2.4rem;">🎓</div>
+                <h2 style="margin:6px 0 6px;color:#0f172a;font-size:1.38rem;font-weight:900;">Khu vực trình chiếu Giáo viên</h2>
+                <p style="margin:0 0 16px;color:#475569;font-weight:700;font-size:0.93rem;line-height:1.45;">
+                    Nếu con là <b>Học sinh</b>, bấm nút màu xanh bên dưới để vào đúng trang làm bài nhé!
                 </p>
-                <a href="${esc(studentUrl)}" style="display:block;width:100%;padding:15px 20px;border-radius:15px;background:linear-gradient(135deg,#16a34a,#15803d);color:#ffffff;font-weight:900;font-size:1.18rem;text-decoration:none;box-shadow:0 5px 0 #14532d;margin-bottom:14px;">
+                <a href="${esc(studentUrl)}" style="display:block;width:100%;padding:15px 18px;border-radius:15px;background:linear-gradient(135deg,#16a34a,#15803d);color:#ffffff;font-weight:900;font-size:1.14rem;text-decoration:none;box-shadow:0 5px 0 #14532d;margin-bottom:16px;">
                     🚀 VÀO TRANG LÀM BÀI CỦA HỌC SINH
                 </a>
-                <button type="button" id="th-guard-teacher-unlock" style="background:transparent;border:0;color:#64748b;font-size:0.84rem;font-weight:800;cursor:pointer;text-decoration:underline;">
-                    🔒 Tôi là Giáo viên đang kiểm tra máy này (Nhập PIN)
-                </button>
+                <div style="border-top:2px dashed #cbd5e1;padding-top:14px;text-align:left;">
+                    <div style="font-size:0.84rem;font-weight:900;color:#1e3a8a;margin-bottom:8px;text-align:center;">
+                        🔒 Dành cho Giáo viên mở khóa Laptop / TV giảng dạy:
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input id="th-guard-pin-inp" class="th-input" type="password" inputmode="numeric" autocomplete="off" placeholder="Nhập PIN GV..." style="flex:1;font-size:1.05rem;text-align:center;letter-spacing:3px;">
+                        <button type="button" id="th-guard-pin-go" class="th-btn-sm primary" style="padding:10px 16px;font-size:0.9rem;white-space:nowrap;">🔓 Mở khóa</button>
+                    </div>
+                    <label style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:9px;font-size:0.8rem;font-weight:800;color:#475569;cursor:pointer;">
+                        <input type="checkbox" id="th-guard-remember" checked style="width:15px;height:15px;cursor:pointer;">
+                        <span>Ghi nhớ Laptop/TV Giáo viên (lần sau vào thẳng)</span>
+                    </label>
+                    <div id="th-guard-pin-err" style="font-size:0.82rem;font-weight:800;color:#dc2626;min-height:16px;text-align:center;margin-top:5px;"></div>
+                </div>
             </div>
         `;
         document.body.appendChild(guard);
-        document.getElementById('th-guard-teacher-unlock').addEventListener('click', () => {
-            requestTeacherPin(() => {
+
+        const pinInp = document.getElementById('th-guard-pin-inp');
+        const pinGo = document.getElementById('th-guard-pin-go');
+        const pinErr = document.getElementById('th-guard-pin-err');
+        const rememberChk = document.getElementById('th-guard-remember');
+
+        const tryUnlock = () => {
+            const val = String(pinInp.value || '').trim();
+            if (val === expectedPin) {
+                try {
+                    sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1');
+                    if (rememberChk && rememberChk.checked) {
+                        localStorage.setItem(LS_TRUSTED_TEACHER_KEY, '1');
+                    }
+                } catch (_) {}
                 guard.remove();
                 if (hubState.wantLabModeFromUrl) hubState.role = 'teacher';
                 syncSetupRoleUi();
-            });
+                notify('🔓 Đã mở khóa chế độ Giáo viên!', 'ok');
+            } else {
+                pinErr.textContent = '❌ Sai mã PIN Giáo viên!';
+                pinInp.select();
+                pinInp.focus();
+                if (window.SFX && window.SFX.wrong) window.SFX.wrong();
+            }
+        };
+
+        pinGo.addEventListener('click', tryUnlock);
+        pinInp.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); tryUnlock(); }
         });
         return true;
     }
@@ -1323,32 +1418,27 @@
         const activeClassId = getSetupClassId();
         hubState.classId = activeClassId;
 
-        // 1. Giữ cố định Số Máy vật lý + Tổ gần nhất trên PC
+        // 1. Khôi phục Tổ gần nhất trên máy (không dùng Số máy cố định)
         const pcProf = loadPcStationProfile();
         if (pcProf) {
-            if (pcProf.pcNumber) hubState.pcNumber = pcProf.pcNumber;
-            else if (/^Máy\s+\d+/i.test(pcProf.stationName || '')) hubState.pcNumber = pcProf.stationName;
             if (pcProf.teamName) hubState.teamName = pcProf.teamName;
             else if (/^Tổ\s+\d+/i.test(pcProf.stationName || '')) hubState.teamName = pcProf.stationName;
         }
-        hubState.stationName = hubState.pcNumber;
-        hubState.stationType = 'machine';
+        hubState.stationType = 'group';
 
         // 2. Chỉ khôi phục danh sách thành viên nếu ĐÚNG LỚP & ĐÚNG NGÀY HÔM NAY
         const scopedProf = loadScopedProfile(hubState.lessonKey, activeClassId);
         if (scopedProf) {
             if (Array.isArray(scopedProf.members)) hubState.members = scopedProf.members;
             if (scopedProf.teamName) hubState.teamName = scopedProf.teamName;
-            if (scopedProf.pcNumber) {
-                hubState.pcNumber = scopedProf.pcNumber;
-                hubState.stationName = scopedProf.pcNumber;
-            }
         } else {
             hubState.members = [];
         }
+        hubState.stationName = buildGroupStationName(hubState.teamName, hubState.members);
+        hubState.clientId = buildDeterministicGroupId(hubState.teamName, hubState.members, hubState.clientId);
         if (hubState.storagePrefix) purgeStaleLessonStorage(hubState.storagePrefix);
 
-        if (hubState.wantLabModeFromUrl && !isTeacherUnlocked()) {
+        if (hubState.wantLabModeFromUrl && !isTeacherUnlocked() && !document.getElementById('th-student-pc-guard')) {
             requestTeacherPin(() => {
                 hubState.role = 'teacher';
                 syncSetupRoleUi();
@@ -1381,16 +1471,12 @@
             </div>
             <div class="th-team-fields" id="th-team-fields" style="display:none;">
                 <div class="th-field-row">
-                    <label for="th-pc-sel">1. Số máy tính này:</label>
-                    <select id="th-pc-sel" class="th-select">${buildPcNumberOptionsHtml(hubState.pcNumber)}</select>
-                </div>
-                <div class="th-field-row">
-                    <label for="th-team-sel">2. Thuộc Tổ thi đua:</label>
+                    <label for="th-team-sel">1. Thuộc Tổ thi đua:</label>
                     <select id="th-team-sel" class="th-select">${buildTeamOptionsHtml(hubState.teamName)}</select>
                 </div>
                 <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
-                        <label for="th-members-input" style="font-weight:800;font-size:0.92rem;color:#1e293b;">3. 👥 Tên các bạn ngồi máy này:</label>
+                        <label for="th-members-input" style="font-weight:800;font-size:0.92rem;color:#1e293b;">2. 👥 Tên các bạn ngồi máy này:</label>
                         <button type="button" class="th-btn-pick-big" id="th-btn-toggle-pick">📋 Chạm chọn tên trong lớp</button>
                     </div>
                     <textarea id="th-members-input" class="th-textarea" style="min-height:62px;font-size:0.95rem;" placeholder="Bấm nút xanh ở trên để chạm chọn tên...">${esc(hubState.members.join(', '))}</textarea>
@@ -1423,19 +1509,13 @@
             });
         });
 
-        const pcSel = document.getElementById('th-pc-sel');
         const tmSel = document.getElementById('th-team-sel');
         const syncStationFields = () => {
-            if (pcSel) {
-                hubState.pcNumber = pcSel.value || 'Máy 01';
-                hubState.stationName = hubState.pcNumber;
-                hubState.stationType = 'machine';
-            }
             if (tmSel) {
                 hubState.teamName = tmSel.value || 'Tổ 1';
             }
+            hubState.stationType = 'group';
         };
-        if (pcSel) pcSel.addEventListener('change', syncStationFields);
         if (tmSel) tmSel.addEventListener('change', syncStationFields);
         syncStationFields();
 
@@ -1483,9 +1563,7 @@
             hubState.classId = currentChosenClass;
             return { valid: true, classId: currentChosenClass, mode: hubState.role === 'teacher' ? 'lab' : 'tv' };
         }
-        const pcSel = document.getElementById('th-pc-sel');
         const tmSel = document.getElementById('th-team-sel');
-        const chosenPc = pcSel ? pcSel.value : (hubState.pcNumber || 'Máy 01');
         const chosenTeam = tmSel ? tmSel.value : (hubState.teamName || 'Tổ 1');
         const members = parseMembersInput(document.getElementById('th-members-input')?.value || '');
 
@@ -1496,20 +1574,23 @@
         }
 
         const activeClassId = getSetupClassId();
+        const groupLabel = buildGroupStationName(chosenTeam, members);
+        const groupClientId = buildDeterministicGroupId(chosenTeam, members, hubState.clientId);
         hubState.classId = activeClassId;
-        hubState.pcNumber = chosenPc;
-        hubState.stationName = chosenPc;
-        hubState.stationType = 'machine';
+        hubState.pcNumber = '';
+        hubState.stationName = groupLabel;
+        hubState.stationType = 'group';
         hubState.teamName = chosenTeam;
         hubState.members = members;
+        hubState.clientId = groupClientId;
 
-        savePcStationProfile(chosenPc, 'machine', { pcNumber: chosenPc, teamName: chosenTeam });
+        savePcStationProfile(groupLabel, 'group', { pcNumber: '', teamName: chosenTeam });
         try {
             localStorage.setItem(LS_PROFILE_PREFIX + hubState.lessonKey, JSON.stringify({
                 date: getTodayIso(),
                 classId: activeClassId,
-                pcNumber: chosenPc,
-                stationName: chosenPc,
+                groupId: groupClientId,
+                stationName: groupLabel,
                 teamName: chosenTeam,
                 members: hubState.members
             }));
@@ -1658,7 +1739,7 @@
     function updateStudentTopbar(syncState, syncText) {
         const stEl = document.getElementById('th-st-station-label');
         if (stEl) {
-            stEl.textContent = `🖥️ ${hubState.pcNumber || hubState.stationName} · 🚩 ${hubState.teamName || 'Tổ 1'}`;
+            stEl.textContent = `🚩 ${hubState.teamName || 'Tổ 1'} · 👥 ${hubState.stationName || ''}`;
         }
         const progEl = document.getElementById('th-st-progress-label');
         const pillEl = document.getElementById('th-st-sync-pill');
@@ -1813,9 +1894,11 @@
         }
 
         hubState.attempts += 1;
-        const effectiveStationName = hubState.pcNumber || hubState.stationName || 'Máy 01';
         const effectiveTeamName = hubState.teamName || 'Tổ 1';
-        const submissionClientId = buildStationClientId(hubState.clientId, effectiveStationName);
+        const effectiveStationName = buildGroupStationName(effectiveTeamName, hubState.members);
+        const submissionClientId = buildDeterministicGroupId(effectiveTeamName, hubState.members, hubState.clientId);
+        hubState.stationName = effectiveStationName;
+        hubState.clientId = submissionClientId;
         const salt = (window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.SECRET_SALT) || DEFAULT_CONFIG.SECRET_SALT;
         const signInput = `${hubState.lessonKey}|${hubState.classId}|${submissionClientId}|${effectiveStationName}|${totalScore}|${salt}`;
         const signature = await computeSha256Hex(signInput);
@@ -1852,7 +1935,7 @@
             classId: hubState.classId,
             clientId: submissionClientId,
             stationName: effectiveStationName,
-            stationType: 'machine',
+            stationType: 'group',
             teamName: effectiveTeamName,
             members: hubState.members,
             activityType,
@@ -1962,6 +2045,60 @@
                 setTimeout(() => submitStationWork({ silent: true }), 250);
             }
         }
+    }
+
+    async function fetchCloudStationProgress(opts = {}) {
+        const gasUrl = getGasUrl();
+        if (!gasUrl) return null;
+        const lessonKey = opts.lessonKey || hubState.lessonKey;
+        const classId = opts.classId || hubState.classId;
+        const clientId = opts.clientId || hubState.clientId;
+        const dateVal = opts.date || getTodayIso();
+        if (!lessonKey || !classId || !clientId) return null;
+
+        try {
+            const directUrl = `${gasUrl}?action=get_station&lessonKey=${encodeURIComponent(lessonKey)}&classId=${encodeURIComponent(classId)}&date=${encodeURIComponent(dateVal)}&clientId=${encodeURIComponent(clientId)}&_t=${Date.now()}`;
+            const res = await fetch(directUrl);
+            const json = await res.json();
+            if (json && json.status === 'success') {
+                return json.item || null;
+            }
+            // Fallback tương thích ngược nếu GAS đang chạy bản cũ chưa có action=get_station
+            const listUrl = `${gasUrl}?action=list&lessonKey=${encodeURIComponent(lessonKey)}&classId=${encodeURIComponent(classId)}&date=${encodeURIComponent(dateVal)}&_t=${Date.now()}`;
+            const listRes = await fetch(listUrl);
+            const listJson = await listRes.json();
+            if (listJson && listJson.status === 'success' && Array.isArray(listJson.items)) {
+                return listJson.items.find(it => it && it.clientId === clientId) || null;
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    function getIgnoreStorageKey() {
+        const dateInput = document.getElementById('th-live-date');
+        const dateVal = (dateInput && dateInput.value) || getTodayIso();
+        return `bgtieu_hoc_th_ignored_${hubState.lessonKey}_${hubState.classId}_${dateVal}`;
+    }
+
+    function loadIgnoredClientIds() {
+        try {
+            const raw = sessionStorage.getItem(getIgnoreStorageKey());
+            const arr = raw ? JSON.parse(raw) : [];
+            hubState.ignoredClientIds = new Set(Array.isArray(arr) ? arr : []);
+        } catch (_) {
+            hubState.ignoredClientIds = new Set();
+        }
+    }
+
+    function saveIgnoredClientIds() {
+        try {
+            sessionStorage.setItem(getIgnoreStorageKey(), JSON.stringify(Array.from(hubState.ignoredClientIds || [])));
+        } catch (_) {}
+    }
+
+    function getActiveLiveItems() {
+        const all = hubState.liveItems || [];
+        return all.filter(it => !hubState.ignoredClientIds.has(it.clientId));
     }
 
     function downloadBackupCsv() {
@@ -2291,13 +2428,15 @@
             dataChanged = true;
         } finally {
             hubState.liveLoading = false;
+            loadIgnoredClientIds();
+            const activeCount = getActiveLiveItems().length;
             const countEl = document.getElementById('th-live-count');
-            if (countEl) countEl.textContent = String(hubState.liveItems.length);
+            if (countEl) countEl.textContent = String(activeCount);
             if (!silent || dataChanged) {
                 renderTeacherLiveModal();
             }
             if (dataChanged && hubState.runtimeCfg && typeof hubState.runtimeCfg.onLiveUpdated === 'function') {
-                hubState.runtimeCfg.onLiveUpdated(hubState.liveItems);
+                hubState.runtimeCfg.onLiveUpdated(getActiveLiveItems());
             }
         }
     }
@@ -2357,16 +2496,29 @@
 
         if (metaEl) metaEl.textContent = `Lớp ${String(hubState.classId).replace('_', '/')} • ${hubState.lessonKey}`;
 
-        const all = hubState.liveItems || [];
+        loadIgnoredClientIds();
+        const rawAll = hubState.liveItems || [];
+        const all = getActiveLiveItems();
+        const ignoredCount = rawAll.length - all.length;
         const passAllCount = all.filter(it => it.pass).length;
         const needHelpCount = all.length - passAllCount;
 
+        const countEl = document.getElementById('th-live-count');
+        if (countEl) countEl.textContent = String(all.length);
+
         if (statsEl) {
             statsEl.innerHTML = `
-                <span class="th-stat-pill">🖥️ Máy đang làm/nộp: ${all.length}</span>
+                <span class="th-stat-pill">👥 Nhóm đang làm/nộp: ${all.length}</span>
                 <span class="th-stat-pill" style="background:#dcfce7;color:#166534;">✅ Đạt hết: ${passAllCount}</span>
                 <span class="th-stat-pill" style="background:#fef3c7;color:#92400e;">⚠️ Cần hỗ trợ: ${needHelpCount}</span>
+                ${ignoredCount > 0 ? `<button type="button" id="th-restore-ignored" class="th-btn-sm" style="background:#f1f5f9;color:#475569;">🙈 Đã bỏ qua: ${ignoredCount} · Hiện lại</button>` : ''}
             `;
+            document.getElementById('th-restore-ignored')?.addEventListener('click', () => {
+                hubState.ignoredClientIds.clear();
+                saveIgnoredClientIds();
+                renderTeacherLiveModal();
+                notify('👁️ Đã khôi phục hiển thị toàn bộ các nhóm đã bỏ qua!', 'info');
+            });
         }
 
         const useMatrix = hubState.liveViewMode === 'matrix' || (hubState.liveViewMode === 'auto' && all.length > 9);
@@ -2440,7 +2592,7 @@
                     <div class="th-team-stand-card">
                         <div>
                             <div style="font-size:1.1rem;font-weight:900;color:#ffd84d;">🚩 ${esc(r.name)}</div>
-                            <div style="font-size:0.78rem;font-weight:800;color:#cbd5e1;">${r.passCount}/${r.pcCount} máy xong</div>
+                            <div style="font-size:0.78rem;font-weight:800;color:#cbd5e1;">${r.passCount}/${r.pcCount} nhóm xong</div>
                         </div>
                         <div style="text-align:right;">
                             <div style="font-size:1.35rem;font-weight:900;color:#4ade80;">+${r.avgScore}</div>
@@ -2457,12 +2609,12 @@
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>Máy · Tổ</th>
-                            <th>Thành viên</th>
+                            <th>Tổ · Nhóm HS</th>
+                            <th>Thành viên đầy đủ</th>
                             <th>Kết quả</th>
                             <th>Điểm</th>
                             <th>Giờ gửi</th>
-                            <th>Chi tiết</th>
+                            <th>Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -2473,7 +2625,7 @@
                             return `
                             <tr>
                                 <td>${idx + 1}</td>
-                                <td><b>🖥️ ${esc(it.stationName)}</b>${tTeam ? ` <span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:999px;font-size:0.76rem;font-weight:900;">🚩 ${esc(tTeam)}</span>` : ''}</td>
+                                <td>${tTeam ? `<span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:999px;font-size:0.76rem;font-weight:900;">🚩 ${esc(tTeam)}</span> ` : ''}<b>👥 ${esc(it.stationName)}</b></td>
                                 <td>${esc(it.members.join(', '))}</td>
                                 <td>
                                     <div style="font-weight:900;color:#1e3a8a;margin-bottom:3px;">${esc(metric)}</div>
@@ -2483,7 +2635,10 @@
                                 </td>
                                 <td style="color:#ea580c;font-weight:900;font-size:1rem;">${it.score} Xu</td>
                                 <td>${esc(it.displayTime)}</td>
-                                <td><button type="button" class="th-btn-sm primary th-btn-inspect" data-cid="${esc(it.clientId)}">👁️ Soi</button></td>
+                                <td style="white-space:nowrap;">
+                                    <button type="button" class="th-btn-sm primary th-btn-inspect" data-cid="${esc(it.clientId)}">👁️ Soi</button>
+                                    <button type="button" class="th-btn-sm th-btn-ignore" data-cid="${esc(it.clientId)}" title="Bỏ qua dòng này (máy hư đổi nhóm hoặc HS chọn nhầm tên)">🙈</button>
+                                </td>
                             </tr>`;
                         }).join('')}
                     </tbody>
@@ -2498,18 +2653,21 @@
                         const realDetails = (it.details || []).filter(d => d && d.id !== 'meta_0');
                         return `
                         <div class="th-live-card ${it.pass ? 'pass' : 'fail'}">
-                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                                <strong style="font-size:1.06rem;color:#14213d;">🖥️ ${esc(it.stationName)}${tTeam ? ` · <span style="color:#b45309;">🚩 ${esc(tTeam)}</span>` : ''}</strong>
-                                <span style="font-weight:900;color:#ea580c;font-size:1.08rem;">${it.score} Xu</span>
+                            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                                <strong style="font-size:1.02rem;color:#14213d;line-height:1.3;">${tTeam ? `<span style="color:#b45309;">🚩 ${esc(tTeam)}</span> · ` : ''}👥 ${esc(it.stationName)}</strong>
+                                <span style="font-weight:900;color:#ea580c;font-size:1.08rem;white-space:nowrap;">${it.score} Xu</span>
                             </div>
-                            <div style="font-size:0.86rem;font-weight:800;color:#334155;">👤 ${esc(it.members.join(', ') || 'Chưa ghi tên')}</div>
+                            <div style="font-size:0.84rem;font-weight:800;color:#475569;">👤 ${esc(it.members.join(', ') || 'Chưa ghi tên')}</div>
                             <div class="th-live-metric-hero">${esc(metric)}</div>
                             <div class="th-stage-pills">
                                 ${realDetails.map((d, i) => `<span class="th-sp ${d.done ? (d.pass ? 'pass' : 'fail') : ''}">Bước ${i + 1} ${d.done ? (d.pass ? '✅' : '❌') : '⏳'}</span>`).join('')}
                             </div>
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;">
                                 <span style="font-size:0.76rem;color:#64748b;font-weight:700;">🕒 ${esc(it.displayTime)}</span>
-                                <button type="button" class="th-btn-sm primary th-btn-inspect" data-cid="${esc(it.clientId)}">👁️ Soi chi tiết</button>
+                                <div style="display:flex;gap:5px;">
+                                    <button type="button" class="th-btn-sm th-btn-ignore" data-cid="${esc(it.clientId)}" title="Bỏ qua dòng này khỏi điểm TB của Tổ (dùng khi máy hỏng đổi nhóm hoặc HS chọn nhầm tên)">🙈 Bỏ qua</button>
+                                    <button type="button" class="th-btn-sm primary th-btn-inspect" data-cid="${esc(it.clientId)}">👁️ Soi</button>
+                                </div>
                             </div>
                         </div>`;
                     }).join('')}
@@ -2523,15 +2681,28 @@
                 renderTeacherLiveModal();
             });
         });
+
+        contentEl.querySelectorAll('.th-btn-ignore').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cid = btn.dataset.cid;
+                if (!cid) return;
+                hubState.ignoredClientIds.add(cid);
+                if (hubState.liveInspectClientId === cid) hubState.liveInspectClientId = null;
+                saveIgnoredClientIds();
+                renderTeacherLiveModal();
+                notify('🙈 Đã bỏ qua dòng này khỏi điểm TB của Tổ! (Có thể bấm "Hiện lại" ở thanh trên)', 'info');
+            });
+        });
     }
 
     function applyLiveSubmissionsToLesson() {
-        if (!hubState.liveItems || hubState.liveItems.length === 0) {
-            notify('⚠️ Chưa có bài nộp nào để nạp!', 'warn');
+        const activeItems = getActiveLiveItems();
+        if (!activeItems || activeItems.length === 0) {
+            notify('⚠️ Chưa có bài nộp hợp lệ nào để nạp!', 'warn');
             return;
         }
         if (hubState.runtimeCfg && typeof hubState.runtimeCfg.onApplySubmissions === 'function') {
-            hubState.runtimeCfg.onApplySubmissions(hubState.liveItems, { openLeaderboard: true });
+            hubState.runtimeCfg.onApplySubmissions(activeItems, { openLeaderboard: true });
             document.getElementById('th-live-modal')?.classList.remove('open');
         }
     }
@@ -2540,8 +2711,8 @@
         const prefix = String(basePrefix || 'bgtieu_hoc_lesson_').replace(/_+$/, '');
         const safeCls = String(classId || '4_1').replace(/[^a-zA-Z0-9_-]/g, '-');
         if (hubState.role === 'team') {
-            const safeSt = String(hubState.pcNumber || hubState.stationName || 'team').replace(/[^a-zA-Z0-9_-]/g, '-');
-            return `${prefix}_${safeCls}_station_${safeSt}_state`;
+            const safeGrp = String(hubState.clientId || hubState.stationName || 'group').replace(/[^a-zA-Z0-9_-]/g, '-');
+            return `${prefix}_${safeCls}_grp_${safeGrp}_state`;
         }
         if (hubState.role === 'teacher') {
             return `${prefix}_${safeCls}_teacher_state`;
@@ -2649,7 +2820,7 @@
         });
 
         if (!opts.silent) {
-            notify(`⚡ Đã gộp điểm ${items.length} máy vào Bảng Vàng các Tổ & cập nhật TT27 cho học sinh!`, 'ok');
+            notify(`⚡ Đã gộp điểm ${items.length} nhóm vào Bảng Vàng các Tổ & cập nhật TT27 cho học sinh!`, 'ok');
         }
         if (typeof opts.onAfterApply === 'function') {
             opts.onAfterApply(items, opts);
@@ -2665,17 +2836,23 @@
         hubState.lessonKey = cfg.lessonKey || 'LESSON';
         hubState.lessonTitle = cfg.lessonTitle || document.title;
         hubState.classId = cfg.classId || '4_1';
-        hubState.pcNumber = cfg.pcNumber || 'Máy 01';
-        hubState.stationName = hubState.pcNumber;
-        hubState.stationType = 'machine';
         hubState.teamName = cfg.teamName || 'Tổ 1';
         hubState.members = Array.isArray(cfg.members) ? cfg.members.slice() : [];
+        hubState.pcNumber = '';
+        hubState.stationName = buildGroupStationName(hubState.teamName, hubState.members);
+        hubState.stationType = 'group';
+        hubState.clientId = buildDeterministicGroupId(hubState.teamName, hubState.members, hubState.clientId);
         if (cfg.storagePrefix) {
             hubState.storagePrefix = cfg.storagePrefix;
             purgeStaleLessonStorage(cfg.storagePrefix);
         }
         hubState.runtimeInitialized = true;
         bindHiddenEmergencyShortcut();
+        return {
+            clientId: hubState.clientId,
+            stationName: hubState.stationName,
+            teamName: hubState.teamName
+        };
     }
 
     /* ================= API PUBLIC ================= */
@@ -2684,6 +2861,10 @@
         mountStandaloneStudent,
         readSetupProfile,
         getGasUrl,
+        isTeacherUnlocked,
+        buildGroupStationName,
+        buildDeterministicGroupId,
+        fetchCloudStationProgress,
         buildStorageKey: buildScopedStorageKey,
         recordManualOffset,
         applyLiveSubmissions,
@@ -2694,7 +2875,7 @@
         setPracticeDemoActive,
         publishActiveRoom: publishActiveRoomToPortal,
         closePortalRoom,
-        getLiveItems: () => [...(hubState.liveItems || [])],
+        getLiveItems: () => [...getActiveLiveItems()],
         getStationProfile: () => ({
             role: hubState.role,
             clientId: hubState.clientId,

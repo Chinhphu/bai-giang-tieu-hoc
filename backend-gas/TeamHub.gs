@@ -190,6 +190,9 @@ function doGet(e) {
   if (action === 'get_room') {
     return handleGetActiveRoom();
   }
+  if (action === 'get_station') {
+    return handleGetStationProgress(params);
+  }
 
   if (action !== 'list') {
     return createJsonResponse({
@@ -281,9 +284,16 @@ function doGet(e) {
       }
     }
 
-    // Sắp xếp tự nhiên theo tên Tổ / Máy (Tổ 1, Tổ 2... hoặc Máy 01, Máy 02...)
+    // Sắp xếp tự nhiên theo Tổ trước, rồi theo Tên nhóm / Máy (Tổ 1 -> Tổ 2 -> ...)
     items.sort(function (a, b) {
-      return a.stationName.localeCompare(b.stationName, 'vi', { numeric: true });
+      var ta = String(a.teamName || '');
+      var tb = String(b.teamName || '');
+      if (ta !== tb) {
+        if (!ta) return 1;
+        if (!tb) return -1;
+        return ta.localeCompare(tb, 'vi', { numeric: true });
+      }
+      return String(a.stationName || '').localeCompare(String(b.stationName || ''), 'vi', { numeric: true });
     });
 
     return createJsonResponse({
@@ -382,11 +392,99 @@ function handleGetActiveRoom() {
   });
 }
 
+function handleGetStationProgress(params) {
+  try {
+    var lessonKey = String(params.lessonKey || '').trim();
+    var classId = String(params.classId || '').trim();
+    var filterDate = String(params.date || '').trim();
+    var targetClientId = String(params.clientId || '').trim();
+
+    if (!lessonKey || !classId || !targetClientId) {
+      return createJsonResponse({ status: 'success', item: null });
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(SUBMISSIONS_SHEET_NAME);
+    if (!sheet) {
+      return createJsonResponse({ status: 'success', item: null });
+    }
+
+    var values = sheet.getDataRange().getValues();
+    if (!values || values.length <= 1) {
+      return createJsonResponse({ status: 'success', item: null });
+    }
+
+    var matched = null;
+    for (var i = 1; i < values.length; i++) {
+      var row = values[i];
+      var rowDate = stripQuote(row[1]);
+      var rowLesson = String(row[2] || '').trim();
+      var rowClass = stripQuote(row[3]);
+      var rowClientId = String(row[4] || '').trim();
+
+      if (rowLesson !== lessonKey || rowClass !== classId || rowClientId !== targetClientId) continue;
+      if (filterDate && rowDate !== filterDate) continue;
+
+      var rowTime = row[0];
+      var rowStation = String(row[5] || '').trim();
+      var rowStationType = String(row[6] || 'group').trim();
+      var membersRaw = String(row[7] || '').trim();
+      var membersList = membersRaw ? membersRaw.split(/\s*,\s*/).filter(Boolean) : [];
+      var ratioRaw = stripQuote(row[9]);
+      var ratioParts = ratioRaw.split('/');
+      var parsedDetails = safeJsonParse(row[12], []);
+      var parsedPreview = safeJsonParse(row[13], []);
+      var detectedTeamName = (parsedDetails.length > 0 && parsedDetails[0] && parsedDetails[0].teamName)
+        ? String(parsedDetails[0].teamName).trim()
+        : (/^Tổ\s*\d+/i.test(rowStation) ? rowStation : '');
+
+      matched = {
+        submittedAt: (rowTime instanceof Date) ? rowTime.toISOString() : String(rowTime || ''),
+        displayTime: (rowTime instanceof Date)
+          ? Utilities.formatDate(rowTime, Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'HH:mm:ss')
+          : String(rowTime || ''),
+        date: rowDate,
+        lessonKey: rowLesson,
+        classId: rowClass,
+        clientId: rowClientId,
+        stationName: rowStation,
+        stationType: rowStationType,
+        teamName: detectedTeamName,
+        summaryMetric: (parsedDetails.length > 0 && parsedDetails[0] && parsedDetails[0].summaryMetric) || '',
+        members: membersList,
+        score: Number(row[8]) || 0,
+        passedCount: Number(ratioParts[0]) || 0,
+        totalCount: Number(ratioParts[1]) || 0,
+        pass: String(row[10] || '').trim() === 'Đạt',
+        attempts: Number(row[11]) || 1,
+        details: parsedDetails,
+        slidesPreview: parsedPreview
+      };
+    }
+
+    return createJsonResponse({
+      status: 'success',
+      item: matched,
+      serverTime: new Date().toISOString()
+    });
+  } catch (err) {
+    return createJsonResponse({
+      status: 'error',
+      message: 'Lỗi đọc tiến độ nhóm: ' + err.toString()
+    });
+  }
+}
+
 function buildGroupKey(stationType, stationName, clientId) {
-  if (String(stationType || '').trim() === 'team') {
+  var cid = String(clientId || '').trim();
+  var sType = String(stationType || '').trim();
+  if (sType === 'group' || cid.indexOf('GRP-') === 0) {
+    return 'GRP|' + cid;
+  }
+  if (sType === 'team') {
     return 'TEAM|' + String(stationName || '').trim().toLowerCase();
   }
-  return 'PC|' + String(stationName || '').trim().toLowerCase() + '|' + String(clientId || '').trim();
+  return 'PC|' + String(stationName || '').trim().toLowerCase() + '|' + cid;
 }
 
 function findExistingRowIndex(sheet, dateStr, lessonKey, classId, groupKey) {

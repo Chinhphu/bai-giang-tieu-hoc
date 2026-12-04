@@ -1229,17 +1229,22 @@ Mẫu CSS chuẩn:
 ### 16.2 Kiến Trúc V3: Tách Bạch 2 Role (`Giáo viên` / `Học sinh`) & 2 Mode Dạy Học (`1 TV` / `Phòng máy Hybrid`)
 * **1. Tách riêng Cổng & Trang của Giáo viên và Học sinh (`gv/index.html`, `vao/index.html`, `hoc-sinh.html`):**
   * **Cổng Giáo Viên (`gv/index.html` + `shared/js/lesson-catalog.js`):** Khóa bằng PIN Giáo viên (ghi nhớ trên Laptop riêng của GV), cho phép chọn Lớp (đủ 48 lớp hỗ trợ dạy chéo khối) + chọn Mode dạy (`📺 1 Laptop + 1 TV` hoặc `💻 Dạy trên Phòng máy`) và mở nhanh bất kỳ tiết nào trong 55 tiết đã phát hành (kèm nút `👁️ Bản HS` để xem thử giao diện học sinh).
-  * **Trang Giáo Viên (`khoi-X/tiet-YY/index.html`):** Màn hình Setup chỉ hiển thị **2 Mode dạy của Giáo viên** (`1 Laptop + 1 TV` và `Dạy trên Phòng máy`). Nếu một máy PC Học sinh (đã định danh `Máy XX` trong `LS_PC_STATION_KEY`) đi lạc vào `index.html`, hệ thống tự bật màn chắn chuyển hướng học sinh về `hoc-sinh.html`.
+  * **Trang Giáo Viên (`khoi-X/tiet-YY/index.html`):** Màn hình Setup chỉ hiển thị **2 Mode dạy của Giáo viên** (`1 Laptop + 1 TV` và `Dạy trên Phòng máy`). Tích hợp **Chốt chặn đảo ngược (`Inverted Teacher-Lock Guard`)**: mọi máy chưa mở khóa thiết bị Giáo viên (`!isTeacherUnlocked()`, kể cả máy phòng máy vừa cài lại Windows có `localStorage` trắng tinh) khi mở `index.html` đều tự bật màn chắn có nút xanh đẩy về `hoc-sinh.html` và ô nhập PIN GV (kèm `☑️ Ghi nhớ Laptop/TV Giáo viên`).
   * **Cổng Học Sinh (`vao/index.html`) & Trang Học Sinh Độc Lập (`khoi-X/tiet-YY/hoc-sinh.html` + `shared/js/student-shell.js`):**
     * Học sinh vào qua `/vao/` sẽ được định tuyến thẳng tới `hoc-sinh.html` (đối với các tiết chuẩn V3 như `K2_T12`, `K4_T13`, `K5_T13`, và tương thích lùi qua `?role=team` cho các tiết còn lại).
     * `hoc-sinh.html` nạp dữ liệu chung từ `quests.js` và khung `student-shell.js`, **tuyệt đối không chứa bất kỳ giao diện/công cụ/đáp án nào của Giáo viên**.
     * Khi nhập mã tiết thủ công trên `vao/index.html`, hệ thống bắt buộc kèm chọn Lớp và đối chiếu `LessonCatalog` để không bao giờ nộp nhầm lớp hoặc mở nhầm tiết 0KB.
 * **2. Luồng Giáo Viên Hybrid trong `Mode Phòng máy` (`mode = 'lab'`):**
   * Ngay khi GV bấm vào tiết ở `Mode Phòng máy`, hệ thống tự động phát cổng `/vao/` (`publishActiveRoomToPortal`) cho lớp đang dạy.
-  * **Kết hợp linh hoạt theo chặng (Hybrid):** Các slide chung cả lớp (Khởi động, Ghi bài, Vòng quay / Chốt kiến thức cuối giờ) vẫn gọi Gacha `🎲` và tính điểm Tổ bình thường; riêng **slide Thực hành chính** mặc định bật công tắc **`👁️ Làm mẫu: BẬT`** (`TeamHub.isPracticeDemoActive()`, thao tác mẫu trên TV không đòi chọn HS và không cộng điểm/log ảo vào Tổ, có thể chuyển nhanh sang `🎯 Chấm trên TV` nếu cần) kèm nút **`📡 Bảng Đua Live`** hiển thị tiến độ các Tổ & Máy ở cự ly 8–10m.
-* **3. Định Danh 2 Tầng (`Máy 01..35` + `Tổ 1..6`) & Gộp Điểm Tổ Công Bằng:**
-  * Mỗi PC Học sinh lưu cố định **Số Máy vật lý (`Máy 01`..`Máy 35`)** (`stationType: 'machine'`) chống ghi đè dòng trên Google Sheets, đồng thời lúc vào bài học sinh chạm chọn **`Tổ 1..6`** (`teamName`) + **Thẻ tên 1 chạm của các bạn ngồi chung máy** (`members`).
-  * Khi máy GV nạp kết quả Live (`TeamHub.applyLiveSubmissions`), điểm thực hành của các máy thuộc cùng 1 Tổ được **gộp theo trung bình cộng công bằng về đúng `Tổ 1..6`** (bảo toàn 100% điểm Khởi động/Củng cố trên TV và điểm phạt ồn `manualOffset`), đồng thời ghi nhận TT27/SMAS cho **tất cả các thành viên ngồi chung trên từng máy**.
+  * **Kết hợp linh hoạt theo chặng (Hybrid):** Các slide chung cả lớp (Khởi động, Ghi bài, Vòng quay / Chốt kiến thức cuối giờ) vẫn gọi Gacha `🎲` và tính điểm Tổ bình thường; riêng **slide Thực hành chính** mặc định bật công tắc **`👁️ Làm mẫu: BẬT`** (`TeamHub.isPracticeDemoActive()`, thao tác mẫu trên TV không đòi chọn HS và không cộng điểm/log ảo vào Tổ, có thể chuyển nhanh sang `🎯 Chấm trên TV` nếu cần) kèm nút **`📡 Bảng Đua Live`** hiển thị tiến độ các Tổ & Nhóm ở cự ly 8–10m.
+* **3. Kiến Trúc Phi Số Máy (`Zero-PC-Number V3.1`) — Định Danh Theo `Tổ + Nhóm Tên HS` (`GRP-TX-HASH`) & Gộp Điểm Tổ Công Bằng:**
+  * **TUYỆT ĐỐI KHÔNG yêu cầu chọn `Số máy` (`Máy 01..35`)** vì phòng máy thực tế không dán số, máy hay hư/cài lại Win và số lượng máy hoạt động biến động. Mọi máy con hoàn toàn stateless, cài Win xong mở `/vao/` là chạy ngay nhờ `DEFAULT_CONFIG.GAS_URL` nhúng cứng trong `shared/js/team-hub.js`.
+  * Khi vào bài, học sinh chỉ chạm đúng 2 bước: **`Tổ 1..6`** (`teamName`) + **Thẻ tên các bạn ngồi chung máy** (`members`). Hệ thống băm mã trạm tất định `GRP-T{n}-{HASH10}` (`stationType: 'group'`) từ tên các thành viên đã sắp xếp A–Z và sinh tên hiển thị gọn (`Minh Khôi, Bảo Ngọc`) để Bảng Đua Live của GV nhận diện ngay nhóm nào đang làm bài.
+  * **Khôi phục đám mây khi đổi máy hỏng (`Cloud Resume`):** Vì `Auto-Sync` gửi tiến độ lên Sheet sau mỗi bước/chặng, nếu máy hỏng giữa giờ phải sang máy khác, HS chọn lại đúng Tổ & Tên sẽ sinh đúng mã `GRP` cũ, tự động gọi `fetchCloudStationProgress` (`onCloudResume`) để kéo lại tiến độ đã nộp và tiếp tục cập nhật đè lên đúng dòng cũ trên Sheet (không đẻ ra dòng rác 0 điểm).
+  * **Gộp Điểm Tổ Công Bằng, Bỏ Qua Dòng Nhầm & Luân Phiên Cầm Chuột:**
+    * `TeamHub.applyLiveSubmissions` gộp điểm thực hành của các nhóm thuộc cùng 1 Tổ theo **trung bình cộng công bằng về đúng `Tổ 1..6`** (bảo toàn 100% điểm TV & điểm phạt ồn `manualOffset`), đồng thời ghi nhận TT27/SMAS cho **tất cả các thành viên ngồi chung trên từng máy**.
+    * Trên `📡 Bảng Đua Live`, GV có nút **`🙈 Bỏ qua`** (và `Hiện lại`) để loại dòng máy hỏng ghép nhóm hoặc HS chọn nhầm tên khỏi phép tính `Xu TB` của Tổ.
+    * Trên `StudentShell`, khi `members.length >= 2`, hiển thị dải gợi ý luân phiên cầm chuột (`renderTurnBannerHtml`) cho từng bước.
 
 ### 16.3 Chuẩn Payload Chung, Quy Tắc Kích Hoạt `Auto-Sync` & Máy Học Sinh Sạch Sẽ
 * **Chuẩn Payload kết quả chung mọi dạng bài trả về cho `TeamHub`:**
@@ -1259,9 +1264,9 @@ Mẫu CSS chuẩn:
 * **Sạch sẽ tuyệt đối trên máy học sinh (`role === 'team'`):**
   * Bỏ nút nộp thủ công ở sidebar và **KHÔNG hiển thị nút/link tải file `.csv` dự phòng trước mặt học sinh** (khi rớt mạng chỉ lưu tạm `localStorage`, hiện chấm cam nhỏ và tự gửi lại ngầm; nút xuất cứu hộ nếu cần chỉ giấu qua phím tắt/menu ẩn cho GV).
   * `gameReward` / mở khóa nút **"🎮 Mở Kho Game Thưởng"** trong `TeamHub.initRuntime(cfg)` là **tùy chọn mở rộng (optional)**, mặc định không bắt buộc.
-* **Lưu trữ 2 tầng & Chống ghi đè dòng Sheet:**
-  * Tầng 1 (`LS_PC_STATION_KEY`): Lưu cố định `stationName` (số máy / tên tổ vật lý) theo từng máy. Lưu ý trên `backend-gas/TeamHub.gs`, `stationType === 'team'` gộp dòng theo `TEAM|tổ X`, còn `machine`/`custom` gộp theo `clientId` — nên khi chạy 20–35 PC cùng lúc phải định danh theo `Máy XX` (hoặc kèm `clientId`) để các máy cùng tổ không ghi đè nhau trên Google Sheets.
-  * Tầng 2 (`(lessonKey, classId, todayIso)`): `members` và state bài học (`storagePrefix`) gắn theo lớp + ngày hiện tại. Nếu sập nguồn bật lại trong cùng lớp & cùng ngày thì khôi phục 100%; đổi sang lớp khác hoặc sang ngày khác tự làm sạch dữ liệu HS cũ mà vẫn giữ nguyên số máy.
+* **Lưu trữ theo Mã Nhóm Tất Định (`GRP-TX-HASH`) & Chống ghi đè dòng Sheet:**
+  * Không lưu cố định `Số máy` vật lý vào máy con. Trên `backend-gas/TeamHub.gs`, `buildGroupKey` gộp dòng theo `'GRP|' + clientId` (khi `stationType === 'group'` hoặc `clientId` bắt đầu bằng `GRP-`), đồng thời hỗ trợ `?action=get_station` (với fallback tương thích ngược sang `?action=list`) để khôi phục tiến độ khi nhóm chuyển máy hỏng giữa giờ.
+  * Dữ liệu nháp `localStorage` gắn theo `(lessonKey, classId, groupId, todayIso)`: nhiều nhóm hoặc nhiều ca dùng chung cùng 1 máy trong ngày không bị lẫn bài; sang ngày mới tự làm sạch.
 
 ### 16.4 Gom Logic Nạp Live & Bảo Toàn Điểm Chỉnh Tay
 * Dùng chung `TeamHub.applyLiveSubmissions(state, items, opts)` để nạp bài Live vào Bảng vàng & Nhật ký (hỗ trợ cả mô hình 4–6 Tổ lẫn 20–35 Máy).

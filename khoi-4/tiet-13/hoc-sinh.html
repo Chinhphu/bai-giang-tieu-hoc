@@ -301,6 +301,7 @@
 
                 root.innerHTML = switchHtml + `
                     <div class="k4-step-pills">${pillsHtml}</div>
+                    ${window.StudentShell.renderTurnBannerHtml(progress.activeStepIdx, 'Trang ' + st.pageNo)}
                     <div class="ss-card">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
                             <strong style="font-size:1.12rem;color:#14213d;">${st.icon} Bước ${st.pageNo}: ${st.shortTitle}</strong>
@@ -497,6 +498,37 @@
                 onStart: () => {
                     loadSaved();
                     renderAll();
+                },
+                onProfileUpdated: () => {
+                    progress.activeStepIdx = 0;
+                    progress.ticks = {};
+                    progress.stepResults = {};
+                    loadSaved();
+                    renderAll();
+                },
+                onCloudResume: (cloud) => {
+                    const details = Array.isArray(cloud && cloud.details) ? cloud.details : [];
+                    let restoredAny = false;
+                    details.forEach(d => {
+                        if (!d || !d.done) return;
+                        const st = STAGES.find(s => s.id === d.id);
+                        if (!st) return;
+                        if (!progress.stepResults[st.id] || (d.pass && !progress.stepResults[st.id].pass)) {
+                            progress.stepResults[st.id] = {
+                                pass: !!d.pass,
+                                fileName: d.fileName || '',
+                                messages: Array.isArray(d.rules) && d.rules.length ? d.rules : [d.pass ? '✅ Đã đạt từ máy trước' : '⚠️ Đang làm dở từ máy trước'],
+                                slidesPreview: []
+                            };
+                            restoredAny = true;
+                        }
+                    });
+                    if (!restoredAny) return false;
+                    const firstTodo = STAGES.findIndex(s => !(progress.stepResults[s.id] && progress.stepResults[s.id].pass));
+                    progress.activeStepIdx = firstTodo >= 0 ? firstTodo : (STAGES.length - 1);
+                    window.StudentShell.saveProgress(progress);
+                    renderAll();
+                    return true;
                 }
             });
         })();

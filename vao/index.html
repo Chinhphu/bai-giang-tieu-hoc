@@ -221,10 +221,7 @@
     <div class="portal-card">
         <div class="portal-top-row">
             <span class="portal-badge">💻 PHÒNG MÁY TIN HỌC</span>
-            <label class="pc-station-pill" title="Số máy cố định của máy tính này (chỉ cần chọn 1 lần)">
-                <span>🖥️ Số máy:</span>
-                <select id="pcFixedSelect" class="pc-station-sel"></select>
-            </label>
+            <span class="pc-station-pill" style="background:#f0fdf4;border-color:#86efac;color:#166534;">✨ Vào là học · Không cần số máy</span>
         </div>
 
         <h1>Cổng Vào Tiết Học</h1>
@@ -253,7 +250,6 @@
         (function () {
             'use strict';
 
-            const LS_PC_STATION_KEY = 'bgtieu_hoc_teamhub_pc_station_v1';
             let activeRoom = null;
             let pollTimer = null;
             let pollCount = 0;
@@ -269,35 +265,6 @@
                 const d = new Date();
                 const pad = n => String(n).padStart(2, '0');
                 return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-            }
-
-            function initFixedPcPicker() {
-                const sel = document.getElementById('pcFixedSelect');
-                if (!sel) return;
-                const pcs = Array.from({ length: 35 }, (_, i) => `Máy ${String(i + 1).padStart(2, '0')}`);
-                let currentPc = '';
-                try {
-                    const saved = JSON.parse(localStorage.getItem(LS_PC_STATION_KEY) || 'null');
-                    if (saved && saved.pcNumber) currentPc = saved.pcNumber;
-                    else if (saved && /^Máy\s+\d+/i.test(saved.stationName || '')) currentPc = saved.stationName;
-                } catch (_) {}
-
-                sel.innerHTML = `<option value="">-- Chọn số máy --</option>` +
-                    pcs.map(p => `<option value="${p}" ${currentPc === p ? 'selected' : ''}>${p}</option>`).join('');
-
-                sel.addEventListener('change', () => {
-                    const picked = sel.value;
-                    if (!picked) return;
-                    try {
-                        const prev = JSON.parse(localStorage.getItem(LS_PC_STATION_KEY) || '{}') || {};
-                        localStorage.setItem(LS_PC_STATION_KEY, JSON.stringify(Object.assign({}, prev, {
-                            pcNumber: picked,
-                            stationName: picked,
-                            stationType: 'machine',
-                            updatedAt: new Date().toISOString()
-                        })));
-                    } catch (_) {}
-                });
             }
 
             function initManualClassPicker(defaultCls) {
@@ -335,14 +302,6 @@
                 }
             };
 
-            function ensurePcSelectedBeforeEnter() {
-                const sel = document.getElementById('pcFixedSelect');
-                if (sel && !sel.value) {
-                    // Không chặn cứng nhưng tự gán nếu chưa chọn lần nào hoặc nhắc nhẹ nếu người dùng muốn
-                    // Để trang làm bài (StudentShell) cho chọn nhanh 1 chạm nếu chưa gán
-                }
-            }
-
             function resolveStudentTargetUrl(lessonPath, classId, roomMeta) {
                 if (window.LessonCatalog) {
                     const forceStudent = Boolean(roomMeta && roomMeta.hasStudentPage);
@@ -362,7 +321,6 @@
 
             window.enterActiveRoom = function () {
                 if (!activeRoom || !activeRoom.lessonPath) return;
-                ensurePcSelectedBeforeEnter();
                 window.location.href = resolveStudentTargetUrl(activeRoom.lessonPath, activeRoom.classId, activeRoom);
             };
 
@@ -382,7 +340,6 @@
                         errEl.textContent = `⚠️ Tiết ${parsed.tiet} Khối ${parsed.grade} chưa mở nội dung. Con nhìn lại mã 3 số trên bảng nhé!`;
                         return;
                     }
-                    ensurePcSelectedBeforeEnter();
                     window.location.href = window.LessonCatalog.buildStudentUrl(parsed.lesson, {
                         classId,
                         basePrefix: '../'
@@ -477,7 +434,6 @@
                 loadActiveRoom(false);
             };
 
-            initFixedPcPicker();
             initManualClassPicker('4_1');
             loadActiveRoom(false);
             pollTimer = setInterval(() => {

@@ -376,6 +376,7 @@
 
                 root.innerHTML = `
                     <div class="k2-stage-tabs">${tabsHtml}</div>
+                    ${window.StudentShell.renderTurnBannerHtml(progress.activeStageIdx, curStage.title)}
                     <div class="k2-arena-card">
                         <div class="k2-dots">${dotsHtml}</div>
                         <div style="font-size:0.95rem;font-weight:900;color:#0284c7;margin-bottom:8px;">
@@ -657,6 +658,33 @@
                 onStart: () => {
                     ensureProgressInitialized();
                     renderWorkspace();
+                },
+                onProfileUpdated: () => {
+                    progress = { activeStageIdx: 0, stages: {} };
+                    ensureProgressInitialized();
+                    renderWorkspace();
+                },
+                onCloudResume: (cloud) => {
+                    const details = Array.isArray(cloud && cloud.details) ? cloud.details : [];
+                    let restoredAny = false;
+                    details.forEach(d => {
+                        const st = STAGES.find(s => s.id === d.id);
+                        if (!st || !progress.stages[st.id]) return;
+                        const stData = progress.stages[st.id];
+                        const cloudSolved = Math.min(WORDS_PER_STAGE, Math.max(0, Math.round((Number(d.score) || 0) / st.pointsPerWord)));
+                        if (cloudSolved > (stData.solvedCount || 0)) {
+                            stData.solvedCount = cloudSolved;
+                            stData.done = !!d.pass || cloudSolved >= WORDS_PER_STAGE;
+                            stData.wordIdx = Math.min(WORDS_PER_STAGE - 1, cloudSolved);
+                            restoredAny = true;
+                        }
+                    });
+                    if (!restoredAny) return false;
+                    const firstTodo = STAGES.findIndex(s => !(progress.stages[s.id] && progress.stages[s.id].done));
+                    progress.activeStageIdx = firstTodo >= 0 ? firstTodo : (STAGES.length - 1);
+                    window.StudentShell.saveProgress(progress);
+                    renderWorkspace();
+                    return true;
                 }
             });
         })();

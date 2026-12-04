@@ -2,17 +2,17 @@
  * =========================================================================
  * STUDENT-SHELL.JS - BỘ KHUNG ĐỘC LẬP CHO TRANG HỌC SINH (hoc-sinh.html)
  * =========================================================================
- * Kiến trúc V3 (Tách biệt 100% Role Học sinh khỏi Giáo viên):
+ * Kiến trúc V3.1 (Zero-PC-Number — Phi Số Máy, Tách biệt 100% Role Học sinh):
  *  - Chỉ nạp trên hoc-sinh.html: KHÔNG chứa bất kỳ giao diện/đáp án/công cụ GV nào.
- *  - Định danh 2 tầng chuẩn Phòng máy:
- *      + Tầng 1 (Cố định theo PC vật lý): Máy 01 .. Máy 35 (chống ghi đè dòng Sheet)
- *      + Tầng 2 (Theo ca học & lớp): Tổ 1..6 + Thẻ tên 1 chạm của các bạn ngồi máy
+ *  - Định danh phi số máy (Stateless PC):
+ *      + Chỉ cần 2 chạm: (1) Chọn Tổ 1..6 + (2) Chạm chọn Tên các bạn ngồi chung máy
+ *      + Tự sinh Mã Nhóm Tất Định (GRP-TX-HASH) để chống đè bài & khôi phục đám mây khi đổi máy hỏng!
  *  - Hỗ trợ 2 kiểu sân khấu chuẩn:
  *      + 'full-focus'   : Sân chơi rộng cho Game Chuột / Bàn phím / Trắc nghiệm / Truyện
  *      + 'split-screen' : Cột đơn gọn (~580px) để chia đôi màn hình (Win + Mũi tên trái)
  *                         cạnh Microsoft Word / PowerPoint / Paint.
- *  - Tích hợp sẵn tiện ích: Khóa chống bấm đúp tải tệp (4s), Dải hướng dẫn Downloads,
- *    Checklist có ô tick tự lưu LocalStorage, và Auto-Sync qua TeamHub.
+ *  - Tích hợp sẵn tiện ích: Nhắc luân phiên cầm chuột (khi 2-4 HS ngồi ghép), Khóa chống bấm đúp
+ *    tải tệp (4s), Dải hướng dẫn Downloads, Checklist tự lưu theo Mã Nhóm, và Auto-Sync / Cloud Resume.
  * =========================================================================
  */
 (function (window, document) {
@@ -380,6 +380,34 @@
                 text-decoration: underline;
                 padding: 2px 4px;
             }
+            .ss-turn-banner {
+                background: linear-gradient(135deg, #fefce8 0%, #fef3c7 100%);
+                border: 2px solid #f59e0b;
+                color: #78350f;
+                border-radius: 13px;
+                padding: 8px 12px;
+                margin-bottom: 10px;
+                font-size: 0.86rem;
+                font-weight: 800;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+            .ss-turn-name {
+                display: inline-block;
+                background: #14213d;
+                color: #ffd84d;
+                padding: 2px 9px;
+                border-radius: 999px;
+                font-weight: 900;
+            }
+            .ss-turn-next {
+                font-size: 0.78rem;
+                color: #92400e;
+                font-weight: 800;
+            }
         `;
         document.head.appendChild(st);
     }
@@ -389,24 +417,34 @@
         lessonKey: 'LESSON',
         lessonTitle: '',
         classId: '4_1',
-        pcNumber: 'Máy 01',
         teamName: 'Tổ 1',
         members: [],
+        groupId: '',
+        stationName: '',
         allClassStudents: [],
-        started: false
+        started: false,
+        cloudCheckedGroupIds: new Set()
     };
 
-    function readSavedPcMeta() {
+    function computeGroupIdentity() {
+        if (window.TeamHub && typeof window.TeamHub.buildDeterministicGroupId === 'function') {
+            shellState.groupId = window.TeamHub.buildDeterministicGroupId(shellState.teamName, shellState.members);
+            shellState.stationName = window.TeamHub.buildGroupStationName(shellState.teamName, shellState.members);
+            return;
+        }
+        const safe = (shellState.members || []).join('_').replace(/\s+/g, '');
+        shellState.groupId = `GRP_${safe || 'HS'}`;
+        shellState.stationName = (shellState.members || []).join(', ') || shellState.teamName;
+    }
+
+    function readSavedTeamMeta() {
         try {
             const raw = JSON.parse(localStorage.getItem(LS_PC_STATION_KEY) || 'null');
-            if (raw) {
-                return {
-                    pcNumber: raw.pcNumber || (/^Máy\s+\d+/i.test(raw.stationName || '') ? raw.stationName : 'Máy 01'),
-                    teamName: raw.teamName || 'Tổ 1'
-                };
+            if (raw && raw.teamName) {
+                return { teamName: raw.teamName };
             }
         } catch (_) {}
-        return { pcNumber: 'Máy 01', teamName: 'Tổ 1' };
+        return { teamName: 'Tổ 1' };
     }
 
     function loadSavedSessionProfile(lessonKey, classId) {
@@ -420,19 +458,19 @@
     }
 
     function saveSessionProfile() {
+        computeGroupIdentity();
         try {
             localStorage.setItem(LS_PC_STATION_KEY, JSON.stringify({
-                pcNumber: shellState.pcNumber,
-                stationName: shellState.pcNumber,
-                stationType: 'machine',
+                stationName: shellState.stationName,
+                stationType: 'group',
                 teamName: shellState.teamName,
                 updatedAt: new Date().toISOString()
             }));
             localStorage.setItem('bgtieu_hoc_teamhub_profile_' + shellState.lessonKey, JSON.stringify({
                 date: getTodayIso(),
                 classId: shellState.classId,
-                pcNumber: shellState.pcNumber,
-                stationName: shellState.pcNumber,
+                groupId: shellState.groupId,
+                stationName: shellState.stationName,
                 teamName: shellState.teamName,
                 members: shellState.members
             }));
@@ -455,25 +493,21 @@
         }
         gate.style.display = 'flex';
 
-        const pcs = Array.from({ length: 35 }, (_, i) => `Máy ${String(i + 1).padStart(2, '0')}`);
         const teams = Array.from({ length: 6 }, (_, i) => `Tổ ${i + 1}`);
         shellState.allClassStudents = loadStudentsForClass(shellState.classId);
 
         gate.innerHTML = `
             <div class="ss-gate-card">
                 <div class="ss-gate-head">
-                    <div class="ss-pc-box">
-                        <span>🖥️ Số máy:</span>
-                        <select id="ssGatePcSel" style="border:0;background:transparent;font-weight:900;font-size:0.94rem;color:#1d4ed8;outline:none;">
-                            ${pcs.map(p => `<option value="${p}" ${shellState.pcNumber === p ? 'selected' : ''}>${p}</option>`).join('')}
-                        </select>
-                    </div>
                     <div class="ss-pc-box" style="background:#f0fdf4;border-color:#86efac;color:#166534;">
                         <span>🏫 Lớp:</span>
                         <select id="ssGateClassSel" style="border:0;background:transparent;font-weight:900;font-size:0.94rem;color:#15803d;outline:none;">
                             ${typeof window.renderAllClassOptions === 'function' ? window.renderAllClassOptions(shellState.classId) : `<option value="${esc(shellState.classId)}">${esc(shellState.classId.replace('_', '/'))}</option>`}
                         </select>
                     </div>
+                    <span style="font-size:0.82rem;font-weight:800;color:#475569;background:#f8fafc;border:1.5px solid #cbd5e1;padding:5px 10px;border-radius:999px;">
+                        ✨ Chọn đúng Tổ & Tên (đổi máy vẫn giữ điểm!)
+                    </span>
                 </div>
 
                 <h1 style="margin:0 0 4px;font-size:1.35rem;font-weight:900;color:#14213d;">${esc(shellState.lessonTitle)}</h1>
@@ -486,7 +520,7 @@
                 </div>
 
                 <div class="ss-step-label" style="margin-top:14px;">
-                    <span>2️⃣ Chạm chọn tên các bạn ngồi máy này (<span id="ssPickedCount">${shellState.members.length}</span> bạn):</span>
+                    <span>2️⃣ Chạm chọn tên các bạn ngồi chung máy này (<span id="ssPickedCount">${shellState.members.length}</span> bạn):</span>
                     <input id="ssGateNameSearch" type="text" placeholder="🔍 Gõ tên tìm nhanh..." style="padding:6px 10px;border-radius:10px;border:2px solid #cbd5e1;font-size:0.86rem;font-weight:700;width:190px;">
                 </div>
                 <div class="ss-names-grid" id="ssGateNamesGrid"></div>
@@ -537,10 +571,6 @@
                 });
             });
         };
-
-        document.getElementById('ssGatePcSel').addEventListener('change', e => {
-            shellState.pcNumber = e.target.value;
-        });
 
         document.getElementById('ssGateClassSel').addEventListener('change', e => {
             shellState.classId = e.target.value;
@@ -607,8 +637,8 @@
             document.getElementById('ssBtnEditWho').addEventListener('click', () => renderEntryGate(true));
         }
 
-        document.getElementById('ssTbStation').textContent = `🖥️ ${shellState.pcNumber} · 🚩 ${shellState.teamName}`;
-        document.getElementById('ssTbMembers').textContent = `👤 ${shellState.members.join(', ')}`;
+        document.getElementById('ssTbStation').textContent = `🚩 ${shellState.teamName}`;
+        document.getElementById('ssTbMembers').textContent = `👥 ${shellState.members.join(', ')}`;
 
         let stage = document.getElementById('ss-stage-wrap');
         if (!stage) {
@@ -640,18 +670,51 @@
         }
     }
 
+    async function tryCloudResumeIfFresh() {
+        const cfg = shellState.cfg || {};
+        if (typeof cfg.onCloudResume !== 'function') return;
+        if (!window.TeamHub || typeof window.TeamHub.fetchCloudStationProgress !== 'function') return;
+        const gid = shellState.groupId;
+        if (!gid || shellState.cloudCheckedGroupIds.has(gid)) return;
+        shellState.cloudCheckedGroupIds.add(gid);
+
+        // Chỉ gọi khôi phục từ Sheet nếu trên máy hiện tại nhóm chưa có điểm (máy mới đổi sau khi máy cũ sập)
+        const localScore = typeof cfg.getTotalScore === 'function' ? (Number(cfg.getTotalScore()) || 0) : 0;
+        if (localScore > 0) return;
+
+        const cloud = await window.TeamHub.fetchCloudStationProgress({
+            lessonKey: shellState.lessonKey,
+            classId: shellState.classId,
+            clientId: gid,
+            date: getTodayIso()
+        });
+        if (!cloud) return;
+        const hasCloudProgress = (Number(cloud.score) || 0) > 0 || (Number(cloud.passedCount) || 0) > 0;
+        if (!hasCloudProgress) return;
+
+        try {
+            const restored = cfg.onCloudResume(cloud);
+            if (restored !== false) {
+                updateTopbarStatus('ok', `☁️ Đã khôi phục (${cloud.score} Xu)`);
+                if (typeof window.showToast === 'function') {
+                    window.showToast(`☁️ Đã tìm thấy & khôi phục tiến độ (${cloud.score} Xu) từ máy trước của nhóm!`, 'ok', 4200);
+                }
+            }
+        } catch (_) {}
+    }
+
     function launchStudentWorkspace() {
+        computeGroupIdentity();
         const stage = ensureTopbarAndStage();
         const cfg = shellState.cfg || {};
 
         if (window.TeamHub && typeof window.TeamHub.mountStandaloneStudent === 'function') {
-            window.TeamHub.mountStandaloneStudent({
+            const mounted = window.TeamHub.mountStandaloneStudent({
                 lessonKey: shellState.lessonKey,
                 lessonTitle: shellState.lessonTitle,
                 lessonPath: cfg.lessonPath || '',
                 storagePrefix: cfg.storagePrefix || `${LS_STUDENT_PROGRESS_PREFIX}${shellState.lessonKey}_`,
                 classId: shellState.classId,
-                pcNumber: shellState.pcNumber,
                 teamName: shellState.teamName,
                 members: shellState.members,
                 activityType: cfg.activityType || 'quiz',
@@ -660,6 +723,8 @@
                 getSummaryMetric: cfg.getSummaryMetric,
                 onSyncStatusChange: (st, msg) => updateTopbarStatus(st, msg)
             });
+            if (mounted && mounted.clientId) shellState.groupId = mounted.clientId;
+            if (mounted && mounted.stationName) shellState.stationName = mounted.stationName;
         }
 
         if (!shellState.started) {
@@ -668,7 +733,8 @@
                 cfg.onStart({
                     stageEl: stage,
                     classId: shellState.classId,
-                    pcNumber: shellState.pcNumber,
+                    groupId: shellState.groupId,
+                    stationName: shellState.stationName,
                     teamName: shellState.teamName,
                     members: shellState.members.slice(),
                     storageKey: buildProgressStorageKey()
@@ -679,12 +745,13 @@
         }
 
         updateTopbarStatus();
+        tryCloudResumeIfFresh();
     }
 
     function buildProgressStorageKey() {
         const safeCls = String(shellState.classId || '4_1').replace(/[^a-zA-Z0-9_-]/g, '-');
-        const safePc = String(shellState.pcNumber || 'PC').replace(/\s+/g, '');
-        return `${LS_STUDENT_PROGRESS_PREFIX}${shellState.lessonKey}_${safeCls}_${safePc}_${getTodayIso()}`;
+        const safeGrp = String(shellState.groupId || 'GRP').replace(/[^a-zA-Z0-9_-]/g, '-');
+        return `${LS_STUDENT_PROGRESS_PREFIX}${shellState.lessonKey}_${safeCls}_${safeGrp}_${getTodayIso()}`;
     }
 
     function saveProgressData(data) {
@@ -761,13 +828,29 @@
         `;
     }
 
+    function renderTurnBannerHtml(stepIndex = 0, stepLabel = '') {
+        const members = Array.isArray(shellState.members) ? shellState.members : [];
+        if (members.length < 2) return '';
+        const idx = Math.max(0, Number(stepIndex) || 0);
+        const holder = members[idx % members.length];
+        const nextHolder = members[(idx + 1) % members.length];
+        const labelPart = stepLabel ? ` (${esc(stepLabel)})` : '';
+        return `
+            <div class="ss-turn-banner">
+                <span>🖱️ <b>Gợi ý cầm chuột${labelPart}:</b> <span class="ss-turn-name">${esc(holder)}</span></span>
+                <span class="ss-turn-next">Bước sau đổi sang: <b>${esc(nextHolder)}</b></span>
+            </div>
+        `;
+    }
+
     function getProfile() {
         return {
             classId: shellState.classId,
-            pcNumber: shellState.pcNumber,
+            groupId: shellState.groupId,
+            stationName: shellState.stationName,
             teamName: shellState.teamName,
             members: shellState.members.slice(),
-            primaryStudent: shellState.members[0] || shellState.pcNumber
+            primaryStudent: shellState.members[0] || shellState.teamName
         };
     }
 
@@ -783,19 +866,18 @@
             ? urlClass.trim()
             : (cfg.defaultClass || '4_1');
 
-        const pcMeta = readSavedPcMeta();
-        shellState.pcNumber = pcMeta.pcNumber;
-        shellState.teamName = pcMeta.teamName;
+        const teamMeta = readSavedTeamMeta();
+        shellState.teamName = teamMeta.teamName;
 
         // Tự động phục hồi phiên đang làm dở trong cùng ca học hôm nay (Silent Crash Recovery)
         const savedProf = loadSavedSessionProfile(shellState.lessonKey, shellState.classId);
         if (savedProf && Array.isArray(savedProf.members) && savedProf.members.length > 0) {
-            shellState.pcNumber = savedProf.pcNumber || shellState.pcNumber;
             shellState.teamName = savedProf.teamName || shellState.teamName;
             shellState.members = savedProf.members.slice();
+            computeGroupIdentity();
             launchStudentWorkspace();
             if (typeof window.showToast === 'function') {
-                window.showToast(`⚡ Đã khôi phục phiên làm bài của ${shellState.pcNumber} (${shellState.teamName})!`, 'ok');
+                window.showToast(`⚡ Đã khôi phục phiên làm bài của ${shellState.teamName} (${shellState.stationName})!`, 'ok');
             }
             return;
         }
@@ -811,6 +893,7 @@
         notifySync,
         updateStatus: updateTopbarStatus,
         bindSafeDownloadButton,
-        renderDownloadGuideHtml
+        renderDownloadGuideHtml,
+        renderTurnBannerHtml
     };
 })(window, document);
