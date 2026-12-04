@@ -615,6 +615,17 @@
                 min-height: 100vh !important;
                 overflow-y: auto !important;
             }
+            html:has(body.th-student-shell) {
+                height: auto !important;
+                min-height: 100vh !important;
+                overflow-y: auto !important;
+            }
+            body.th-student-shell #app,
+            body.th-student-shell #game-screen {
+                height: auto !important;
+                min-height: calc(100vh - 52px) !important;
+                overflow: visible !important;
+            }
             body.th-student-shell .top-nav,
             body.th-student-shell .nav-tabs,
             body.th-student-shell #sidebarPanel,
@@ -625,17 +636,23 @@
             }
             body.th-student-shell.th-shell-split .main,
             body.th-student-shell.th-shell-split .stage,
+            body.th-student-shell.th-shell-split .stage-wrap,
             body.th-student-shell.th-shell-split .workspace-main {
                 max-width: 600px !important;
                 width: 100% !important;
+                height: auto !important;
+                overflow: visible !important;
                 margin: 0 auto !important;
                 padding: 12px 12px 32px !important;
             }
             body.th-student-shell.th-shell-full .main,
             body.th-student-shell.th-shell-full .stage,
+            body.th-student-shell.th-shell-full .stage-wrap,
             body.th-student-shell.th-shell-full .workspace-main {
                 max-width: 1120px !important;
                 width: 100% !important;
+                height: auto !important;
+                overflow: visible !important;
                 margin: 0 auto !important;
                 padding: 12px 16px 32px !important;
             }
