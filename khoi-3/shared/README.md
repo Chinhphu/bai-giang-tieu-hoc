@@ -14,19 +14,16 @@ Toàn bộ hệ thống xuất file báo cáo ở định dạng **CSV chuẩn U
    `KetQua_TinHoc{Khoi}_Lop_{Lop}_Tiet_{Tiet}_Ngay_{YYYY}-{MM}-{DD}_{HH}h{MM}p{SS}s.csv`
    *(Ví dụ: `KetQua_TinHoc3_Lop_3-2_Tiet_06_Ngay_2026-10-31_14h30p25s.csv`)*
    *(Khi dạy chéo khối/đảo bài: Tự động cập nhật Khối và Lớp theo lớp thực tế, ví dụ chọn lớp 4/2 thì tên file sẽ là `KetQua_TinHoc4_Lop_4-2_...`)*
-2. Khi giáo viên bấm nút **"📥 Xuất CSV báo cáo"** ở màn hình tổng kết:
-3. Hệ thống sử dụng hàm `uploadCsvToDrive(csvDataOrSections, fileName)` (cung cấp sẵn từ `../shared/components.js`, với alias tương thích `uploadExcelToDrive`).
-4. Với báo cáo nhiều phần (Bảng Xếp Hạng, Nhật Ký Chi Tiết, Danh Sách Học Sinh), hệ thống tự động gộp thành định dạng multi-section CSV ngăn cách bởi tiêu đề `=== TÊN PHẦN ===`, lưu giữ trọn vẹn dữ liệu.
-5. Dữ liệu CSV được mã hóa Base64 với MIME `text/csv;charset=utf-8` và gửi qua POST request đến Google Apps Script Web App:
-   `https://script.google.com/macros/s/AKfycbywqn9mgeON9fTqp3xmnGbuqWW-eChABhvaotV4qHezosaqlYuWpF0c4vnB7APkuXBSRw/exec`
-6. Dữ liệu được lưu trực tiếp vào thư mục Drive lưu trữ log tiết học của nhà trường.
-7. **Cơ chế dự phòng (Fallback):** Nếu mất mạng hoặc không kết nối được Google Apps Script, hệ thống sẽ tự động kích hoạt tải trực tiếp tệp CSV về máy giáo viên qua `window.LessonExport.download(...)`.
+2. Khi giáo viên bấm nút **"📥 Xuất CSV báo cáo"** ở màn hình tổng kết, hệ thống sử dụng hàm `uploadCsvToDrive(csvDataOrSections, fileName)` (cung cấp sẵn từ `../../shared/js/core.js` và kết hợp với `../../shared/js/ui-components.js`, có alias tương thích `uploadExcelToDrive`).
+3. Với báo cáo nhiều phần (Bảng Xếp Hạng, Nhật Ký Chi Tiết, Danh Sách Học Sinh), hệ thống tự động gộp thành định dạng multi-section CSV ngăn cách bởi tiêu đề `=== TÊN PHẦN ===`, lưu giữ trọn vẹn dữ liệu.
+4. Dữ liệu CSV được mã hóa Base64 với MIME `text/csv;charset=utf-8` và gửi qua POST request đến Google Apps Script Web App cấu hình trong `shared/js/core.js`, lưu trực tiếp vào thư mục Drive lưu trữ log tiết học của nhà trường.
+5. **Cơ chế dự phòng (Fallback):** Nếu mất mạng hoặc không kết nối được Google Apps Script, hệ thống sẽ tự động kích hoạt tải trực tiếp tệp CSV về máy giáo viên qua `window.LessonExport.download(...)`.
 
 ## 🎲 Quy Chuẩn Gọi Tên & Gacha Thi Đua Theo Tổ ("Gacha tới khi trúng thì thôi")
 
 1. **Không gán tổ cố định ngay từ đầu:**
    - Trong thực tế giảng dạy, mỗi lần gặp lại bất kỳ lớp nào (sau mỗi tuần/buổi học) thì học sinh lớp đó lại đổi chỗ ngồi một lần.
-   - Do đó, danh sách học sinh (`students_3_2026_2027.json`) là danh sách phẳng, **hoàn toàn KHÔNG gán sẵn tổ cố định**. AI Agent tuyệt đối không tự ý gán cứng tổ cho học sinh trong code hay chia mảng cố định.
+   - Do đó, danh sách học sinh nạp tập trung từ `../../assets/data/students_all_2026_2027.js` (`window.SCHOOL_STUDENTS_2026_2027`) là danh sách phẳng, **hoàn toàn KHÔNG gán sẵn tổ cố định**. AI Agent tuyệt đối không tự ý gán cứng tổ cho học sinh trong code hay chia mảng cố định.
 2. **Cơ chế "Gacha tới khi nào trúng thì thôi":**
    - Khi bước vào vòng thi đấu theo Tổ (lắp ráp linh kiện, câu hỏi thi đua...), việc bấm Gacha quay ngẫu nhiên cả lớp mà ra tên bạn đang ngồi ở Tổ khác là **hoàn toàn bình thường và đúng chủ đích thiết kế, KHÔNG PHẢI LỖI (NOT A BUG)**.
    - Giáo viên chỉ cần **bấm nút Gacha liên tục cho tới khi nào quay trúng tên một em đang ngồi ở Tổ đang tới lượt** thì dừng lại và chốt em đó lên bảng.
@@ -37,9 +34,13 @@ Toàn bộ hệ thống xuất file báo cáo ở định dạng **CSV chuẩn U
 Nạp CSS và script trong thẻ `<head>` của từng tiết:
 
 ```html
+<link rel="stylesheet" href="../../shared/css/core.css">
 <link rel="stylesheet" href="../shared/style.css">
+<script src="../../shared/js/prevent-reload.js"></script>
+<script src="../../assets/data/students_all_2026_2027.js"></script>
 <script src="../../shared/js/core.js"></script>
 <script src="../../shared/js/ui-components.js"></script>
+<!-- Từ Tuần 14+: nạp thêm ../../shared/js/team-hub.js và ../../shared/js/review-export.js -->
 ```
 
 Đặt các component trong `<body>`:

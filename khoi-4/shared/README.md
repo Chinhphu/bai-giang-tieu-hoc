@@ -37,6 +37,8 @@ khoi-4/
    - `window.getClassStudents(classId, '4_1')` & `../../assets/data/students_all_2026_2027.js`.
 3. **Bộ Sinh & Chấm Tệp Office Offline (`../../shared/js/ooxml-core.js` + `../../shared/js/pptx-grader.js`):**
    - Nạp `ooxml-core.js` trước `pptx-grader.js` để dùng chung lõi ZIP/Color/XML/Dropzone (tránh lặp code với `docx-grader.js`).
+4. **Phòng máy `TeamHub` & Rà soát Slide 6–7 (Từ Tuần 14+):**
+   - Nạp `../../shared/js/team-hub.js` và `../../shared/js/review-export.js` để hỗ trợ chế độ máy HS tự chấm cục bộ (`Local Grade → Auto-Sync`), chiếu Bảng Live trên máy GV và rà soát TT27/SMAS ở Slide 6–7.
 
 ---
 
@@ -50,7 +52,7 @@ khoi-4/
    - Mọi biến động (điểm số các tổ, chuỗi streak, tiến trình câu hỏi, học sinh đã tham gia) tự động ghi vào `localStorage`.
    - Key chuẩn: `bgtieu_hoc_k4_tiet_{Tiet}_{Lop}_state` *(Ví dụ: `bgtieu_hoc_k4_tiet_11_4-1_state`)*.
    - Phục hồi nguyên vẹn phiên học khi mở lại trang kèm Toast xanh lá: *"⚡ Đã tự động khôi phục dữ liệu phiên học trước!"*.
-   - BẮT BUỘC nút **"🗑️ Xóa dữ liệu phiên"** an toàn (kèm `confirm()`, chỉ xóa đúng key của tiết).
+   - BẮT BUỘC duy nhất 1 nút **"🔄 Dạy Lớp Mới"** trong Sidebar (kèm `confirm()`, chỉ xóa đúng key của tiết).
 3. **Quests & Vụ án: Duy Nhất 1 File `quests.js` (DRY):**
    - Khai báo ngân hàng câu hỏi/vụ án qua `window.QUESTS_DATA = [...]` trong file `quests.js` nằm cạnh `index.html`.
    - Bỏ hẳn `quests.json` để triệt tiêu lỗi bất đồng bộ và chống lỗi chặn CORS trên `file:///`.
@@ -67,7 +69,7 @@ khoi-4/
    - Chỉ ghi: Thứ ngày Tiếng Việt tự động (`updateVietnameseDate()`) + đúng 2 chữ **`Tin học`** (không `Môn:`, không ghi khối/lớp) + *Tên bài*.
    - **Ghi chép tối giản:** Chắt lọc 1–2 công thức hành động cốt lõi, không bắt chép dài làm mất giờ thực hành máy tính.
    - **TUYỆT ĐỐI CẤM Đồng hồ đếm ngược (Timer) khi chép bài và ở các chặng thực hành vừa làm vừa học thao tác:** Tránh áp lực thời gian khiến học sinh lớp 4 hoảng loạn; điểm thưởng từng chặng nên cố định.
-   - **Chuẩn Fullscreen Pop-up Modal:** 1 nút Zoom phóng to che kín 100% màn hình TV (`100vw x 100vh`) và chỉ 1 nút tắt `✖ Thu nhỏ (Esc)` ở góc trên bên phải.
+   - **Chuẩn Fullscreen Pop-up Modal:** 1 nút Zoom `⛶` (`title="Chế độ toàn màn hình chép bài"`) phóng to che kín 100% màn hình TV (`100vw x 100vh`) và chỉ 1 nút tắt icon duy nhất `✖` (`title="Thu nhỏ (Esc)"`) ở góc trên bên phải.
 3. **Tương tác 100% Không Đạo Cụ (Zero-Prop):**
    - Biểu quyết tập thể bằng cử chỉ tay (1-2-3-4 ngón tay tương ứng ABCD, hai tay chữ X / vòng tay chữ O, Like / Thả tim).
    - Giáo viên quét mắt 2 giây bao quát toàn bộ học sinh trong phòng máy, sau đó bấm `🎲 Gacha` bốc 1 em lên chốt đáp án trên máy chiếu.
@@ -129,8 +131,9 @@ Khi tạo tiết học mới cho Khối 4 (ví dụ: `khoi-4/tiet-12/index.html`
     <link rel="stylesheet" href="../theme/style.css">
     <script src="../../shared/js/confetti.js"></script>
     <script src="../../shared/js/prevent-reload.js"></script>
-    <script src="../shared/components.js"></script>
+    <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
+    <!-- Từ Tuần 14+: nạp thêm ../../shared/js/team-hub.js và ../../shared/js/review-export.js -->
 
     <!-- QUESTS DATA OFFLINE-FIRST -->
     <script src="quests.js"></script>

@@ -11,7 +11,7 @@
    - Đồ họa vẽ bằng CSS3, SVG, HTML5 Canvas và Emoji.
    - Âm thanh được tổng hợp bằng **Web Audio API**.
    - Không nạp thư viện, font hoặc tài nguyên qua CDN; báo cáo dùng CSV UTF-8 có BOM qua `shared/js/core.js`.
-   - Dữ liệu học sinh dùng JSON nội bộ khi chạy qua HTTP và danh sách dự phòng khi mở trực tiếp bằng `file://`.
+   - Dữ liệu học sinh nạp tập trung từ tệp JS dùng chung toàn trường `../../assets/data/students_all_2026_2027.js` (`window.SCHOOL_STUDENTS_2026_2027`) qua `core.js` (`getClassStudents`, `loadLessonStudents`), hoạt động 100% trên cả HTTP lẫn mở offline `file:///`.
 3. **Chặn Phím F5 Của Học Sinh:**
    - Tự động chặn `F5`, `Ctrl+R`, `Alt + Mũi tên`, `Backspace` ngoài ô nhập và chuột phải.
    - Khi giáo viên chủ động làm lại bài, gọi `window.allowPageReload()` trước `location.reload()`.
@@ -52,7 +52,7 @@ Khi Gacha dừng lại, hệ thống hiển thị cùng lúc:
 - `😷 Vắng mặt / Bỏ qua`: Bỏ qua tạm thời trong buổi học.
 
 ### 🎲 Cơ Chế "Gacha Tới Khi Nào Trúng Thì Thôi" & Không Gán Tổ Cố Định:
-- **Thực tế lớp học:** Mỗi tuần/buổi học học sinh đều đổi chỗ ngồi trong phòng máy, nên dữ liệu JSON/danh sách học sinh là danh sách phẳng, **tuyệt đối KHÔNG gán tổ cố định**.
+- **Thực tế lớp học:** Mỗi tuần/buổi học học sinh đều đổi chỗ ngồi trong phòng máy, nên dữ liệu học sinh từ `../../assets/data/students_all_2026_2027.js` là danh sách phẳng theo lớp, **tuyệt đối KHÔNG gán tổ cố định**.
 - **Không phải lỗi:** Khi thi đua theo tổ, việc quay Gacha ra tên bạn ở tổ khác là **hoàn toàn bình thường và đúng thiết kế, KHÔNG PHẢI LỖI**. Giáo viên chỉ cần bấm Gacha liên tục cho tới khi ra bạn thuộc tổ đang tới lượt thì chốt.
 - Tuân thủ nguyên tắc *Picked ≠ Done*: Bấm Gacha nhiều lần không làm mất lượt của học sinh.
 
@@ -90,6 +90,7 @@ Nạp các tài nguyên nội bộ trong `<head>` (điều chỉnh đường d�
   <meta charset="UTF-8">
   <title>Tin học 1 - Tiết 02</title>
   <script src="../../shared/js/prevent-reload.js"></script>
+  <script src="../../assets/data/students_all_2026_2027.js"></script>
   <script src="../../shared/js/core.js"></script>
   <link rel="stylesheet" href="../shared/style.css">
   <script src="../shared/gacha.js"></script>

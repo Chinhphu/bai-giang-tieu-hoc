@@ -6,6 +6,10 @@ Các bài giảng có cùng khung lớp học theo chuẩn Tiết 07. Nội dung
 
 - `style.css`: giao diện cơ sở và kiểu cho khung cài đặt, sidebar, slide, bảng điểm, modal và màn hình tổng kết.
 - Web Components & tiện ích dùng chung (`../../shared/js/core.js`, `../../shared/js/ui-components.js`, `../../shared/js/prevent-reload.js`): hỗ trợ `<lesson-*>` và alias `<khoi5-setup>`, `<khoi5-sidebar>`, `<khoi5-student-modal>`, `<khoi5-summary>`, bộ chọn lớp đa khối 1–5, toast và xuất CSV.
+- Các module chuyên biệt dùng chung ở gốc repo:
+  - `../../shared/js/ooxml-core.js` (nạp trước `../../shared/js/docx-grader.js` để sinh/chấm tệp `.docx` offline và thống nhất `OoxmlCore.setupOfficeDropzone`).
+  - `../../shared/js/demon-mode.js`: logic Phe Quỷ v2 (áp dụng **độc quyền cho Khối 5**, mỗi em là cá thể độc lập 1000 Xu, phạt `-100/-150 Xu` chia đều cho Loài Người, Nổ Tung 💥 → Slime Câm Lặng 🟢🔇).
+  - `../../shared/js/team-hub.js` & `../../shared/js/review-export.js` (từ Tuần 14+): đồng bộ phòng máy `Local Grade → Auto-Sync`, Bảng Chiếu Live trên máy GV, rà soát Slide 6–7 và xuất CSV Multi-Section.
 - Khung tạo tiết mới chuẩn dùng chung tại `../../shared/template.html`.
 
 ## Cách dùng component
@@ -13,9 +17,13 @@ Các bài giảng có cùng khung lớp học theo chuẩn Tiết 07. Nội dung
 Nạp CSS và script trong `<head>` của trang tiết:
 
 ```html
+<link rel="stylesheet" href="../../shared/css/core.css">
 <link rel="stylesheet" href="../shared/style.css">
+<script src="../../shared/js/prevent-reload.js"></script>
+<script src="../../assets/data/students_all_2026_2027.js"></script>
 <script src="../../shared/js/core.js"></script>
 <script src="../../shared/js/ui-components.js"></script>
+<!-- Tùy tiết học: ooxml-core.js + docx-grader.js, demon-mode.js, và (Tuần 14+) team-hub.js + review-export.js -->
 ```
 
 Đặt component cài đặt trong `<body>`. Thuộc tính nội dung cho phép cấu hình nhãn và lựa chọn mặc định theo từng tiết:
@@ -64,13 +72,13 @@ Toàn bộ các tiết Tin học 5 xuất file báo cáo ở định dạng **CS
    *(Ví dụ: `KetQua_TinHoc5_Lop_5-2_Tiet_07_Ngay_2026-10-31_15h40p12s.csv`)*
    *(Khi dạy chéo khối/đảo bài: Tự động cập nhật Khối và Lớp theo lớp thực tế, ví dụ chọn lớp 4/1 thì tên file sẽ là `KetQua_TinHoc4_Lop_4-1_...`)*
 2. Báo cáo nhiều sheet (Bảng Điểm Tổ, Đánh Giá Từng Em TT27/SMAS, Nhật Ký Chi Tiết) được chuyển đổi thành multi-section CSV chuẩn, phân chia trực quan bằng tiêu đề `=== TÊN PHẦN ===`.
-3. Hàm `uploadCsvToDrive(sections, fileName)` trong `components.js` mã hóa dữ liệu Base64 với MIME `text/csv;charset=utf-8` gửi lên Google Apps Script Web App và fallback tải file về máy giáo viên nếu không có kết nối mạng.
+3. Hàm `uploadCsvToDrive(sections, fileName)` trong `../../shared/js/core.js` mã hóa dữ liệu Base64 với MIME `text/csv;charset=utf-8` gửi lên Google Apps Script Web App và fallback tải file về máy giáo viên nếu không có kết nối mạng.
 
 ## 🎲 Quy Chuẩn Gọi Tên & Gacha Thi Đua Theo Tổ ("Gacha tới khi trúng thì thôi")
 
 1. **Không gán tổ cố định ngay từ đầu:**
    - Trong thực tế giảng dạy, mỗi lần gặp lại bất kỳ lớp nào (sau mỗi tuần/buổi học) thì học sinh lớp đó lại đổi chỗ ngồi một lần.
-   - Do đó, danh sách học sinh (`students_5_2026_2027.json`) là danh sách phẳng, **hoàn toàn KHÔNG gán sẵn tổ cố định**. AI Agent tuyệt đối không tự ý gán cứng `team: i % numTeams` rồi ép buộc học sinh phải thuộc tổ đó trong code.
+   - Do đó, danh sách học sinh nạp tập trung từ `../../assets/data/students_all_2026_2027.js` (`window.SCHOOL_STUDENTS_2026_2027`) là danh sách phẳng, **hoàn toàn KHÔNG gán sẵn tổ cố định**. AI Agent tuyệt đối không tự ý gán cứng `team: i % numTeams` rồi ép buộc học sinh phải thuộc tổ đó trong code.
 2. **Cơ chế "Gacha tới khi nào trúng thì thôi":**
    - Khi bước vào vòng thi đấu theo Tổ, việc bấm Gacha quay ngẫu nhiên cả lớp mà trúng bạn đang ngồi ở Tổ khác là **hoàn toàn bình thường và đúng chủ đích thiết kế, KHÔNG PHẢI LỖI (NOT A BUG)**.
    - Giáo viên chỉ cần **bấm nút Gacha liên tục cho tới khi nào quay trúng tên một em đang ngồi ở Tổ đang tới lượt** thì dừng lại và chốt em đó lên bảng.

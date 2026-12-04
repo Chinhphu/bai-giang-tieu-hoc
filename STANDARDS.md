@@ -9,12 +9,12 @@
 1. [Kiến trúc Tổng thể & Cấu trúc Thư mục](#1-kiến-trúc-tổng-thể--cấu-trúc-thư-mục)
 2. [Bộ Quy tắc An toàn Tiết học & Chống Reload](#2-bộ-quy-tắc-an-toàn-tiết-học--chống-reload)
 3. [Quy chuẩn Sư phạm: Flow Bài Dạy, UX Tiểu Học, Ghi Bài & Chốt Kiến Thức](#3-quy-chuẩn-sư-phạm-flow-bài-dạy-ux-tiểu-học-ghi-bài--chốt-kiến-thức)
-4. [Vòng đời Gọi tên (Turn Lifecycle) & Phân luồng Gacha](#4-vòng-đời-gọi-tên-turn-lifecycle--phân-luồng-gacha)
+4. [Vòng đời Gọi tên (Turn Lifecycle) & Cơ chế Gacha](#4-vòng-đời-gọi-tên-turn-lifecycle--cơ-chế-gacha)
 5. [Hệ thống Đo lường Hành vi (Telemetry) & Đánh giá TT27 / SMAS](#5-hệ-thống-đo-lường-hành-vi-telemetry--đánh-giá-tt27--smas)
 6. [Hệ thống Báo cáo CSV Chuẩn UTF-8 BOM & Đồng bộ Drive](#6-hệ-thống-báo-cáo-csv-chuẩn-utf-8-bom--đồng-bộ-drive)
 7. [Design System & Bản sắc Typography theo Khối](#7-design-system--bản-sắc-typography-theo-khối)
    - 7.1 [Ma trận Nhận diện từng Khối](#71-ma-trận-nhận-diện-từng-khối)
-   - 7.2 [Thông số Kỹ thuật Màn chiếu TV Lớp học](#72-thông-số-kỹ-thuật-màn-chiếu-tv-lớp-học)
+   - 7.2 [Thông số Kỹ thuật Màn chiếu TV Lớp học (Tối Ưu Cho Người Ngồi Xa 8–10m)](#72-thông-số-kỹ-thuật-màn-chiếu-tv-lớp-học-tối-ưu-cho-người-ngồi-xa-810m)
    - 7.3 [Quy chuẩn Menu Điều Khiển & Thanh Công Cụ Giáo Viên: Cho Phép Ẩn/Hiện Bằng Nút Hamburger (`☰`)](#73-quy-chuẩn-menu-điều-khiển--thanh-công-cụ-giáo-viên-cho-phép-ẩnhiện-bằng-nút-hamburger-)
    - 7.4 [Quy Chuẩn Tinh Lọc Giao Diện (Zero-Clutter UI Copy), Chống Lỗi Scrollbar Bóp Nghẹt Element & Bố Cục 2 Cột Tỉ Lệ Vàng (1/3 — 2/3)](#74-quy-chuẩn-tinh-lọc-giao-diện-zero-clutter-ui-copy-chống-lỗi-scrollbar-bóp-nghẹt-element--bố-cục-2-cột-tỉ-lệ-vàng-13--23)
 8. [Hệ thống Âm thanh Web Audio API (Offline Synthesizer) & Giọng đọc Tên Tổ (TTS)](#8-hệ-thống-âm-thanh-web-audio-api-offline-synthesizer--giọng-đọc-tên-tổ-tts)
@@ -26,7 +26,7 @@
 13. [Hệ thống Dàn Dựng Bàn Phím Máy Tính Ảo Chuẩn Công Thái Học (Realistic ANSI Keyboard Layout)](#13-hệ-thống-dàn-dựng-bàn-phím-máy-tính-ảo-chuẩn-công-thái-học-realistic-ansi-keyboard-layout)
 14. [Hệ thống Chọn Lớp Đa Khối Linh Hoạt & Nạp Dữ Liệu Học Sinh Toàn Repo](#14-hệ-thống-chọn-lớp-đa-khối-linh-hoạt--nạp-dữ-liệu-học-sinh-toàn-repo)
 15. [Giao thức Cập nhật Quy chuẩn (Living Document Protocol)](#15-giao-thức-cập-nhật-quy-chuẩn-living-document-protocol)
-16. [Quy Chuẩn Phòng Máy 3 Chế Độ (`TeamHub`), Cổng Vào (`/vao/`), Rà Soát Slide 7 (`review-export.js`) & Tải Tệp Thực Hành (Từ Tuần 14+)](#16-quy-chuẩn-phòng-máy-3-chế-độ-teamhub-cổng-vào-vao-rà-soát-slide-7-review-exportjs--tải-tệp-thực-hành-từ-tuần-14)
+16. [Quy Chuẩn Phòng Máy (`TeamHub`), Chấm Local Mọi Dạng Bài (`Local Grade → Auto-Sync`), Cổng Vào (`/vao/`) & Rà Soát Slide 6–7 (`review-export.js`)](#16-quy-chuẩn-phòng-máy-teamhub-chấm-local-mọi-dạng-bài-local-grade--auto-sync-cổng-vào-vao--rà-soát-slide-67-review-exportjs)
 
 ---
 
@@ -491,7 +491,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
 
 #### 7.3.1 Lý do Sư phạm & Tối ưu Màn chiếu TV Lớp học
 * **Sân khấu bài giảng là ưu tiên tuyệt đối:** Màn hình TV và máy chiếu tại các phòng máy tính tiểu học thường có tỷ lệ hiển thị và chiều cao hạn chế (16:9 hoặc 1366x768 / 1920x1080). Trọng tâm của tiết học là nội dung bài giảng, hình ảnh minh họa sinh động và câu chữ cỡ lớn để học sinh ngồi ở cự ly 8–10m cuối lớp nhìn rõ và nắm bắt kịp thời.
-* **Giấu công cụ quản trị khỏi tầm mắt học sinh (Zero Distraction):** Các tính năng kỹ thuật dành riêng cho Giáo viên (như chọn lớp học, đổi câu hỏi, đổi hình ảnh quái vật, tải bài mẫu docx, kích hoạt Phe Quỷ, nạp CSV phụ trợ, xem báo cáo SMAS, sao lưu Drive, xóa dữ liệu phiên...) không cần thiết phải hiển thị liên tục trước mắt học sinh. Việc để lộ quá nhiều nút bấm kỹ thuật vừa làm thu hẹp không gian trình chiếu, vừa gây rối mắt và làm phân tán sự tập trung của trẻ.
+* **Giấu công cụ quản trị khỏi tầm mắt học sinh (Zero Distraction):** Các tính năng kỹ thuật dành riêng cho Giáo viên (như chọn lớp học, đổi câu hỏi, đổi hình ảnh quái vật, tải bài mẫu docx, kích hoạt Phe Quỷ, nạp CSV phụ trợ, xem báo cáo SMAS, sao lưu Drive, nút `🔄 Dạy Lớp Mới`...) không cần thiết phải hiển thị liên tục trước mắt học sinh. Việc để lộ quá nhiều nút bấm kỹ thuật vừa làm thu hẹp không gian trình chiếu, vừa gây rối mắt và làm phân tán sự tập trung của trẻ.
 
 #### 7.3.2 Cơ Chế Ẩn/Hiện Bằng Nút Hamburger (`☰`)
 * **Toàn quyền áp dụng:** Hệ thống **CHO PHÉP VÀ KHUYẾN KHÍCH** chuyển các thanh điều khiển, thanh công cụ giáo viên (Teacher Toolbar) hoặc sidebar quản trị thành giao diện trượt / ngăn kéo (Drawer / Collapsible Panel) đóng mở bằng nút Hamburger (`☰`).
@@ -526,14 +526,15 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
   1. **Hợp nhất thành 1 Panel duy nhất (Unified Panel):** Tuyệt đối không xếp chồng 2–3 thanh ngang rời rạc (thanh chọn tổ riêng, thanh gọi học sinh riêng, thanh nút hành động riêng) làm nuốt trọn không gian chiều dọc. Gom toàn bộ vào **1 thanh điều khiển duy nhất (`.builder-unified-panel`)** phân thành cụm trái (chọn tổ) và cụm phải (học sinh + nút sẵn sàng/xong).
   2. **Luôn đặt `overflow: visible;`:** Thiết lập `min-height: 54px - 58px; padding: 10px 16px; overflow: visible; flex-wrap: wrap;`. **Tuyệt đối không để scrollbar xuất hiện làm bóp méo nút bấm.** Mọi nút bấm và dropdown phải hiển thị 100% nguyên vẹn, sắc nét.
 
-#### 7.4.3 Quy Chuẩn Bố Cục 2 Cột Tỉ Lệ Vàng (1/3 — 2/3) & CẤM Gộp Cột Bằng Media Query Trên Slide
-* **Tỉ lệ vàng 1/3 — 2/3 cho màn hình chia đôi:** Đối với màn hình xưởng thiết kế/làm bài gồm 1 bên là Khay bài làm của tổ và 1 bên là Kho tài nguyên/Mảnh ghép chung:
+#### 7.4.3 Quy Chuẩn Bố Cục 2 Cột Tỉ Lệ Vàng (1/3 — 2/3) & CẤM Gộp Cột Bằng Media Query Trên Slide Màn Chiếu TV
+* **Phạm vi áp dụng:** Quy tắc này **chỉ áp dụng cho màn chiếu TV (`legacy` / `teacher`)**. Ở chế độ PC học sinh (`role === 'team'`, `Student Shell` — Mục 16), hệ thống **được phép dùng bố cục 1 cột** để hỗ trợ chia đôi màn hình (`500px–600px`).
+* **Tỉ lệ vàng 1/3 — 2/3 cho màn hình chia đôi trên màn chiếu TV:** Đối với màn hình xưởng thiết kế/làm bài gồm 1 bên là Khay bài làm của tổ và 1 bên là Kho tài nguyên/Mảnh ghép chung:
   * **Cột trái (Khay làm bài / Bộ đề):** Chiếm **1/3** (`grid-template-columns: 1fr 2fr;` hoặc `~33%`).
   * **Cột phải (Kho mảnh ghép / Lưới thẻ):** Chiếm **2/3** (`~67%`).
-* **TUYỆT ĐỐI CẤM dùng Media Query gộp thành 1 cột dọc (`grid-template-columns: 1fr`):**
+* **TUYỆT ĐỐI CẤM dùng Media Query gộp thành 1 cột dọc (`grid-template-columns: 1fr`) trên màn chiếu TV:**
   * Màn hình laptop giáo viên và TV phòng máy thường có độ phân giải 1366x768 hoặc 1280x720 (stage còn khoảng 900px – 1000px sau khi trừ sidebar 350px).
   * Nếu đặt `@media (max-width: 1200px) { grid-template-columns: 1fr; }`, giao diện sẽ tự động sập thành 1 cột dọc dài lê thê > 1400px, ép người dùng phải cuộn lên cuộn xuống liên tục và phá nát bố cục quan sát.
-  * Bố cục 2 cột song song 1/3 — 2/3 **phải được duy trì cố định trên mọi độ phân giải màn chiếu**!
+  * Bố cục 2 cột song song 1/3 — 2/3 trên màn chiếu TV **phải được duy trì cố định trên mọi độ phân giải màn chiếu**!
 
 ---
 
@@ -733,67 +734,6 @@ function resetLessonSession() {
 }
 ```
 
-// 1. Tự động lưu
-function saveSessionState() {
-    try {
-        const state = {
-            teams: STATE.teams,
-            playedStudents: STATE.playedStudents,
-            remainingStudents: STATE.remainingStudents,
-            currentSlide: STATE.currentSlideIndex,
-            telemetry: STATE.telemetryRecords,
-            updatedAt: new Date().toISOString()
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-        console.warn('Không thể lưu LocalStorage:', e);
-    }
-}
-
-// 2. Tự động khôi phục khi cúp điện / mở lại trang
-function restoreSessionState() {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return false;
-        const data = JSON.parse(raw);
-        if (data && data.teams) {
-            STATE.teams = data.teams;
-            STATE.playedStudents = data.playedStudents || [];
-            STATE.remainingStudents = data.remainingStudents || [];
-            STATE.currentSlideIndex = data.currentSlide || 0;
-            STATE.telemetryRecords = data.telemetry || [];
-            
-            // Cập nhật giao diện
-            renderTeams();
-            goToSlide(STATE.currentSlideIndex);
-            
-            // Toast thông báo cho Giáo viên
-            if (typeof window.showToast === 'function') {
-                window.showToast('⚡ Đã tự động khôi phục dữ liệu phiên học trước do sự cố tắt máy/cúp điện!', 'ok');
-            }
-            return true;
-        }
-    } catch (e) {
-        console.warn('Lỗi khi nạp LocalStorage:', e);
-    }
-    return false;
-}
-
-// 3. Nút xóa dữ liệu an toàn
-function clearSessionData() {
-    if (confirm('⚠️ Bạn có chắc muốn xóa dữ liệu đã lưu của tiết học này để bắt đầu lớp mới không?')) {
-        localStorage.removeItem(STORAGE_KEY);
-        if (typeof window.showToast === 'function') {
-            window.showToast('✅ Đã xóa dữ liệu phiên học thành công!', 'ok');
-        }
-        setTimeout(() => {
-            if (window.allowPageReload) window.allowPageReload();
-            location.reload();
-        }, 800);
-    }
-}
-```
-
 ---
 
 ## 10. HỆ THỐNG ĐIỂM KHỞI ĐẦU (1000Đ), XẾP RANK ĐỒNG HẠNG & CAN THIỆP SỬA ĐIỂM/CHUỖI DÂY KHI THAO TÁC NHẦM
@@ -803,7 +743,7 @@ function clearSessionData() {
   * Áp dụng cho các tiết học hoặc mini-game có hệ thống tính điểm thi đua: đấu tổ, trả lời trắc nghiệm/vấn đáp cộng-trừ điểm, đấu trường đối kháng, mô hình đầu tư/startup (ví dụ: Khối 5 Shark Tank IT, Khối 4 Đấu trường, Khối 3 Cắt cáp...).
   * **KHÔNG** bắt buộc ở những tiết chỉ tính số lượng linh kiện thu thập được, đếm số màn chơi hoàn thành, hoặc câu hỏi checkbox Đạt / Chưa đạt.
 * **Cú pháp hằng số chuẩn & Bố trí nút linh hoạt 2–6 Tổ:**
-  * **Linh hoạt số lượng Tổ (2 đến 6 Tổ):** Thay vì fix cứng 4 tổ, giao diện cài đặt đầu giờ luôn có nút `[+ Thêm Tổ]` / `[- Bớt Tổ]` (cho phép cấu hình linh hoạt từ 2 đến 6 tổ tùy theo quy mô lớp hoặc thêm Tổ Quỷ khi kích hoạt ở Khối 5).
+  * **Linh hoạt số lượng Tổ (2 đến 6 Tổ):** Thay vì fix cứng 4 tổ, giao diện cài đặt đầu giờ luôn có nút `[+ Thêm Tổ]` / `[- Bớt Tổ]` (cho phép cấu hình linh hoạt từ 2 đến 6 tổ tùy theo quy mô lớp hoặc kích hoạt thêm Phe Quỷ khi áp dụng ở Khối 5).
   ```javascript
   const STARTING_SCORE = 1000;
   // Cấu hình khởi tạo mặc định (linh hoạt mở rộng 2 - 6 tổ)
@@ -820,7 +760,7 @@ function clearSessionData() {
 * **Ý nghĩa sư phạm:**
   1. **Tạo tâm thế tích cực ngay đầu giờ:** Học sinh không bắt đầu từ con số 0 tròn trĩnh mà bước vào giờ học với tâm lý hãnh diện vì mỗi đội đều đã sở hữu một số vốn khởi điểm 1000 điểm tài nguyên/năng lượng.
   2. **Triệt tiêu nguy cơ điểm âm:** Khi học sinh trả lời sai hoặc bị trừ điểm trật tự (-20đ, -50đ, -100đ), tổng điểm vẫn là một số dương an toàn. Các em không bị cảm giác rơi vào "bế tắc" hay chán nản bỏ cuộc.
-  3. **Công cụ điều phối lớp học:** Giáo viên luôn có thanh công cụ can thiệp nhanh: các nút `+50đ`, `+100đ`, `-20đ`, `-50đ`, hoặc nút *Đặt lại sàn 1000đ* để điều tiết không khí sôi nổi của lớp.
+  3. **Bảng điểm tối giản (Thống nhất Mục 10.3):** Điều chỉnh điểm bằng cách click trực tiếp vào số điểm (`<input type="number">`, không `prompt()`, không icon `✏️`) kết hợp duy nhất 1 nút phạt ồn `🤫 -10%`; **TUYỆT ĐỐI CẤM** nhồi nhét hàng loạt nút mini `+50`, `+100`, `-50`, `-100`, `Đặt lại sàn 1000đ`.
 
 ### 10.2 Cơ Chế Xếp Rank Đồng Hạng Chuẩn Sư Phạm (Tie-Ranking Algorithm)
 * **Triết lý Sư phạm cốt lõi:**
@@ -964,9 +904,10 @@ function clearSessionData() {
        3. Cập nhật dữ liệu chuẩn bị xuất file CSV cuối tiết.
        4. Hiển thị Toast thông báo xác nhận.
 
-### 10.4 Quy Chuẩn Luồng Giảng Dạy: Lên Lần Lượt Từng Em Trên Bảng — CẤM "Chấm Hàng Loạt"
-* **Luồng tương tác trên lớp:** Học sinh được gọi lên bảng lần lượt từng em (qua dropdown chọn tên hoặc bốc thăm Gacha) để trực tiếp thao tác máy, giải quyết ticket hoặc trả lời câu hỏi.
-* **CẤM Chấm Hàng Loạt (Batch Auto-grader):** Tuyệt đối không đưa các tính năng upload 35 file zip/docx chấm đồng loạt vào slide bài giảng của giáo viên, gây rối giao diện và phá vỡ luồng sư phạm tương tác trực tiếp.
+### 10.4 Quy Chuẩn Luồng Giảng Dạy: Lên Lần Lượt Từng Em Trên Bảng — CẤM "Chấm Hàng Loạt" (Ở Chế Độ `legacy`)
+* **Luồng tương tác trên lớp (`legacy`):** Học sinh được gọi lên bảng lần lượt từng em (qua dropdown chọn tên hoặc bốc thăm Gacha) để trực tiếp thao tác máy, giải quyết ticket hoặc trả lời câu hỏi.
+* **CẤM Chấm Hàng Loạt thủ công (Batch Auto-grader) ở chế độ `legacy`:** Tuyệt đối không đưa các tính năng upload 35 file zip/docx thủ công lên máy giáo viên để chấm đồng loạt trong slide bài giảng truyền thống (`legacy`), gây rối giao diện và phá vỡ luồng sư phạm tương tác trực tiếp.
+* **Phân biệt với `TeamHub` (từ Tuần 14+):** Quy tắc này không mâu thuẫn với `TeamHub` — nơi trình duyệt của từng máy học sinh tự chấm cục bộ (`Local Grade`) rồi chỉ đẩy JSON kết quả gọn nhẹ (`Auto-Sync`) về Bảng Chiếu Live trên máy Giáo viên.
 
 ---
 
@@ -1015,7 +956,7 @@ function clearSessionData() {
 * **Đặc quyền độc quyền của Khối 5:** Cơ chế Phe Quỷ (`shared/js/demon-mode.js`) được thiết kế **ĐỘC QUYỀN VÀ CHỈ ÁP DỤNG CHO HỌC SINH KHỐI 5 (LỚP 5)**.
 * **Lý do sư phạm lứa tuổi:**
   * **Học sinh Khối 1 đến Khối 4 (6 – 9 tuổi):** Tâm sinh lý còn non nớt, dễ tủi thân, chưa có khả năng tự điều chỉnh cảm xúc phức tạp. Việc bị đưa vào "Phe Quỷ", chịu luật "bất công công khai", trừ điểm nặng hay hạ xếp loại C dễ gây sang chấn tâm lý, mặc cảm hoặc tiêu cực học đường. Ở Khối 1–4, giáo viên chỉ áp dụng kỷ luật tích cực: nhắc nhở nhẹ nhàng, kiểm tra tư thế (như widget cầm chuột ở Khối 1), hoặc trừ điểm nhẹ.
-  * **Học sinh Khối 5 (10 – 11 tuổi):** Bước vào giai đoạn tiền dậy thì, học sinh có cá tính mạnh, bắt đầu hình thành tâm lý nổi loạn, thích tụ tập bè phái quậy phá ngầm, thích thể hiện cái tôi trước bạn bè hoặc thách thức giáo viên. Cơ chế "Bất công công khai" được may đo riêng cho lứa tuổi này: đánh trúng tâm lý sĩ diện, khiến hành vi quậy phá không còn là chỗ để "làm ngầu" mà trở thành sự thiệt thòi cay đắng và làm lợi cho các bạn khác (Quỹ cứu trợ).
+  * **Học sinh Khối 5 (10 – 11 tuổi):** Bước vào giai đoạn tiền dậy thì, học sinh có cá tính mạnh, bắt đầu hình thành tâm lý nổi loạn, thích tụ tập bè phái quậy phá ngầm, thích thể hiện cái tôi trước bạn bè hoặc thách thức giáo viên. Cơ chế "Bất công công khai" được may đo riêng cho lứa tuổi này: đánh trúng tâm lý sĩ diện, khiến hành vi quậy phá không còn là chỗ để "làm ngầu" mà trở thành sự thiệt thòi cay đắng và làm lợi trực tiếp cho các bạn khác (chia đều điểm phạt cho các tổ Loài Người).
 * **TUYỆT ĐỐI CẤM:** Không được kích hoạt hoặc tích hợp Phe Quỷ vào bất kỳ bài học nào của Khối 1, Khối 2, Khối 3 và Khối 4.
 * **Hình thức kích hoạt:** Chỉ áp dụng trong các tiết Khối 5 có học sinh cá biệt (qua query URL `?mode=mavuong`, sessionStorage hoặc phím tắt ẩn của Giáo viên `Ctrl + Alt + D`).
 
@@ -1023,20 +964,21 @@ function clearSessionData() {
 * **Bài học đắt giá từ thực tế lớp học:**
   * Ban đầu, cơ chế Phe Quỷ với giao diện ngầu, hiệu ứng sấm sét tím huyền bí và phần thưởng "Quỷ Vương lên bục giảng cầm chuột điều khiển máy chiếu tiết sau" đã gây tác dụng ngược nghiêm trọng:
   * Học sinh cá biệt coi việc vào Phe Quỷ là **đặc quyền VIP**, cố tình quậy phá để được sang Phe Quỷ tranh ngôi "Quỷ Vương", biến hình phạt thành sàn diễn cá nhân.
-* **Đập bỏ tư tưởng "Tôn vinh ngầm" — Chuyển sang "Bất Công Công Khai":**
-  * Hệ thống tuyên bố thẳng thắn trên giao diện UI và trong nội quy: **"Tổ Quỷ luôn chịu sự bất công của hệ thống"**.
-  * Phe Quỷ không phải sân chơi hào nhoáng, mà là một chế độ chấp cực nặng (Hardcore Handicap) khiến kẻ phá bĩnh lập tức nhận ra: quậy phá chỉ mang lại thiệt thòi cay đắng cho bản thân và làm lợi cho các bạn khác.
+* **Đập bỏ tư tưởng "Tôn vinh ngầm" — Chuyển sang "Bất Công Công Khai" (Phe Quỷ v2):**
+  * Hệ thống tuyên bố thẳng thắn trên giao diện UI và trong nội quy: **"Phe Quỷ luôn chịu sự bất công của hệ thống"**.
+  * **Mỗi em là một cá thể độc lập — CẤM "Điểm Tổ Chung":** Phe Quỷ không phải là một tổ hợp tác có điểm chung ("Tổ Quỷ"). Mỗi học sinh bị đưa vào Phe Quỷ sở hữu quỹ điểm cá nhân riêng biệt khởi điểm `1000 Xu`; lỗi vi phạm, hình phạt và cơ chế Nổ Tung 💥 tính trực tiếp trên từng em.
+  * Phe Quỷ không phải sân chơi hào nhoáng, mà là một chế độ chấp cực nặng (Hardcore Handicap) khiến kẻ phá bĩnh lập tức nhận ra: quậy phá chỉ mang lại thiệt thòi cay đắng cho bản thân và chia điểm trực tiếp cho các tổ Loài Người.
 
 ### 12.3 Bộ Luật Bất Công Công Khai (Asymmetric Debuff Rules)
-Học sinh bị trục xuất sang Phe Quỷ phải tuân theo 3 hệ số bất công tuyệt đối:
+Mỗi cá thể trong Phe Quỷ phải tuân theo 3 hệ số bất công tuyệt đối:
 1. **Trả lời Đúng — Nhận Thưởng 50% (Hoặc Chuộc Tội):**
-   * Khi trả lời đúng câu hỏi, con Quỷ chỉ được nhận **50% điểm thưởng** (+50đ thay vì +100đ như tổ thường).
-   * Điểm này chỉ có ý nghĩa "chuộc tội" bù lại các lỗi vi phạm; trần điểm cá nhân **tuyệt đối không được vượt mốc sàn 1000đ**. Muốn có điểm cao chỉ có con đường cải tạo hoàn lương để trở về tổ gốc!
-2. **Trả lời Sai / Vi phạm Trật tự — Phạt Gấp Đôi (-200đ) & Bơm Vào Quỹ Cứu Trợ:**
-   * Làm ồn, nói leo, không chép bài hoặc cố ý chọn sai: Giáo viên bấm phạt **gấp đôi (-200đ)**.
-   * **Bơm thẳng vào Quỹ Cứu Trợ Loài Người:** Toàn bộ số điểm bị phạt này được chuyển thẳng vào quỹ cứu trợ chia đều cho các tổ Loài Người hoặc cộng trực tiếp cho tổ Loài Người đang có điểm số thấp nhất. Kẻ phá bĩnh biến thành "người tiếp tế tài nguyên" cho đối thủ!
+   * Khi trả lời đúng câu hỏi hoặc vượt thử thách, học sinh Phe Quỷ chỉ được nhận **50% điểm thưởng** (`+50 Xu` thay vì `+100 Xu` như các tổ Loài Người).
+   * Điểm này chỉ có ý nghĩa "chuộc tội" bù lại các lỗi vi phạm; trần điểm cá nhân **tuyệt đối không được vượt mốc sàn `1000 Xu`**. Muốn tranh cúp với các bạn chỉ có con đường cải tạo hoàn lương để trở về tổ gốc!
+2. **Trả lời Sai / Vi phạm Trật tự — Phạt `-100 Xu` / `-150 Xu` & Chia Đều Ngay Cho Loài Người (Bỏ "Quỹ Cứu Trợ"):**
+   * Bị phạt trừ trực tiếp vào quỹ điểm cá nhân với mức chuẩn: **`-100 Xu`** (lỗi mất trật tự/nói leo, không chép bài/ngồi chơi, hoặc thực hành FAIL/BUG) hoặc **`-150 Xu`** (cố tình quậy phá/cà khịa/phá bĩnh).
+   * **Chia đều ngay lập tức cho các tổ Loài Người:** Toàn bộ số điểm bị phạt này được **chia đều ngay lập tức cho các tổ Loài Người** (`+X Xu/tổ`). **TUYỆT ĐỐI KHÔNG để hộp "Quỹ Cứu Trợ" thừa thãi** trên Sidebar/Topbar.
 3. **Gacha Bất Lợi (Bad Luck Multiplier):**
-   * Trong các mini-game có yếu tố may rủi, xúc xắc, rương bí ẩn hoặc kinh tế (như *IT Tycoon*): Tỷ lệ gặp sự cố, dính virus, mất lượt hoặc bẫy đen đủi của Tổ Quỷ mặc định bị nâng lên **60% – 80%** (trong khi các tổ bình thường chỉ 20% – 30%).
+   * Trong các mini-game có yếu tố may rủi, xúc xắc, rương bí ẩn hoặc kinh tế (như *IT Tycoon*): Tỷ lệ gặp sự cố, dính virus, mất lượt hoặc bẫy đen đủi của Phe Quỷ mặc định bị nâng lên **60% – 80%** (trong khi các tổ bình thường chỉ 20% – 30%).
 
 ### 12.4 Bãi Bỏ Hoàn Toàn Danh Hiệu "Quỷ Vương Cầm Máy" (No King, No Power)
 * **Xóa bỏ hoàn toàn đặc quyền bục giảng:**
@@ -1045,24 +987,24 @@ Học sinh bị trục xuất sang Phe Quỷ phải tuân theo 3 hệ số bất
   * Bỏ toàn bộ cơ chế sắc phong Quỷ Vương, so lỗi vi phạm, soi vở tại chỗ để tranh ngai vàng, và vòng đấu Gacha 1-1 đoạt vương.
   * Phe Quỷ là nơi cách ly kỷ luật và cải tạo hành vi, không phải đấu trường tranh ngôi thứ danh vọng.
 
-### 12.5 Đơn Giản Hóa Bảng Điểm: Ngưỡng Rớt Sàn (< 800đ) & Nút Hoàn Lương (Ân Xá)
+### 12.5 Đơn Giản Hóa Bảng Điểm: Ngưỡng Rớt Sàn (< 800 Xu), Nổ Tung 💥 & Nút Hoàn Lương (Ân Xá)
 * **Bỏ cơ chế "Zero-Sum Quỷ hút máu Quỷ":**
   * Cơ chế hút máu cắn trộm giữa các con quỷ gây mất thời gian giải thích luật và dễ kích động tranh cãi thù hằn cá nhân trong lớp học tiểu học.
-  * Đơn giản hóa: Mỗi em trong Phe Quỷ có thanh điểm riêng (bắt đầu từ sàn 1000đ). Trả lời đúng cộng nhẹ (+50đ, max 1000đ), vi phạm phạt nặng (-200đ).
-* **Ngưỡng Phạt Rớt Sàn (< 800 Xu):**
-  * Bất kỳ con Quỷ nào kết thúc tiết học với tổng điểm **dưới 800 Xu** (hoặc âm điểm) sẽ bị xếp loại TT27 là **C (Chưa hoàn thành)**.
-  * Nhận hình phạt kỷ luật thích đáng: chép phạt nội dung bài học 3–5 lần, trực nhật vệ sinh phòng máy, tước quyền sử dụng máy tính tiết sau, và xuất biên bản gửi GVCN cùng phụ huynh.
-* **Nút Hoàn Lương / Thanh Tẩy (Ân Xá):**
-  * Nếu một em ở Phe Quỷ biết ăn năn, ngồi im chép bài nghiêm túc, tập trung chú ý và **không bị trừ điểm trong suốt 15–20 phút liên tục**:
-  * Giáo viên bấm nút **"Ân Xá / Hoàn Lương"**: Em đó được chuyển sinh trở về tổ gốc, mang theo 100đ – 200đ điểm thưởng tài trợ lại cho tổ cũ trong sự hoan nghênh của cả lớp.
+  * Đơn giản hóa: Mỗi em trong Phe Quỷ có quỹ điểm cá nhân riêng (bắt đầu từ sàn `1000 Xu`). Trả lời đúng cộng nhẹ (`+50 Xu`, trần tối đa `1000 Xu`), vi phạm bị phạt `-100 Xu` hoặc `-150 Xu` và chia đều ngay cho các tổ Loài Người.
+* **Nổ Tung 💥 (Vi phạm lần 3 hoặc < 800 Xu) → Hóa Slime Câm Lặng 🟢🔇:**
+  * Khi học sinh Phe Quỷ vi phạm lần thứ 3, hoặc điểm cá nhân rớt xuống dưới **`800 Xu`**, hoặc giáo viên chủ động bấm `💥 Nổ`: toàn bộ số điểm còn lại của em đó nổ tung chia đều cho các tổ Loài Người, điểm cá nhân về `0 Xu`, và em bị phong ấn thành **Slime Câm Lặng 🟢🔇** (tước quyền thực hành/phát biểu, ngồi im chép bài đến hết giờ).
+  * Học sinh hóa Slime hoặc kết thúc tiết dưới `800 Xu` bị xếp loại TT27 là **C (Chưa hoàn thành)** kèm nhận xét kỷ luật trung thực gửi GVCN và phụ huynh.
+* **Nút Hoàn Lương / Thanh Tẩy (Ân Xá 🕊️):**
+  * Nếu một em ở Phe Quỷ (chưa nổ tung hoặc đã kịp thời sửa đổi) ngồi im chép bài nghiêm túc, tập trung chú ý và **không bị trừ điểm trong suốt 15–20 phút liên tục**:
+  * Giáo viên bấm nút **`🕊️ Trả về` / Ân Xá**: Em đó được xóa khỏi danh sách Phe Quỷ trở về tổ gốc trong sự hoan nghênh của cả lớp.
 
 ### 12.6 Vòng Xoay Lượt Chơi & Gacha Bắt Buộc (Turn Rotation & Enforced Gacha)
 * **Xếp lượt ngang hàng:**
-  * Tổ Ma Vương được xếp như một tổ thi đấu trong vòng quay câu hỏi:
-    $$\text{Tổ 1} \longrightarrow \text{Tổ 2} \longrightarrow \text{Tổ 3} \longrightarrow \text{Tổ 4} \longrightarrow \mathbf{\text{Tổ Quỷ (Debuff)}} \longrightarrow \dots$$
+  * Khi lớp có học sinh trong Phe Quỷ chưa hóa Slime, lượt của Phe Quỷ được xếp vào vòng quay câu hỏi/thực hành:
+    $$\text{Tổ 1} \longrightarrow \text{Tổ 2} \longrightarrow \text{Tổ 3} \longrightarrow \text{Tổ 4} \longrightarrow \mathbf{\text{Phe Quỷ (Debuff)}} \longrightarrow \dots$$
 * **CẤM Giơ tay tự do ở Lượt Quỷ:**
-  * Ở lượt của Phe Quỷ, giao diện hiển thị cảnh báo đỏ/tím đậm kèm dòng chữ: *"⚠️ LƯỢT ĐẤU TỔ QUỶ — HỆ SỐ BẤT CÔNG KÍCH HOẠT"*.
-  * Khóa quyền xung phong tự do. Giáo viên bấm nút `🎲 Gacha Tổ Quỷ` để hệ thống tự động bốc ngẫu nhiên một em trong danh sách Phe Quỷ lên bảng trả lời.
+  * Ở lượt của Phe Quỷ, giao diện hiển thị cảnh báo đỏ/tím đậm kèm dòng chữ: *"⚠️ LƯỢT ĐẤU PHE QUỶ — HỆ SỐ BẤT CÔNG KÍCH HOẠT"*.
+  * Khóa quyền xung phong tự do. Giáo viên bấm nút `🎲 Gacha Phe Quỷ` để hệ thống tự động bốc ngẫu nhiên một em chưa hóa Slime trong danh sách Phe Quỷ lên bảng trả lời hoặc thực hành.
 
 ### 12.6.1 Quy Chuẩn Bắt Buộc Về Bộ Giao Diện Tương Tác Phe Quỷ (Demon UI/UX Components)
 Mọi bài học của Khối 5 khi hỗ trợ Phe Quỷ BẮT BUỘC phải trang bị đầy đủ bộ giao diện điều khiển thực tế, tuyệt đối CẤM chỉ code ngầm hoặc để thẻ rỗng:
@@ -1135,8 +1077,8 @@ Mọi bài học của Khối 5 khi hỗ trợ Phe Quỷ BẮT BUỘC phải tra
      ```
 3. **Phím tắt ẩn của Giáo viên (Bật/Tắt tức thì trong lớp):**
    * Giáo viên bấm tổ hợp phím `Ctrl + Alt + D` (Demon Mode) hoặc click nhanh 4 lần vào Logo môn học ở góc trên bên trái để mở modal quản lý Phe Quỷ:
-     * Bảng danh sách chọn nhanh các em cần "Trục xuất sang Phe Quỷ" hoặc "Ân xá hoàn lương trở về".
-     * Nút kích hoạt nhanh hình phạt `-200đ` (chuyển điểm sang Quỹ Cứu Trợ).
+     * Danh sách dọc chọn nhanh học sinh để thêm vào Phe Quỷ (`1000 Xu` cá nhân) hoặc ân xá trả về (`🕊️`).
+     * Các nút thao tác trực tiếp trên từng em: phạt nhanh `⚡` (`-100 Xu` / `-150 Xu`, chia đều ngay cho các tổ Loài Người), kích hoạt nổ tung `💥` (hóa Slime Câm Lặng 🟢🔇).
 
 ### 12.8 Báo Cáo CSV Riêng Biệt & Hệ Thống Nhận Xét Nghiêm Khắc (Anti-Sugarcoating)
 * **Nguyên tắc "Không tô hồng" (Zero Sugarcoating):**
@@ -1147,13 +1089,13 @@ Mọi bài học của Khối 5 khi hỗ trợ Phe Quỷ BẮT BUỘC phải tra
   ```text
   "=== PHẦN 3: HỒ SƠ THEO DÕI HÀNH VI & KỶ LUẬT (PHE QUỶ) ==="
   "STT","Họ và Tên","Tổ Gốc","Điểm Cuối Tiết","Trạng Thái","Số Lần Phạt","Chép Vở","Đánh Giá TT27","Nhận Xét Kỷ Luật / SMAS"
-  "1","Nguyễn Văn X","Tổ 2","850 Xu","Chưa hoàn lương","2","Chưa đủ","H","Còn vi phạm trật tự, chịu án phạt Tổ Quỷ; chưa hoàn thành việc chép bài vào vở, cần nhắc nhở."
-  "2","Trần Văn Y","Tổ 1","600 Xu","Rớt sàn (<800 Xu)","3","Không chép","C","Cố ý gây mất trật tự và trả lời sai nhiều lần; tổng điểm dưới sàn 800 Xu, phạt chép phạt bài và cần GVCN chấn chỉnh."
+  "1","Nguyễn Văn X","Tổ 2","850 Xu","Chưa hoàn lương","2","Chưa đủ","H","Còn vi phạm trật tự, chịu án phạt Phe Quỷ; chưa hoàn thành việc chép bài vào vở, cần nhắc nhở."
+  "2","Trần Văn Y","Tổ 1","0 Xu","Slime Câm Lặng (Nổ tung)","3","Không chép","C","Cố ý gây mất trật tự vi phạm 3 lần/rớt sàn dưới 800 Xu và hóa Slime Câm Lặng; phạt chép phạt bài và cần GVCN chấn chỉnh."
   "3","Lê Văn Z","Tổ 4","1000 Xu","Đã Ân Xá Hoàn Lương","1","Đầy đủ","H","Ban đầu có vi phạm nhưng đã tiếp thu tốt, nghiêm túc chép bài và được ân xá về lại tổ cũ."
   ```
 * **Ma trận Sinh Câu Nhận Xét Kỷ Luật Tự Động:**
-  1. **Rớt dưới mốc sàn (< 800 Xu):** Đánh giá TT27 mức **C (Chưa hoàn thành)**. Nhận xét: *"Tổng điểm cuối tiết dưới mức sàn 800 Xu do vi phạm kỷ luật hoặc cố tình trả lời sai; chưa hoàn thành yêu cầu tiết học, phạt chép phạt bài học và cần gia đình phối hợp chấn chỉnh."*
-  2. **Chưa được ân xá (Điểm 800 – 1000 Xu nhưng chưa hoàn lương):** Đánh giá TT27 mức **H (Hoàn thành)** hoặc **C**. Nhận xét: *"Chưa tập trung chú ý nghe giảng, còn hiện tượng nói chuyện riêng phải chịu chế độ Tổ Quỷ; chưa hoàn thành tốt việc ghi chép bài."*
+  1. **Nổ tung hóa Slime hoặc rớt dưới mốc sàn (< 800 Xu):** Đánh giá TT27 mức **C (Chưa hoàn thành)**. Nhận xét: *"Vi phạm kỷ luật giờ học (từ 3 lỗi hoặc tổng điểm rớt sàn dưới 800 Xu) và hóa Slime Câm Lặng; chưa hoàn thành yêu cầu tiết học, cần GVCN và gia đình phối hợp chấn chỉnh."*
+  2. **Chưa được ân xá (Điểm 800 – 1000 Xu nhưng chưa hoàn lương):** Đánh giá TT27 mức **H (Hoàn thành)** hoặc **C**. Nhận xét: *"Chưa tập trung chú ý nghe giảng, còn hiện tượng nói chuyện riêng phải chịu chế độ Phe Quỷ; chưa hoàn thành tốt việc ghi chép bài."*
   3. **Được ân xá hoàn lương:** Đánh giá TT27 mức **H (Hoàn thành)**. Nhận xét: *"Có vi phạm ban đầu nhưng đã kịp thời chấn chỉnh ý thức, ngồi im chép bài nghiêm túc và được ân xá trở về tổ."*
 
 ---
@@ -1295,40 +1237,61 @@ Mẫu CSS chuẩn:
 
 ---
 
-## 16. QUY CHUẨN PHÒNG MÁY 3 CHẾ ĐỘ (`TeamHub`), CỔNG VÀO (`/vao/`), RÀ SOÁT SLIDE 7 (`review-export.js`) & TẢI TỆP THỰC HÀNH (TỪ TUẦN 14+)
+## 16. QUY CHUẨN PHÒNG MÁY (`TeamHub`), CHẤM LOCAL MỌI DẠNG BÀI (`Local Grade → Auto-Sync`), CỔNG VÀO (`/vao/`) & RÀ SOÁT SLIDE 6–7 (`review-export.js`)
 
-### 16.1 Mô Hình 3 Chế Độ & Cổng Vào (`/vao/index.html`)
+### 16.1 Định Nghĩa Lại `TeamHub` Là Lớp Đồng Bộ Kết Quả Tổng Quát (Transport Layer)
+* **TUYỆT ĐỐI không đóng khung `TeamHub` vào riêng bài nộp file Word/PowerPoint.**
+* Cơ chế chuẩn thống nhất cho **100% các dạng hoạt động** (trắc nghiệm, ghép chuột, luyện gõ phím WPM/Telex, Visual Novel/tình huống, trò chơi tương tác, và thực hành Office `.docx`/`.pptx`):
+  $$\text{Trình duyệt máy HS chấm cục bộ (Local Grade)} \longrightarrow \text{Tự động gửi JSON (Auto-Sync)} \longrightarrow \text{Máy GV chiếu Live} \longrightarrow \text{GV rà soát Slide 6–7 \& Xuất CSV lên Drive}$$
+* Đổi tên luồng từ `Drop → Grade → Auto-Submit` thành **`Local Grade → Auto-Sync`** (chỉ riêng bài thực hành Office mới có thêm bước kéo thả tệp `.docx`/`.pptx` vào `OoxmlCore.setupOfficeDropzone`).
+
+### 16.2 Mô Hình 3 Chế Độ & Cổng Vào (`/vao/index.html`)
 * **3 vai trò tại màn hình Setup** (tự động gắn qua `TeamHub.mountSetup({ lessonKey, lessonTitle, storagePrefix })`):
   1. `legacy` (**📺 1 Máy TV**): Giữ nguyên 100% luồng cũ (mặc định).
   2. `teacher` (**👨‍🏫 Máy Giáo Viên** — bảo vệ bằng PIN):
      * **Luôn là Demo thuần:** Không cộng/trừ điểm các tổ và không ghi log học sinh khi GV làm mẫu trên bất kỳ slide nào; luôn có nút `🔄 Làm lại Demo` (giữ nguyên điểm tổ).
-     * Có nút **`📢 Mở cổng HS`** phát bài & lớp đang dạy ra trang [vao/index.html](vao/index.html) (`set_room`) và nút **`📡 Thu Bài Live`** xem bảng thẻ/bảng gọn bài nộp realtime.
-  3. `team` (**🛡️ Máy Học Sinh / Máy Tổ — Vỏ Học Sinh Tối Giản từ Tiết 14+**):
-     * **Xóa cửa ải Setup GV:** Khi vào qua `/vao/` (`role === 'team'`), tuyệt đối không hiện Setup 3 vai trò, không hiện nút `Cài Link Thu Bài`, `Điểm sàn` hay `Dọn dữ liệu máy`. Chỉ có 2 bước chạm (chọn Tổ/Máy hoặc tự nhận `Máy XX` cố định + chạm chọn thẻ tên 1 chạm) rồi bấm nút trung tâm `🚀 VÀO LÀM BÀI`.
-     * **Vào thẳng thực hành & Giao diện 1 cột:** Ẩn hoàn toàn các slide TV (Khởi động, Ghi bài, Vòng quay, Bảng vàng, Rà soát), xóa Sidebar `355px` & thanh tab nhiều slide; thay bằng 1 thanh tiến độ mảnh ~48px trên đỉnh (`🛡️ Tổ/Máy | [1 ✅] — [2 🔵]... | ☁️ Đã gửi thầy`). Hỗ trợ chia đôi màn hình (`500px–600px`), **không khóa cứng `100vh`** (giảm chữ & element để vừa khung, nếu lỡ tràn thì cho cuộn bình thường).
+     * Có nút **`📢 Mở cổng HS`** phát bài & lớp đang dạy ra trang [vao/index.html](vao/index.html) (`set_room`) và nút **`📡 Thu Bài Live`** mở **Bảng Chiếu Live** hiển thị to rõ (cự ly 8–10m) cho cả lớp quan sát tiến độ và thi đua.
+  3. `team` (**🛡️ Máy Học Sinh / Máy Tổ — Vỏ Học Sinh Tối Giản `Student Shell` từ Tiết 14+, không sửa ngược Tiết 13**):
+     * **Xóa cửa ải Setup GV:** Khi vào qua `/vao/` (`role === 'team'`), tuyệt đối không hiện Setup 3 vai trò, không hiện nút `Cài Link Thu Bài`, `Điểm sàn`, `Dọn dữ liệu máy` hay công cụ GV. Chỉ có 2 bước chạm (chọn Tổ/Máy hoặc tự nhận `Máy XX` cố định + chạm chọn thẻ tên 1 chạm) rồi bấm nút trung tâm `🚀 VÀO LÀM BÀI`.
+     * **Thanh trạng thái đỉnh siêu mỏng (~48px) & 2 kiểu sân khấu:** Ẩn hoàn toàn các slide TV (Khởi động, Ghi bài, Vòng quay, Bảng vàng, Rà soát), xóa Sidebar `355px` & thanh tab nhiều slide; thay bằng 1 thanh trạng thái mảnh ~48px trên đỉnh (`[Tên Tổ/Máy | Tiến độ | ☁️ Đã gửi thầy]`). Hỗ trợ 2 kiểu sân khấu: **Toàn màn hình (Full-focus)** cho game chuột/phím/trắc nghiệm/truyện và **1 cột hẹp chia đôi màn hình (`500px–600px`)** cho bài dùng phần mềm ngoài (Word/PowerPoint/Paint). **Không khóa cứng `100vh; overflow: hidden`** (giảm chữ & element để vừa khung, nếu lỡ tràn thì cho cuộn bình thường).
      * **Ngôn ngữ trẻ em & Checklist cục bộ:** Chuyển thuật ngữ kỹ thuật sang ngôn ngữ hành động (`Bước 1`, `Kiểm tra bài`, `1. Tải bài về máy`), cắt bỏ `lead-text` dài, `.econ-note`, `<textarea readonly>` lặp đề; tách đề thành từng dòng ngắn có checkbox tự tick.
      * **Không chặn chọn tên lặp lại từng chặng:** Đã chọn tên lúc vào cửa thì không bắt chọn lại `<select>` ở từng bước (nếu nhiều HS chung máy thì dùng pill tên 1 chạm của đúng nhóm ngồi máy đó, hoặc mặc định đại diện máy). Tuyệt đối không cộng điểm slide phụ vào `getTotalScore()`.
 * **Cổng vào `vao/index.html`:** Mặc định **đóng** `<details>` nhập mã thủ công (bỏ `open`, gom thành dòng nhỏ ở chân trang); khi `action=get_room` có phòng mở, màn hình chỉ nổi bật nút trung tâm **`🚀 VÀO TIẾT HỌC NGAY`**.
 
-### 16.2 Auto-Submit 1 Chạm (`Drop → Grade → Auto-Submit`), Mở Khóa Kho Game & Chống Mất Phiên (Từ Tiết 14+)
-* **Drop → Grade → Auto-Submit:** Bỏ các nút bấm trung gian thừa (`Chấm bài`, `Chốt chặng`, `Nộp kết quả về GV` ở sidebar). Khi HS thả/nộp bài ĐẠT yêu cầu, hệ thống tự khen ngắn + hiện nút sang bước tiếp theo, đồng thời **âm thầm auto-submit** về `TeamHub` (bắt buộc có hàng đợi `pendingResubmit` + debounce để không bị mất gói khi `isSubmitting === true`) và cập nhật trạng thái xanh trên thanh đỉnh (`☁️ Đã tự gửi lúc HH:mm`). Giữ link nhỏ tải CSV dự phòng khi mất mạng. (Nếu chưa đạt, hiện khung đỏ ngắn ngay trên vùng nộp chỉ rõ đúng dòng cần sửa + nhắc `Ctrl + S`).
-* **Tổng quát hóa cho mọi dạng bài & Hook mở khóa Game:** `getStageItems()` dùng định dạng chung `{ id, label, shortLabel, student, done, pass, score, details }` (các trường Office `fileName`, `slidesPreview` là tùy chọn). Cấu hình `onSubmitSuccess` hoặc `gameReward` trong `TeamHub.initRuntime(cfg)` để mở khóa nút **"🎮 Mở Kho Game Thưởng"** sau khi hoàn thành đủ điều kiện.
+### 16.3 Chuẩn Payload Chung, Quy Tắc Kích Hoạt `Auto-Sync` & Máy Học Sinh Sạch Sẽ
+* **Chuẩn Payload kết quả chung mọi dạng bài trả về cho `TeamHub`:**
+  ```javascript
+  {
+    activityType: 'mouse' | 'typing' | 'quiz' | 'story' | 'office_file',
+    progress: { done, total },
+    score,
+    summaryMetric, // Chuỗi ngắn tự thích ứng: "46 WPM • 95%", "8/10 câu", "3/4 bước ✅"
+    passed,
+    items: [{ id, label, shortLabel, performer, done, passed, score, note }]
+  }
+  ```
+  `summaryMetric` được **Bảng Chiếu Live trên máy GV** hiển thị to rõ (cự ly 8–10m) cho cả lớp theo dõi tiến độ và thi đua, sau đó đổ thẳng sang `ReviewExport` (Slide 6–7) xuất CSV lên Drive.
+* **Quy tắc kích hoạt `Auto-Sync` (chống nghẽn Google Apps Script khi 20–35 máy nộp cùng lúc):**
+  * **Không bắn request theo từng cú click/phím lẻ;** luôn lưu `localStorage` liên tục và tự động gửi (bắt buộc có hàng đợi `pendingResubmit` + debounce + retry khi `isSubmitting === true`) **tại mỗi mốc chốt**: hoàn thành 1 màn gõ phím, xong 1 chặng/bộ câu hỏi trắc nghiệm/chuột/truyện, hoặc ngay sau khi bộ chấm XML trả kết quả (**gửi cả Đạt lẫn Chưa đạt** để máy GV nắm tiến độ và có đủ dữ liệu phân loại `T / H / C`).
+* **Sạch sẽ tuyệt đối trên máy học sinh (`role === 'team'`):**
+  * Bỏ nút nộp thủ công ở sidebar và **KHÔNG hiển thị nút/link tải file `.csv` dự phòng trước mặt học sinh** (khi rớt mạng chỉ lưu tạm `localStorage`, hiện chấm cam nhỏ và tự gửi lại ngầm; nút xuất cứu hộ nếu cần chỉ giấu qua phím tắt/menu ẩn cho GV).
+  * `gameReward` / mở khóa nút **"🎮 Mở Kho Game Thưởng"** trong `TeamHub.initRuntime(cfg)` là **tùy chọn mở rộng (optional)**, mặc định không bắt buộc.
 * **Lưu trữ 2 tầng & Chống ghi đè dòng Sheet:**
   * Tầng 1 (`LS_PC_STATION_KEY`): Lưu cố định `stationName` (số máy / tên tổ vật lý) theo từng máy. Lưu ý trên `backend-gas/TeamHub.gs`, `stationType === 'team'` gộp dòng theo `TEAM|tổ X`, còn `machine`/`custom` gộp theo `clientId` — nên khi chạy 20–35 PC cùng lúc phải định danh theo `Máy XX` (hoặc kèm `clientId`) để các máy cùng tổ không ghi đè nhau trên Google Sheets.
   * Tầng 2 (`(lessonKey, classId, todayIso)`): `members` và state bài học (`storagePrefix`) gắn theo lớp + ngày hiện tại. Nếu sập nguồn bật lại trong cùng lớp & cùng ngày thì khôi phục 100%; đổi sang lớp khác hoặc sang ngày khác tự làm sạch dữ liệu HS cũ mà vẫn giữ nguyên số máy.
 
-### 16.3 Gom Logic Nạp Live & Bảo Toàn Điểm Chỉnh Tay
-* Dùng chung `TeamHub.applyLiveSubmissions(state, items, opts)` để nạp bài Live vào Bảng vàng & Nhật ký (hỗ trợ cả mô hình 4–6 Tổ lẫn 20–30 Máy).
+### 16.4 Gom Logic Nạp Live & Bảo Toàn Điểm Chỉnh Tay
+* Dùng chung `TeamHub.applyLiveSubmissions(state, items, opts)` để nạp bài Live vào Bảng vàng & Nhật ký (hỗ trợ cả mô hình 4–6 Tổ lẫn 20–35 Máy).
 * Mọi thao tác phạt ồn (`-10%`) hoặc sửa điểm trực tiếp (Sidebar / Slide 7) phải gọi `TeamHub.recordManualOffset(state, teamName, delta)` để áp dụng công thức `startingScore + liveScore + manualOffset`, tuyệt đối không bị ghi đè mất điểm phạt/thưởng khi nạp Live lại.
 
-### 16.4 Slide 6–7 Rà Soát TT27 / SMAS & Xuất CSV Dùng Chung (`shared/js/review-export.js`)
-* Mọi tiết từ Tuần 14 trở đi nhúng `../../shared/js/review-export.js` và khởi tạo `ReviewExport.createController(...)` để quản lý thống nhất:
+### 16.5 Slide 6–7 Rà Soát TT27 / SMAS & Xuất CSV Dùng Chung (`shared/js/review-export.js`)
+* Chỉ máy Giáo viên thực hiện khâu tổng kết: mọi tiết từ Tuần 14 trở đi nhúng `../../shared/js/review-export.js` và khởi tạo `ReviewExport.createController(...)` để quản lý thống nhất:
   1. **Slide 6:** Bảng vàng vinh danh xếp dọc chuẩn đồng hạng (`calculateRankings`).
   2. **Slide 7 (`#slide-7`):** Lưới sửa điểm Tổ/Máy, thanh tìm kiếm + bộ lọc (`Tất cả` / `Đã thực hành` / `Chưa thực hành`), pills sửa mức `T / H / C / Chưa`, ô sửa trực tiếp nhận xét `SMAS`, nút `🔄 Tính lại theo Nhật ký`.
   3. **Xuất CSV Multi-Section:** Đóng gói bảng xếp hạng + nhật ký + đánh giá HS toàn lớp (+ section `demonConfig` cho Khối 5) gọi `window.uploadCsvToDrive` và `LessonExport.buildFileName`.
 
-### 16.5 Dropzone `OoxmlCore`, Khóa Chống Spam Tải Tệp, Dải 3 Icon & DOM Hooks Chuẩn
-* **Dropzone thống nhất:** Dùng `window.OoxmlCore.setupOfficeDropzone(...)` cho mọi bài thực hành `.docx`/`.pptx`.
+### 16.6 Dropzone `OoxmlCore`, Khóa Chống Spam Tải Tệp, Dải 3 Icon & DOM Hooks Chuẩn
+* **Dropzone thống nhất (riêng bài thực hành Office):** Dùng `window.OoxmlCore.setupOfficeDropzone(...)` cho mọi bài thực hành `.docx`/`.pptx`.
 * **Khóa nút tải tệp chống tải trùng `(1)..(4)`:** Mọi nút tải tệp thực hành / ảnh mẫu cho HS phải disable ngắn (~3–5 giây) sau khi bấm, sau đó đổi sang trạng thái `"✅ Đã tải vào Downloads"` kèm link phụ nhỏ `"Tải lại nếu lỡ xóa"`. Với bài sửa nối tiếp nhiều bước trên cùng 1 tệp Word/PPT, từ Bước 2 trở đi thu gọn/ẩn nút tải file gốc để tránh tải đè mất bài.
 * **Dải 3 bước bằng icon sát nút tải (bài Office):** `① Mở file góc trên Chrome → bấm nút vàng [Enable Editing] → ② Sửa xong bấm [Ctrl + S] → ③ Chọn file ở mục [Downloads]`.
 * **DOM Hooks chuẩn cần giữ nguyên ở mọi tiết mới:**
@@ -1336,8 +1299,8 @@ Mẫu CSS chuẩn:
   * Nav & Sidebar: `.top-nav`, `.top-lesson-meta`, `.nav-tabs`, `.nav-tab[data-slide="6"]`, `.nav-tab[data-slide="7"]`, `#sidebarPanel` hoặc `#sidebar`.
   * Slide 6–7: `#winnerBanner`, `#leaderboardList`, `#btn-slide6-export`, `#btn-slide6-review`, `#reviewTeamsGrid`, `#reviewStudentStats`, `#reviewSearchInput`, `.review-filter-btn[data-rfilter]`, `#reviewStudentsTbody`.
 
-### 16.6 Quy Hoạch Chuẩn Giao Diện PC Tự Làm Theo Từng Khối (Từ Tiết 14+, Không Sửa Ngược Tiết 13)
-* **Khối 1 & 2:** Full-screen sân chơi trực quan 100% (chỉ 1 bài tập chuột/phím ở giữa + thanh tiến độ `3/10` ở trên); bỏ Tổ, Gacha, đồng hồ đếm giây, modal chuyển lượt; phải tự hiểu bằng hình/icon + 2–5 chữ (không phụ thuộc `speechSynthesis`).
-* **Khối 3:** Chế độ đọc truyện độc lập (khung minh họa + thoại ngắn + 3 nút chọn lớn); bỏ bảng Tâm trạng 4 tổ, bỏ chọn HS từng lượt, bỏ thanh giải cứu & xếp hạng ở sidebar.
-* **Khối 4:** Bố cục 1 cột chia đôi được màn hình (`500px–600px`, không khóa `100vh`): hình mẫu Slide thu gọn + 2–3 gạch đầu dòng ngắn + 1 khung thả `.pptx` chấm tức thì & tự gửi. Mục AI bắt lỗi: bỏ `<textarea readonly>` lặp đề, bấm thẻ lệnh là chạy và hiện luôn 4 slide để bấm tìm lỗi.
-* **Khối 5:** Bố cục 1 cột Checklist: các bước Word gọn có checkbox cục bộ + dải hướng dẫn `Enable Editing / Ctrl+S / Downloads` + khóa nút tải + 1 khung thả `.docx` tự chấm & tự gửi ngay.
+### 16.7 Quy Hoạch Chuẩn Giao Diện PC Tự Làm Theo Từng Khối (Từ Tiết 14+, Không Sửa Ngược Tiết 13)
+* **Khối 1 & 2:** Sân chơi Full-focus trực quan 100% (chỉ 1 bài tập chuột/phím ở giữa + thanh tiến độ `3/10` ở trên); bỏ Tổ, Gacha, đồng hồ đếm giây, modal chuyển lượt; phải tự hiểu bằng hình/icon + 2–5 chữ (không phụ thuộc `speechSynthesis`).
+* **Khối 3:** Chế độ đọc truyện/tình huống Full-focus độc lập (khung minh họa + thoại ngắn + 3 nút chọn lớn); bỏ bảng Tâm trạng 4 tổ, bỏ chọn HS từng lượt, bỏ thanh giải cứu & xếp hạng ở sidebar.
+* **Khối 4:** Bố cục 1 cột chia đôi được màn hình (`500px–600px`, không khóa `100vh`): hình mẫu Slide thu gọn + 2–3 gạch đầu dòng ngắn + 1 khung thả `.pptx` chấm cục bộ & Auto-Sync. Mục AI bắt lỗi: bỏ `<textarea readonly>` lặp đề, bấm thẻ lệnh là chạy và hiện luôn 4 slide để bấm tìm lỗi.
+* **Khối 5:** Bố cục 1 cột Checklist: các bước Word gọn có checkbox cục bộ + dải hướng dẫn `Enable Editing / Ctrl+S / Downloads` + khóa nút tải + 1 khung thả `.docx` tự chấm cục bộ & Auto-Sync ngay.

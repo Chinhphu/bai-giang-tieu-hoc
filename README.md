@@ -18,7 +18,7 @@ Slide bài giảng HTML/CSS/JS cho khối 1, 2, 3, 4, 5 và Kho mini-games.
   - Nếu giáo viên chủ động muốn tải lại: Bấm **Tải lại / Reload**.
 
 ### 3. Quy ước dùng chung cho các file HTML tạo mới sau này:
-2. **Hồ sơ tiện ích dùng chung (`shared/js/`):** Nạp `prevent-reload.js`, `core.js`, `students_all_2026_2027.js`, `sfx.js`, `confetti.js`, `ui-components.js` (nếu dùng Web Components), và `ooxml-core.js` trước `docx-grader.js` / `pptx-grader.js` (nếu sinh/chấm tệp `.docx`/`.pptx` offline). (Tham khảo khung chuẩn tại `shared/template.html`.)
+1. **Hồ sơ tiện ích dùng chung (`shared/js/`):** Nạp `prevent-reload.js`, `core.js`, `students_all_2026_2027.js`, `sfx.js`, `confetti.js`, `ui-components.js` (nếu dùng Web Components), và `ooxml-core.js` trước `docx-grader.js` / `pptx-grader.js` (nếu sinh/chấm tệp `.docx`/`.pptx` offline). Từ Tuần 14+, nạp thêm `team-hub.js` và `review-export.js`. (Tham khảo khung chuẩn tại `shared/template.html`.)
 2. **Nếu tạo HTML độc lập**: Chỉ cần chèn thẻ script sau vào trong `<head>`:
    ```html
    <!-- Chèn theo đúng độ sâu thư mục -->
@@ -93,12 +93,12 @@ Phòng máy tính tiểu học thường xuyên gặp sự cố cúp điện đ�
 
 ---
 
-## ✏️ Cơ Chế Can Thiệp Sửa Điểm, Dây Thắng (Streak) Khi Bấm Nhầm
+## 🎯 Cơ Chế Bảng Điểm Tối Giản & Can Thiệp Sửa Điểm Khi Bấm Nhầm
 
-Để tránh tâm lý ức chế cho học sinh khi bấm nhầm chuột hoặc giáo viên cộng nhầm điểm:
-1. **Sửa nhanh tại chỗ (Click-to-Edit)**: Nhấp trực tiếp vào số điểm hoặc chuỗi dây streak để nhập con số mong muốn.
-2. **Bộ nút tăng/giảm nhanh**: Các nút `+50`, `+100`, `-50`, `-100` và nút reset về sàn 1000đ.
-3. **Đồng bộ tự động tức thì**: Bảng xếp hạng (Rank, Đồng hạng Tie-Ranking), LocalStorage và báo cáo CSV tự động tính toán lại ngay khi điểm số được điều chỉnh.
+Để tránh tâm lý ức chế cho học sinh khi bấm nhầm hoặc cần điều chỉnh điểm công bằng:
+1. **Sửa nhanh tại chỗ (Inline `<input type="number">` — Không `prompt()`, không icon bút)**: Nhấp trực tiếp vào con số điểm (hoặc chuỗi dây streak) trên thẻ tổ để biến đổi thành ô `<input type="number">`, gõ số mới rồi nhấn `Enter`/blur để lưu hoặc `Esc` để hủy. Không nhồi nhét nút mini `+50`, `+100`, `-50`, `-100`.
+2. **Nút phạt ồn 1-chạm (`🤫 -10%`)**: Mỗi thẻ tổ chỉ có duy nhất 1 nút phạt ồn trừ 10% tổng điểm hiện tại, phát âm thanh cảnh báo + đọc nhanh tên tổ Tiếng Anh (`"Team 1"`, ...) kèm Toast nhắc nhở trên màn chiếu.
+3. **Đồng bộ tự động tức thì**: Bảng xếp hạng (Rank, Đồng hạng Tie-Ranking), `localStorage` (`TeamHub.recordManualOffset` nếu dùng Live) và báo cáo CSV tự động tính toán lại ngay khi điểm số được điều chỉnh.
 
 ---
 
@@ -109,10 +109,10 @@ Phòng máy tính tiểu học thường xuyên gặp sự cố cúp điện đ�
    - **Pha 1 — Khởi động & Tạo tâm thế (The Hook)**: Bắt đầu bằng tình huống có vấn đề, câu chuyện, câu đố hoặc minigame ngắn để học sinh *tự khám phá và phát biểu mục tiêu bài*, tuyệt đối không áp đặt lý thuyết ngay đầu giờ.
    - **Pha 2 & 3 — Khám phá & Thực hành có Chuyển tiếp mượt mà (Transitions)**: Bắt buộc có câu nối mang tính nhân quả/logic giữa các chặng bài học, duy trì dòng chảy nhận thức tự nhiên của trẻ.
    - **Pha 4 — Chốt kiến thức 5 phút cuối (Active Recall)**: Dành trọn 5 phút cuối tiết để học sinh tự nhớ lại và nói ra các bài học cốt lõi trước, giáo viên bổ sung và chốt thẻ ghi nhớ trước khi vinh danh. Luôn chuẩn bị đủ số lượng câu hỏi/lượt củng cố cho **TẤT CẢ các tổ đang chơi** để đảm bảo công bằng điểm số.
-2. **Ghi chép tối giản nhận thức & CẤM Timer khi chép bài**:
-   - Chỉ chép các từ khóa/công thức hành động cốt lõi nhất (sách giáo khoa đã in đầy đủ).
+2. **Ghi bài 1 lần duy nhất đầu giờ & CẤM Timer khi chép bài**:
+   - Chỉ ghi Thứ ngày + đúng 2 chữ **`Tin học`** + Tên bài học + tóm tắt tối giản 1 đoạn ngắn (chỉ ở Tiết 1; Tiết 2+ chỉ ghi tựa bài, tuyệt đối không bắt chép lắt nhắt nhiều chặng để dành trọn thời gian thực hành máy tính).
    - **TUYỆT ĐỐI CẤM** đặt đồng hồ đếm ngược (Timer) khi học sinh chép bài để tránh ức chế tâm lý và hoảng loạn.
-   - Khung chép bài nền trắng tinh khiết, chữ siêu to, chuẩn 1 nút Zoom / 1 nút Tắt duy nhất.
+   - Khung chép bài nền trắng tinh khiết (`.notebook.clean`), chữ siêu to, chuẩn 1 nút Zoom `⛶` / 1 nút Tắt `✖` duy nhất.
 3. **Nguyên lý Trực quan hóa (Concrete over Abstract) & Đối chiếu SGK**:
    - Cụ thể hóa mọi khái niệm trừu tượng thành ẩn dụ đời sống quen thuộc (thư mục như ngăn kéo, thuật toán như công thức bánh...); cụ thể hóa thao tác vật lý bằng so sánh cơ thể và mã màu thị giác, tránh dùng số liệu cơ học khô khan.
    - Luôn gắn badge đối chiếu tài liệu `📖 Xem Hình X - Trang Y (SGK)` ở các nội dung chi tiết để học sinh kết hợp màn chiếu lớn và sách in trên bàn.
@@ -134,16 +134,25 @@ Phòng máy tính tiểu học thường xuyên gặp sự cố cúp điện đ�
 
 ---
 
-## 😈 Cơ Chế Phe Quỷ: Bất Công Công Khai (Chỉ Dành Riêng Cho Khối 5 / Lớp 5)
+## 😈 Cơ Chế Phe Quỷ v2: Bất Công Công Khai (Chỉ Dành Riêng Cho Khối 5 / Lớp 5)
 
-Áp dụng **ĐỘC QUYỀN CHO KHỐI 5** khi gặp các lớp cá biệt có học sinh tiền dậy thì cố tình phá bĩnh, chống đối (`shared/js/demon-mode.js`). *Tuyệt đối không áp dụng cho Khối 1, 2, 3, 4 vì tâm lý học sinh còn nhỏ, chỉ nên giáo dục tích cực.*:
-1. **Triết lý Bất Công Công Khai:** Tuyên bố thẳng trên UI: *"Tổ Quỷ luôn chịu sự bất công của hệ thống"*. Triệt tiêu tư tưởng "tôn vinh ngầm" hay xem việc vào Phe Quỷ là đặc quyền VIP.
-2. **Bãi bỏ hoàn toàn "Quỷ Vương cầm máy":** Xóa bỏ đặc quyền lên bục giảng cầm chuột điều khiển máy chiếu và toàn bộ quy trình 3 bậc xét duyệt rườm rà. Học sinh quậy phá không được nắm quyền lực điều khiển lớp.
+Áp dụng **ĐỘC QUYỀN CHO KHỐI 5** khi gặp các lớp cá biệt có học sinh cố tình phá bĩnh, chống đối (`shared/js/demon-mode.js`). *Tuyệt đối không áp dụng cho Khối 1, 2, 3, 4 vì tâm lý học sinh còn nhỏ, chỉ nên giáo dục tích cực.*
+1. **Triết lý Bất Công Công Khai & Cá Thể Độc Lập:** Tuyên bố thẳng trên UI: *"Phe Quỷ luôn chịu sự bất công của hệ thống"*. Mỗi em trong Phe Quỷ là một **cá thể độc lập** sở hữu quỹ điểm cá nhân riêng `1000 Xu` (**không có "Tổ Quỷ" điểm chung**).
+2. **Bãi bỏ hoàn toàn "Quỷ Vương cầm máy" & "Quỹ Cứu Trợ":** Học sinh quậy phá tuyệt đối không được cầm quyền điều khiển máy chiếu; điểm phạt được chia đều ngay lập tức cho các tổ Loài Người (không để hộp Quỹ Cứu Trợ thừa thãi).
 3. **Hệ số Bất Công (Hardcore Handicap):**
-   - **Đúng:** Chỉ nhận **50% điểm thưởng** (+50đ thay vì +100đ, hoặc chỉ dùng chuộc tội, trần điểm tối đa không vượt sàn 1000đ).
-   - **Sai / Phạt trật tự:** Phạt **gấp đôi (-200đ)**, số điểm bị trừ được **bơm thẳng vào Quỹ Cứu Trợ** chia cho các tổ Loài Người.
+   - **Đúng:** Chỉ nhận **50% điểm thưởng** (`+50 Xu` thay vì `+100 Xu`, trần tối đa không vượt sàn `1000 Xu`).
+   - **Sai / Phạt trật tự:** Phạt trừ trực tiếp vào điểm cá nhân (`-100 Xu` hoặc `-150 Xu`), toàn bộ số điểm bị phạt **chia đều ngay cho các tổ Loài Người**.
    - **Gacha Bất Lợi:** Tỷ lệ gặp sự cố/virus trong game may rủi bị nâng lên **60% – 80%** (so với 20% – 30% của tổ thường).
-4. **Ngưỡng Phạt Rớt Sàn (< 800đ) & Nút Hoàn Lương (Ân Xá):**
-   - Bỏ cơ chế "Quỷ hút máu Quỷ" phức tạp gây tranh cãi.
-   - Rớt dưới mốc 800 Xu cuối tiết: Xếp loại TT27 mức **C (Chưa hoàn thành)**, phạt chép phạt bài học và thông báo GVCN/phụ huynh.
-   - Nút Ân Xá: Em nào ngồi im chép bài đủ, nghiêm túc không vi phạm suốt 15–20 phút được giáo viên bấm nút "Ân xá" trở về tổ gốc kèm điểm thưởng cho tổ.
+4. **Nổ Tung 💥 (Vi phạm lần 3 hoặc `< 800 Xu`) → Slime Câm Lặng 🟢🔇 & Ân Xá `🕊️`:**
+   - Khi vi phạm lần thứ 3, điểm cá nhân `< 800 Xu`, hoặc GV bấm `💥 Nổ`: toàn bộ điểm còn lại của em đó nổ tung chia đều cho các tổ Loài Người, điểm cá nhân về `0 Xu`, em bị phong ấn thành **Slime Câm Lặng 🟢🔇** (tước quyền thực hành/phát biểu, xếp loại TT27 mức **C**).
+   - **Ân Xá (`🕊️ Trả về`):** Em nào nghiêm túc ngồi im chép bài, không vi phạm suốt 15–20 phút được giáo viên bấm nút trả về tổ gốc.
+
+---
+
+## 🖥️ Kiến Trúc Phòng Máy `TeamHub`, `Student Shell` & Phân Khu `arena/`
+
+* **Phòng máy 3 chế độ (`shared/js/team-hub.js`, `vao/index.html`, `backend-gas/TeamHub.gs` — Từ Tuần 14+):**
+  * Chuyển từ 1 máy TV (`legacy`) sang mô hình phòng máy tổng quát cho **100% mọi dạng bài** (trắc nghiệm, ghép chuột, luyện gõ phím WPM/Telex, Visual Novel/tình huống, mini-game tương tác, và thực hành Office `.docx`/`.pptx` dùng `ooxml-core.js`):
+    **Trình duyệt máy HS chấm cục bộ (`Local Grade`) → Tự động gửi JSON kết quả (`Auto-Sync`) về máy Giáo viên → Máy GV chiếu Bảng Live (`summaryMetric`) cho cả lớp quan sát → Chỉ máy GV rà soát Slide 6–7 (`shared/js/review-export.js`) & xuất CSV lên Drive.**
+  * **Cổng vào `vao/index.html` & Vỏ Học Sinh (`Student Shell`):** Học sinh vào trực tiếp qua `/vao/` (`role === 'team'`), bỏ qua màn Setup 3 vai trò và công cụ GV, hiển thị thanh trạng thái đỉnh ~48px, hỗ trợ sân khấu Full-focus hoặc 1 cột chia đôi màn hình (`500–600px`), tuyệt đối không lộ nút tải CSV dự phòng trước mặt học sinh.
+* **Phân khu Đấu Trường Toàn Trường (`arena/`):** Hoạt động độc lập hoàn toàn với hệ thống bài giảng `khoi-1` đến `khoi-5` và `games/`, tổng hợp Bảng vàng 2 tầng (High Score từng game + Sao Danh Vọng ⭐ toàn trường) theo từng năm học. Xem chi tiết tại [arena/README.md](./arena/README.md).

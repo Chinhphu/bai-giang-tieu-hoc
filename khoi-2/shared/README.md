@@ -36,7 +36,10 @@ Sự khác biệt của Khối 2 so với các khối khác là chủ đích thi
    - Mọi biến động (điểm số, tiến trình câu hỏi, học sinh đã gọi, telemetry) tự động lưu vào `localStorage`.
    - Key chuẩn duy nhất: `bgtieu_hoc_k2_tiet_{Tiet}_{Lop}_state` *(Ví dụ: `bgtieu_hoc_k2_tiet_09_2-2_state`)*.
    - Tự động nhận diện phiên học dở dang và phục hồi nguyên vẹn kèm Toast thông báo xanh ngọc.
-   - BẮT BUỘC có nút **"🗑️ Xóa dữ liệu phiên"** an toàn (kèm xác nhận `confirm()`, chỉ xóa đúng key của bài).
+   - BẮT BUỘC có duy nhất 1 nút **"🔄 Dạy Lớp Mới"** trong Sidebar (kèm xác nhận `confirm()`, chỉ xóa đúng key của bài).
+4. **Dữ liệu học sinh & Phòng máy (Từ Tuần 14+):**
+   - Nạp danh sách học sinh toàn trường (48 lớp) từ tệp tập trung `../../assets/data/students_all_2026_2027.js` qua `shared/js/core.js`.
+   - Với các tiết từ Tuần 14 trở đi: nhúng thêm `../../shared/js/team-hub.js` và `../../shared/js/review-export.js` để hỗ trợ chấm local tại máy học sinh (`Local Grade → Auto-Sync`), chiếu Live trên máy GV và rà soát Slide 6–7.
 
 ---
 
@@ -47,19 +50,17 @@ Học sinh lớp 2 (7 tuổi) vừa qua giai đoạn tập đọc tập viết, 
 1. **Khởi động (The Hook):**
    - Bắt đầu bằng câu đố hình ảnh, nhân vật hoạt hình gặp sự cố ngộ nghĩnh, hoặc trò chơi đố vui ngắn để học sinh *tự nói ra tên bài học*.
    - TUYỆT ĐỐI CẤM vào bài một chiều: *"Hôm nay chúng ta học bài..."*.
-2. **Trang Ghi bài vào vở (Notebook Writing):**
+2. **Trang Ghi bài vào vở (Ghi Bài Đúng 1 Lần Duy Nhất):**
    - Nền trắng tinh khiết (`#ffffff`), chữ siêu to nhìn rõ từ khoảng cách 8–10m (Tựa bài $\ge 50\text{px}$, nội dung $\ge 30\text{px}$).
-   - **Ghi chép tối giản:** Chỉ ghi Thứ ngày Tiếng Việt tự động (`updateVietnameseDate()`) + đúng 2 chữ **`Tin học`** (không `Môn:`, không ghi khối/lớp) + *Tên bài*. Không ép chép dài dòng chiếm giờ thực hành máy tính.
+   - **Ghi chép tối giản 1 lần đầu giờ:** Chỉ ghi Thứ ngày Tiếng Việt tự động (`updateVietnameseDate()`) + đúng 2 chữ **`Tin học`** (không `Môn:`, không ghi khối/lớp) + *Tên bài* (Tiết 1 tóm gọn 1 đoạn ngắn; Tiết 2+ chỉ ghi tựa bài). Tuyệt đối không bắt chép lắt nhắt nhiều chặng (mọi `.memo-card` nếu có chỉ làm mỏ neo trực quan trên màn chiếu).
    - **TUYỆT ĐỐI CẤM Đồng hồ đếm ngược (Timer) khi chép bài:** Tránh gây áp lực hoảng sợ, viết ẩu.
-   - **Chuẩn Fullscreen Pop-up Modal:** 1 nút Zoom mở modal phủ kín 100% màn hình TV (`100vw x 100vh`) và chỉ 1 nút tắt `✖ Thu nhỏ (Esc)` ở góc trên bên phải.
-3. **Ghi bài xé nhỏ (Progressive Chunking):**
-   - Sau mỗi hoạt động khám phá/thực hành, chỉ mở 1 thẻ ghi nhớ nhỏ (`.memo-card`) chứa đúng **1–2 câu ngắn, in đậm từ khóa quan trọng**.
-4. **Tương tác 100% Không Đạo Cụ (Zero-Prop):**
+   - **Chuẩn Fullscreen Pop-up Modal:** 1 nút Zoom `⛶` (`title="Chế độ toàn màn hình chép bài"`) mở modal phủ kín 100% màn hình TV (`100vw x 100vh`) và chỉ 1 nút tắt icon duy nhất `✖` (`title="Thu nhỏ (Esc)"`) ở góc trên bên phải.
+3. **Tương tác 100% Không Đạo Cụ (Zero-Prop):**
    - Trẻ biểu quyết đáp án bằng ngón tay: giơ 1-2-3-4 ngón tương ứng A-B-C-D; vòng 2 tay tạo chữ O (Đúng), bắt chéo tay tạo chữ X (Sai), làm biểu tượng Thả tim / Like.
-   - Giáo viên quét mắt 2 giây nắm bắt cả lớp, sau đó bấm `🎲 Gacha` bốc 1 em lên chốt đáp án trên máy.
-5. **Chốt kiến thức 5 phút cuối (Active Recall):**
+   - Giáo viên quét mắt 2 giây nắm bắt cả lớp, sau đó bấm `🎲` (`title="Bốc thăm ngẫu nhiên / Gọi tên"`) bốc 1 em lên chốt đáp án trên máy.
+4. **Chốt kiến thức 5 phút cuối (Active Recall):**
    - Bắt buộc đặt trước Slide Bảng vàng vinh danh. Thiết kế 2–3 card to rõ, ít chữ. Học sinh tự nhớ lại và nói trước, giáo viên bấm mở chốt sau.
-6. **Kỷ luật tích cực (KHÔNG áp dụng Phe Quỷ / Ma Vương):**
+5. **Kỷ luật tích cực (KHÔNG áp dụng Phe Quỷ / Ma Vương):**
    - Lớp 2 **tuyệt đối không áp dụng chế độ Phe Quỷ hay Ma Vương** (chỉ dành riêng cho Khối 5). Khi học sinh mất trật tự, giáo viên nhắc nhở nhẹ nhàng hoặc trừ điểm tổ/cá nhân tượng trưng để động viên rèn luyện.
 
 ---
@@ -109,8 +110,10 @@ Khi tạo tiết học mới cho Khối 2 (ví dụ: `khoi-2/tiet-11/index.html`
     <title>Bài X: [Tên Bài Học] - Tin học Lớp 2</title>
 
     <!-- Style chuẩn khối 2 và bộ bảo vệ offline -->
+    <link rel="stylesheet" href="../../shared/css/core.css">
     <link rel="stylesheet" href="../theme/style.css">
     <script src="../../shared/js/prevent-reload.js"></script>
+    <script src="../../assets/data/students_all_2026_2027.js"></script>
     <script src="../../shared/js/core.js"></script>
 
     <!-- Quests duy nhất 1 file JS bên cạnh -->
