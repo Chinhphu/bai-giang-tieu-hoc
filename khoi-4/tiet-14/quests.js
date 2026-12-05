@@ -1,9 +1,9 @@
 /**
  * Ngân hàng dữ liệu Tiết 14 Khối 4: Bài 8 - Định dạng văn bản trên trang chiếu (Tiết 1)
  * Nguồn dữ liệu duy nhất (Single Source of Truth - DRY) dùng chung cho:
- *   - index.html (Giáo viên: Mode 1 TV & Mode Phòng máy Hybrid)
- *   - hoc-sinh.html (Học sinh Phòng máy độc lập chuẩn V3.1 chia đôi màn hình)
- * Chạy 100% Offline-first, sinh tệp .pptx mẫu bằng PptxGrader (OoxmlCore).
+ *   - index.html    (Giáo viên: Mode 1 TV Game Show "Vòng Quay Nhà Thiết Kế" 6 Đơn .pptx & Mode Phòng máy Hybrid)
+ *   - hoc-sinh.html (Học sinh Phòng máy độc lập chuẩn V3.1 chia đôi màn hình: 4 mốc lũy tiến công bằng)
+ * Chạy 100% Offline-first, sinh & chấm tệp .pptx qua shared/js/pptx-grader.js (kế thừa OoxmlCore).
  */
 window.QUESTS_DATA = {
   lessonKey: "K4_T14",
@@ -14,8 +14,8 @@ window.QUESTS_DATA = {
     id: "w1",
     badge: "📖 HÌNH 28a & 28b - TRANG 34 SGK",
     title: "So sánh hai trang chiếu cùng chủ đề “Cảnh đẹp quê hương”",
-    prompt: "Quan sát Hình 28a (bên trái) và Hình 28b (bên phải): Hai trang chiếu có gì khác nhau và trang nào dễ nhìn, ấn tượng hơn?",
-    answer: "Trang chiếu 28b đẹp và nổi bật hơn vì tiêu đề được định dạng cỡ chữ lớn hơn, màu cam nổi bật, kiểu chữ đậm nghiêng; tên tác giả cũng có màu xanh dương rõ ràng giúp người xem phân biệt ngay phần chính và phần phụ."
+    prompt: "Quan sát hai trang chiếu PowerPoint 28a (bên trái) và 28b (bên phải): Trang nào thu hút và dễ đọc hơn? Nhờ đâu?",
+    answer: "Trang chiếu 28b đẹp và nổi bật hơn hẳn vì tiêu đề được định dạng cỡ chữ lớn, kiểu chữ đậm nghiêng, màu cam nổi bật; tên tác giả có màu xanh dương rõ ràng giúp người xem phân biệt ngay phần chính và phần phụ."
   },
 
   ribbonTools: [
@@ -42,7 +42,9 @@ window.QUESTS_DATA = {
     explain: "Đáp án C chính xác! Bấm cả nút B (Bold - Đậm) và nút I (Italic - Nghiêng) giúp văn bản vừa đậm vừa nghiêng."
   },
 
-  // Tệp PowerPoint gốc sinh động bằng JS (chưa định dạng đẹp & chưa bật Bullets)
+  // =========================================================================
+  // A. PHÒNG MÁY (hoc-sinh.html & labPanel): 1 TỆP DUY NHẤT — 4 MỐC LŨY TIẾN
+  // =========================================================================
   starterSlides: [
     {
       slideTitle: "Cảnh đẹp quê hương",
@@ -73,7 +75,6 @@ window.QUESTS_DATA = {
     }
   ],
 
-  // 4 Mốc thực hành PowerPoint thật (.pptx) — Chấm lũy tiến trên cùng 1 tệp CanhDepQueHuong_Bai8.pptx
   pptxMilestones: [
     {
       id: "m1",
@@ -229,79 +230,197 @@ window.QUESTS_DATA = {
     }
   ],
 
-  // Mini-game dự phòng/khởi động tay trên TV: Bác Sĩ Trang Chiếu (6 ca mô phỏng Ribbon)
-  slideDoctorCases: [
+  // =========================================================================
+  // B. GAME SHOW TV: "VÒNG QUAY NHÀ THIẾT KẾ" — 6 ĐƠN .PPTX (ĐỦ CHO 2–6 TỔ)
+  // =========================================================================
+  wheelSegments: [
+    { id: "w1", label: "+100 Xu", short: "100 Xu", reward: 100, color: "#2563eb", note: "Gói Khởi Động Chuẩn" },
+    { id: "w2", label: "+150 Xu", short: "150 Xu", reward: 150, color: "#16a34a", note: "Gói Tăng Tốc Nhanh" },
+    { id: "w3", label: "🔥 +200 Xu", short: "x2 · 200", reward: 200, color: "#ea580c", note: "Nhân Đôi Điểm Thưởng!" },
+    { id: "w4", label: "+120 Xu", short: "120 Xu", reward: 120, color: "#0891b2", note: "Gói Sáng Tạo" },
+    { id: "w5", label: "👑 +180 Xu", short: "180 Xu", reward: 180, color: "#7c3aed", note: "Đơn Hàng Vàng!" },
+    { id: "w6", label: "💎 +250 Xu", short: "VIP 250", reward: 250, color: "#dc2626", note: "SIÊU SAO THIẾT KẾ!" }
+  ],
+
+  juryBet: {
+    correctBonus: 50,
+    wrongPenalty: 30
+  },
+
+  tvOrders: [
     {
-      id: "doc1",
-      patient: "Ca 1 • Tiêu đề mờ nhạt",
-      instruction: "Chọn dòng TIÊU ĐỀ rồi chỉnh: Cỡ chữ Lớn (40) + In đậm (B) + Màu Đỏ.",
-      targetLine: "title",
-      initialState: {
-        title: { text: "CẢNH ĐẸP QUÊ HƯƠNG", size: 22, bold: false, italic: false, underline: false, color: "#64748b", bullets: false },
-        body: { text: "Nguyễn Thu An - Lớp 4A2", size: 22, bold: false, italic: false, underline: false, color: "#334155", bullets: false }
+      id: "ord1",
+      code: "Đơn #1",
+      icon: "🌄",
+      title: "Trang bìa Hình 28b",
+      fileName: "Don1_CanhDepQueHuong.pptx",
+      samplePreview: {
+        title: "Cảnh đẹp quê hương",
+        titleCss: "font-size:1.35rem;font-weight:900;font-style:italic;color:#ea580c;",
+        body: ["Nguyễn Thu An - Lớp 4A2"],
+        bodyCss: "font-size:1rem;font-weight:800;color:#2563eb;"
       },
-      required: { size: 40, bold: true, italic: false, underline: false, color: "#dc2626", bullets: false },
-      points: 100
+      tasks: [
+        "Bôi đen tiêu đề “Cảnh đẹp quê hương”: chỉnh cỡ ≥ 36, bật B + I và đổi màu Đỏ hoặc Cam.",
+        "Bôi đen dòng tác giả bên dưới: đổi sang màu Xanh dương."
+      ],
+      starterSlides: [
+        {
+          slideTitle: "Cảnh đẹp quê hương",
+          titleStyle: { fontSizePt: 22, bold: false, italic: false, color: "000000", fontName: "Arial", align: "ctr", bullet: false },
+          bodyStyle: { fontSizePt: 20, bold: false, italic: false, color: "1F2937", fontName: "Arial", align: "ctr", bullet: false },
+          lines: ["Nguyễn Thu An - Lớp 4A2"]
+        }
+      ],
+      rules: [
+        { id: "o1_title", name: "Tiêu đề cỡ ≥ 36, B + I, màu Đỏ/Cam", type: "slide_para_format", slideIndex: 0, target: "title", minSizePt: 36, requireBold: true, requireItalic: true, allowedColorGroups: ["RED", "ORANGE"] },
+        { id: "o1_body", name: "Dòng tác giả màu Xanh dương", type: "slide_para_format", slideIndex: 0, target: "body", allowedColorGroups: ["BLUE"] }
+      ]
     },
     {
-      id: "doc2",
-      patient: "Ca 2 • Tên tác giả đơn điệu",
-      instruction: "Chọn dòng NỘI DUNG (tên tác giả) rồi chỉnh: In nghiêng (I) + Màu Xanh dương.",
-      targetLine: "body",
-      initialState: {
-        title: { text: "CẢNH ĐẸP QUÊ HƯƠNG", size: 40, bold: true, italic: false, underline: false, color: "#dc2626", bullets: false },
-        body: { text: "Lê Đăng Khoa - Lớp 4A2", size: 24, bold: false, italic: false, underline: false, color: "#475569", bullets: false }
+      id: "ord2",
+      code: "Đơn #2",
+      icon: "🏫",
+      title: "Tiêu đề “Trường em”",
+      fileName: "Don2_TruongEmThanYeu.pptx",
+      samplePreview: {
+        title: "Trường em thân yêu",
+        titleCss: "font-size:1.35rem;font-weight:900;font-style:italic;color:#dc2626;",
+        body: ["Nơi chắp cánh ước mơ tuổi thơ"],
+        bodyCss: "font-size:1rem;font-weight:800;font-style:italic;color:#2563eb;"
       },
-      required: { bold: false, italic: true, underline: false, color: "#2563eb", bullets: false },
-      points: 100
+      tasks: [
+        "Bôi đen tiêu đề “Trường em thân yêu”: bật cả B (Đậm) và I (Nghiêng), cỡ ≥ 36, màu Đỏ hoặc Cam.",
+        "Bôi đen câu giới thiệu bên dưới: bật In nghiêng (I) và đổi sang màu Xanh dương."
+      ],
+      starterSlides: [
+        {
+          slideTitle: "Trường em thân yêu",
+          titleStyle: { fontSizePt: 22, bold: false, italic: false, color: "000000", fontName: "Arial", align: "ctr", bullet: false },
+          bodyStyle: { fontSizePt: 20, bold: false, italic: false, color: "1F2937", fontName: "Arial", align: "ctr", bullet: false },
+          lines: ["Nơi chắp cánh ước mơ tuổi thơ"]
+        }
+      ],
+      rules: [
+        { id: "o2_title", name: "Tiêu đề B + I, cỡ ≥ 36, màu Đỏ/Cam", type: "slide_para_format", slideIndex: 0, target: "title", minSizePt: 36, requireBold: true, requireItalic: true, allowedColorGroups: ["RED", "ORANGE"] },
+        { id: "o2_body", name: "Câu dưới In nghiêng (I) & màu Xanh dương", type: "slide_para_format", slideIndex: 0, target: "body", requireItalic: true, allowedColorGroups: ["BLUE"] }
+      ]
     },
     {
-      id: "doc3",
-      patient: "Ca 3 • Cụm từ “Trường em” (SGK Tr.38)",
-      instruction: "Chọn dòng TIÊU ĐỀ “TRƯỜNG EM” rồi chỉnh: Vừa Đậm (B) vừa Nghiêng (I) + Cỡ chữ 40.",
-      targetLine: "title",
-      initialState: {
-        title: { text: "TRƯỜNG EM THÂN YÊU", size: 24, bold: false, italic: false, underline: false, color: "#14213d", bullets: false },
-        body: { text: "Nơi chắp cánh ước mơ tuổi thơ", size: 22, bold: false, italic: false, underline: false, color: "#334155", bullets: false }
+      id: "ord3",
+      code: "Đơn #3",
+      icon: "•≡",
+      title: "Danh thắng có Bullets",
+      fileName: "Don3_DanhThangVietNam.pptx",
+      samplePreview: {
+        title: "Danh thắng Việt Nam",
+        titleCss: "font-size:1.3rem;font-weight:900;color:#2563eb;",
+        body: ["• Vịnh Hạ Long", "• Hồ Hoàn Kiếm", "• Sông Hương"],
+        bodyCss: "font-size:0.98rem;font-weight:800;color:#16a34a;text-align:left;"
       },
-      required: { bold: true, italic: true, underline: false, size: 40, bullets: false },
-      points: 100
+      tasks: [
+        "Bôi đen tiêu đề “Danh thắng Việt Nam”: cỡ ≥ 32, bật In đậm (B) và đổi màu Xanh dương.",
+        "Bôi đen 3 dòng địa danh bên dưới: bật Gạch đầu dòng (Bullets •≡) và đổi sang màu Xanh lá."
+      ],
+      starterSlides: [
+        {
+          slideTitle: "Danh thắng Việt Nam",
+          titleStyle: { fontSizePt: 22, bold: false, italic: false, color: "000000", fontName: "Arial", align: "l", bullet: false },
+          bodyStyle: { fontSizePt: 20, bold: false, italic: false, color: "1F2937", fontName: "Arial", align: "l", bullet: false },
+          lines: ["Vịnh Hạ Long", "Hồ Hoàn Kiếm", "Sông Hương"]
+        }
+      ],
+      rules: [
+        { id: "o3_title", name: "Tiêu đề cỡ ≥ 32, B, màu Xanh dương", type: "slide_para_format", slideIndex: 0, target: "title", minSizePt: 32, requireBold: true, allowedColorGroups: ["BLUE"] },
+        { id: "o3_bullets", name: "3 địa danh bật Bullets & màu Xanh lá", type: "slide_para_format", slideIndex: 0, target: "body", minMatchedParas: 3, requireBullet: true, allowedColorGroups: ["GREEN"] }
+      ]
     },
     {
-      id: "doc4",
-      patient: "Ca 4 • Danh sách thiếu Gạch đầu dòng",
-      instruction: "Chọn phần NỘI DUNG liệt kê địa danh rồi bật nút Gạch đầu dòng (Bullets) + Màu Xanh lá.",
-      targetLine: "body",
-      initialState: {
-        title: { text: "DANH THẮNG QUÊ HƯƠNG", size: 36, bold: true, italic: false, underline: false, color: "#2563eb", bullets: false },
-        body: { text: "Sông Hương • Đồi Vọng Cảnh • Núi Ngự Bình", size: 22, bold: false, italic: false, underline: false, color: "#334155", bullets: false }
+      id: "ord4",
+      code: "Đơn #4",
+      icon: "🏅",
+      title: "Khẩu hiệu Đậm & Gạch chân",
+      fileName: "Don4_KhauHieuLopHoc.pptx",
+      samplePreview: {
+        title: "Chăm ngoan học giỏi",
+        titleCss: "font-size:1.35rem;font-weight:900;text-decoration:underline;color:#2563eb;",
+        body: ["Tập thể lớp 4 thân yêu"],
+        bodyCss: "font-size:1rem;font-weight:800;color:#ea580c;"
       },
-      required: { bold: false, italic: false, underline: false, bullets: true, color: "#16a34a" },
-      points: 100
+      tasks: [
+        "Bôi đen tiêu đề “Chăm ngoan học giỏi”: cỡ ≥ 36, bật In đậm (B) + Gạch chân (U), màu Xanh dương.",
+        "Bôi đen dòng “Tập thể lớp 4 thân yêu”: đổi sang màu Cam hoặc Đỏ."
+      ],
+      starterSlides: [
+        {
+          slideTitle: "Chăm ngoan học giỏi",
+          titleStyle: { fontSizePt: 22, bold: false, italic: false, color: "000000", fontName: "Arial", align: "ctr", bullet: false },
+          bodyStyle: { fontSizePt: 20, bold: false, italic: false, color: "1F2937", fontName: "Arial", align: "ctr", bullet: false },
+          lines: ["Tập thể lớp 4 thân yêu"]
+        }
+      ],
+      rules: [
+        { id: "o4_title", name: "Tiêu đề cỡ ≥ 36, B + U, màu Xanh dương", type: "slide_para_format", slideIndex: 0, target: "title", minSizePt: 36, requireBold: true, requireUnderline: true, allowedColorGroups: ["BLUE"] },
+        { id: "o4_body", name: "Dòng dưới màu Cam hoặc Đỏ", type: "slide_para_format", slideIndex: 0, target: "body", allowedColorGroups: ["ORANGE", "RED"] }
+      ]
     },
     {
-      id: "doc5",
-      patient: "Ca 5 • Nhấn mạnh câu khẩu hiệu",
-      instruction: "Chọn dòng TIÊU ĐỀ rồi bật: In đậm (B) + Gạch chân (U) + Màu Xanh dương.",
-      targetLine: "title",
-      initialState: {
-        title: { text: "CHĂM NGOAN HỌC GIỎI", size: 32, bold: false, italic: false, underline: false, color: "#475569", bullets: false },
-        body: { text: "Tập thể lớp 4A1", size: 22, bold: false, italic: true, underline: false, color: "#334155", bullets: false }
+      id: "ord5",
+      code: "Đơn #5",
+      icon: "💻",
+      title: "Nội quy phòng Tin học",
+      fileName: "Don5_NoiQuyPhongMay.pptx",
+      samplePreview: {
+        title: "Nội quy phòng Tin học",
+        titleCss: "font-size:1.3rem;font-weight:900;color:#dc2626;",
+        body: ["• Ngồi đúng tư thế", "• Giữ trật tự lắng nghe", "• Tắt máy đúng cách"],
+        bodyCss: "font-size:0.98rem;font-weight:800;color:#2563eb;text-align:left;"
       },
-      required: { bold: true, italic: false, underline: true, color: "#2563eb", bullets: false },
-      points: 100
+      tasks: [
+        "Bôi đen tiêu đề “Nội quy phòng Tin học”: cỡ ≥ 32, bật In đậm (B), màu Đỏ hoặc Cam.",
+        "Bôi đen 3 dòng nội quy: bật Gạch đầu dòng (Bullets •≡) và đổi sang màu Xanh dương."
+      ],
+      starterSlides: [
+        {
+          slideTitle: "Nội quy phòng Tin học",
+          titleStyle: { fontSizePt: 22, bold: false, italic: false, color: "000000", fontName: "Arial", align: "l", bullet: false },
+          bodyStyle: { fontSizePt: 20, bold: false, italic: false, color: "1F2937", fontName: "Arial", align: "l", bullet: false },
+          lines: ["Ngồi đúng tư thế", "Giữ trật tự lắng nghe", "Tắt máy đúng cách"]
+        }
+      ],
+      rules: [
+        { id: "o5_title", name: "Tiêu đề cỡ ≥ 32, B, màu Đỏ/Cam", type: "slide_para_format", slideIndex: 0, target: "title", minSizePt: 32, requireBold: true, allowedColorGroups: ["RED", "ORANGE"] },
+        { id: "o5_bullets", name: "3 dòng nội quy bật Bullets & màu Xanh dương", type: "slide_para_format", slideIndex: 0, target: "body", minMatchedParas: 3, requireBullet: true, allowedColorGroups: ["BLUE"] }
+      ]
     },
     {
-      id: "doc6",
-      patient: "Ca 6 • Chữ tiêu đề quá nhỏ",
-      instruction: "Chọn dòng TIÊU ĐỀ rồi phóng lên Cỡ chữ 40 + In đậm (B) + Màu Đỏ.",
-      targetLine: "title",
-      initialState: {
-        title: { text: "EM YÊU TIN HỌC", size: 16, bold: false, italic: false, underline: false, color: "#1e293b", bullets: false },
-        body: { text: "Học mà chơi - Chơi mà học", size: 22, bold: false, italic: false, underline: false, color: "#334155", bullets: false }
+      id: "ord6",
+      code: "Đơn #6",
+      icon: "🌟",
+      title: "Tự giới thiệu bản thân",
+      fileName: "Don6_GioiThieuBanThan.pptx",
+      samplePreview: {
+        title: "Giới thiệu bản thân",
+        titleCss: "font-size:1.3rem;font-weight:900;color:#ea580c;",
+        body: ["Họ và tên: Lê Minh Anh", "Trường: Tiểu học Thân Yêu"],
+        bodyCss: "font-size:1rem;font-weight:800;font-style:italic;color:#2563eb;text-align:left;"
       },
-      required: { size: 40, bold: true, italic: false, underline: false, color: "#dc2626", bullets: false },
-      points: 100
+      tasks: [
+        "Xóa chữ mẫu, gõ Họ và tên + Tên trường (có dấu tiếng Việt, ít nhất 2 dòng).",
+        "Tự định dạng thật đẹp: cỡ chữ lớn ≥ 28, có dùng B hoặc I và đổi màu chữ nổi bật."
+      ],
+      starterSlides: [
+        {
+          slideTitle: "Giới thiệu bản thân",
+          titleStyle: { fontSizePt: 22, bold: false, italic: false, color: "000000", fontName: "Arial", align: "ctr", bullet: false },
+          bodyStyle: { fontSizePt: 20, bold: false, italic: false, color: "1F2937", fontName: "Arial", align: "l", bullet: false },
+          lines: ["Họ và tên: (Gõ tên của em)", "Trường: (Gõ tên trường của em)"]
+        }
+      ],
+      rules: [
+        { id: "o6_text", name: "Gõ Họ tên & Tên trường có dấu", type: "slide_text_check", slideIndex: 0, target: "body", minLines: 2, minChars: 12, requireVietnamese: true, disallowSubstrings: ["go ten cua em", "go ten truong"] },
+        { id: "o6_fmt", name: "Định dạng cỡ ≥ 28, B/I & màu nổi bật", type: "slide_style_variety", slideIndex: 0, minLargeSizePt: 28, requireAnyBoldOrItalic: true, requireColoredText: true }
+      ]
     }
   ],
 
@@ -382,7 +501,7 @@ window.QUESTS_DATA = {
 
 /**
  * Helper dùng chung cho cả index.html (GV) và hoc-sinh.html (HS):
- * Tải tệp thực hành gốc .pptx và chấm lũy tiến 4 mốc Bài 8 (Tiết 1).
+ * Tải tệp .pptx mẫu (4 mốc phòng máy hoặc từng đơn trong 6 Đơn TV) và chấm XML tự động.
  */
 window.Bai8T1Grader = (function () {
   function getData() {
@@ -396,6 +515,13 @@ window.Bai8T1Grader = (function () {
     }
     const filename = customName || data.starterFileName || "CanhDepQueHuong_Bai8.pptx";
     return await window.PptxGrader.downloadPptx(filename, data.starterSlides || []);
+  }
+
+  async function downloadTvOrderPptx(order) {
+    if (!order || !window.PptxGrader || typeof window.PptxGrader.downloadPptx !== "function") {
+      throw new Error("Thiếu dữ liệu đơn thiết kế hoặc PptxGrader.");
+    }
+    return await window.PptxGrader.downloadPptx(order.fileName || "DonThietKe.pptx", order.starterSlides || []);
   }
 
   async function gradeAllMilestones(file) {
@@ -433,17 +559,34 @@ window.Bai8T1Grader = (function () {
     }
   }
 
-  async function gradeMilestone(file, milestoneId) {
-    const out = await gradeAllMilestones(file);
-    if (!out.ok) return out;
-    const one = out.results[milestoneId];
-    if (!one) return { ok: false, error: "Không tìm thấy mốc chấm điểm." };
-    return Object.assign({ ok: true, fileName: out.fileName, slideCount: out.slideCount }, one);
+  async function gradeTvOrder(file, order) {
+    if (!order || !window.PptxGrader || !window.PptxGrader.PptxGraderEngine) {
+      return { ok: false, error: "Chưa nạp bộ chấm PptxGrader." };
+    }
+    try {
+      const doc = await window.PptxGrader.PptxGraderEngine.loadDocument(file);
+      const fileName = (file && file.name) ? file.name : "";
+      const details = (order.rules || []).map(r => window.PptxGrader.PptxGraderEngine.evaluateRule(doc, r, fileName));
+      const passedCount = details.filter(d => d.passed).length;
+      const totalCount = details.length;
+      return {
+        ok: true,
+        fileName,
+        slideCount: doc.slideCount,
+        pass: totalCount > 0 ? passedCount === totalCount : true,
+        passedCount,
+        totalCount,
+        details
+      };
+    } catch (err) {
+      return { ok: false, error: `⚠️ Không đọc được tệp .pptx: ${err.message || "Tệp không hợp lệ"}` };
+    }
   }
 
   return {
     downloadStarterPptx,
+    downloadTvOrderPptx,
     gradeAllMilestones,
-    gradeMilestone
+    gradeTvOrder
   };
 })();
