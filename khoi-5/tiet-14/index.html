@@ -471,6 +471,23 @@
         .pkg-card.active { background: #0f172a; border-color: #0f172a; color: #5eead4; box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.35); }
         .pkg-card.done { background: #dcfce7; border-color: #22c55e; color: #14532d; }
         .pkg-card.done.active { background: #16a34a; color: #fff; }
+        .pkg-card.sealed { background: linear-gradient(135deg, #fef3c7, #fde68a); border-color: #d97706; color: #78350f; box-shadow: 0 4px 0 #b45309; }
+        .pkg-card.sealed:hover { transform: translateY(-2px); filter: brightness(1.03); }
+        .pkg-card.vip { background: linear-gradient(135deg, #fef9c3, #fde047); border-color: #ca8a04; color: #713f12; }
+        .pkg-card.vip.active { background: linear-gradient(135deg, #a16207, #854d0e); border-color: #facc15; color: #fef08a; }
+        .vip-banner { background: linear-gradient(135deg, #ca8a04, #eab308); color: #ffffff; border: 2.5px solid #fef08a; border-radius: 14px; padding: 9px 14px; margin-bottom: 10px; font-weight: 900; font-size: 1rem; text-align: center; }
+        .sealed-prompt { background: #fffbeb; border: 3px dashed #f59e0b; border-radius: 20px; padding: 30px 20px; text-align: center; font-weight: 900; color: #92400e; font-size: 1.24rem; line-height: 1.5; }
+        @keyframes bountyGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); } 50% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0.25); } }
+        .pkg-card.bounty { background: linear-gradient(135deg, #fff7ed, #fee2e2); border-color: #ef4444; color: #991b1b; animation: bountyGlow 1.5s ease-in-out infinite; }
+        .pkg-card.bounty.active { background: linear-gradient(135deg, #ea580c, #dc2626); border-color: #991b1b; color: #fef08a; }
+        .bounty-banner { background: linear-gradient(135deg, #dc2626, #ea580c); color: #ffffff; border: 2.5px solid #fef08a; border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; font-weight: 900; font-size: 1.02rem; text-align: center; box-shadow: 0 6px 16px rgba(220, 38, 38, 0.28); }
+        .dropzone-card.bounty { background: #fff7ed; border-color: #ea580c; }
+        @keyframes bombPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+        .bomb-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: linear-gradient(135deg, #1e1b4b, #312e81); color: #ffffff; border: 3px solid #f59e0b; border-radius: 18px; padding: 12px 18px; margin-bottom: 14px; box-shadow: 0 8px 20px rgba(30, 27, 75, 0.2); }
+        .bomb-icon { display: inline-block; font-size: 1.8rem; animation: bombPulse 1.1s ease-in-out infinite; }
+        .bomb-bar.exploded { background: linear-gradient(135deg, #7f1d1d, #dc2626); border-color: #fef08a; animation: rowShake 0.4s ease 2; }
+        .bomb-bar.safe-win { background: linear-gradient(135deg, #14532d, #16a34a); border-color: #bbf7d0; }
+        .bomb-pill { background: rgba(255, 255, 255, 0.16); border: 1.5px solid rgba(255, 255, 255, 0.3); color: #fef08a; padding: 5px 12px; border-radius: 999px; font-weight: 900; font-size: 0.94rem; }
         .workshop-grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; align-items: start; }
         .task-panel { background: #fffbeb; border: 2.5px solid #fcd34d; border-radius: 18px; padding: 15px; }
         .task-panel h3 { margin: 0 0 8px; font-size: 1.25rem; font-weight: 900; color: #92400e; }
@@ -700,11 +717,15 @@
                         <div class="grader-report" id="labDemoReport" style="display:none;"></div>
                     </div>
 
-                    <!-- PANEL TV: GÓI SỬA LỖI THEO LƯỢT TỔ -->
+                    <!-- PANEL TV: 6 PHONG BÌ MẬT + ĐƠN HỎA TỐC + KÈO SOI LỖI -->
                     <div id="tvPanel">
-                        <div class="demo-banner" id="tvDemoBanner" style="display:none;">🎬 Lượt Thầy/Cô làm mẫu: không cần chọn học sinh, không cần kiểm duyệt, không cộng điểm.</div>
+                        <div class="demo-banner" id="tvDemoBanner" style="display:none;">
+                            🎬 Lượt Thầy/Cô làm mẫu: không cần chọn học sinh, không cộng điểm, không làm lộ phong bì mật.
+                            <button type="button" class="btn-dl" style="padding:6px 12px;font-size:0.9rem;margin-left:8px;" onclick="downloadTvDemoSample()">📥 Tải tệp mẫu làm thử</button>
+                        </div>
                         <div class="pkg-grid" id="pkgGrid"></div>
-                        <div class="workshop-grid">
+                        <div id="sealedPromptBox" class="sealed-prompt" style="display:none;"></div>
+                        <div class="workshop-grid" id="tvWorkshopGrid">
                             <div class="task-panel">
                                 <h3 id="pkgTitle">Gói 1</h3>
                                 <div id="pkgTasks"></div>
@@ -721,14 +742,14 @@
                             </div>
                             <div>
                                 <div class="vote-panel" id="votePanel">
-                                    <h4>🕵️ Ban Kiểm Duyệt: các tổ giơ tay O (Đạt) / X (Còn lỗi) — +20 Xu nếu đoán đúng</h4>
+                                    <h4>🕵️ Kèo Soi Lỗi Có Cược: đoán đúng <span style="color:#16a34a;">+80 Xu</span> • đoán sai <span style="color:#dc2626;">-50 Xu</span></h4>
                                     <div id="voteRows"></div>
                                 </div>
                                 <div class="dropzone-card" id="pkgDropzone">
                                     <input type="file" accept=".docx" style="display:none;">
                                     <div style="font-size:2.2rem;">📄</div>
                                     <div style="font-size:1.15rem;font-weight:900;color:#1d4ed8;">Kiểm tra bài: kéo thả hoặc bấm chọn tệp .docx</div>
-                                    <div style="font-size:0.92rem;font-weight:700;color:#475569;margin-top:4px;">Hoàn thành gói: +300 Xu cho tổ</div>
+                                    <div id="pkgDropzoneReward" style="font-size:0.95rem;font-weight:800;color:#475569;margin-top:4px;">Hoàn thành gói: +300 Xu cho tổ</div>
                                 </div>
                                 <div id="manualVerifyRow" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
                                     <button type="button" class="btn-eval ok" style="flex:1;padding:11px;" onclick="manualVerifyPackage(true)">✅ GV xác nhận ĐẠT</button>
@@ -746,17 +767,19 @@
                 </div>
             </section>
 
-            <!-- SLIDE 4: BÀN KIỂM DUYỆT — 6 THẺ TÌNH HUỐNG -->
+            <!-- SLIDE 4: CHUYỀN QUẢ BOM MÁY IN — 6 THẺ TÌNH HUỐNG -->
             <section class="slide-view" id="slide-4">
                 <div class="stage-card">
-                    <div class="sgk-badge">🕵️ BÀN KIỂM DUYỆT • ~5 PHÚT • +50 XU/THẺ</div>
-                    <h2 class="slide-title">🗞️ Soát Lỗi Trước Khi In Báo</h2>
+                    <div class="sgk-badge">💣 CHUYỀN BOM MÁY IN • ~5 PHÚT • ĐÚNG +50 XU • SAI NỔ -50 XU</div>
+                    <h2 class="slide-title">💣 Chuyền Quả Bom Máy In</h2>
+
+                    <div id="bombStatusBar" class="bomb-bar"></div>
 
                     <div class="student-bar">
-                        <span class="student-bar-label">🙋 Bạn trả lời:</span>
+                        <span class="student-bar-label">🙋 Bạn gỡ kíp:</span>
                         <select class="student-select" id="sel-review"></select>
                         <button class="btn-gacha" type="button" onclick="openGachaModal('sel-review', true)" title="Bốc thăm ngẫu nhiên / Gọi tên">🎲</button>
-                        <span class="badge" id="reviewTurnBadge" style="background:#eef2ff;border:2px solid #6366f1;color:#3730a3;padding:7px 14px;border-radius:999px;font-weight:900;">🎯 Tổ 1</span>
+                        <span class="badge" id="reviewTurnBadge" style="background:#eef2ff;border:2px solid #6366f1;color:#3730a3;padding:7px 14px;border-radius:999px;font-weight:900;">💣 Tổ 1</span>
                     </div>
 
                     <div class="rc-grid" id="rcGrid"></div>
@@ -924,13 +947,18 @@
                 demons: [],
                 warmupFound: {},
                 tvDemo: false,
-                activePkgId: 'p1',
+                envelopeOrder: [],
+                openedEnvelopes: {},
+                activePkgId: '',
                 pkgResults: {},
+                pkgBounties: {},
                 pkgAttempts: {},
                 pkgVotes: {},
                 pkgDownloaded: {},
                 activeCardIdx: 0,
                 reviewResults: {},
+                bombExplosions: 0,
+                bombCleanAwarded: false,
                 summaryRevealed: [false, false, false],
                 logs: [],
                 studentTeamMap: {},
@@ -949,7 +977,25 @@
             let secretClicks = 0;
             let lastPkgReport = null;
             let demoCardPreview = null; // { cardId, selectedIdx } — chỉ hiển thị tạm, không ghi state
+            let lastBombExploded = false;
             const downloadLocks = {};
+
+            function shuffleArray(arr) {
+                const copy = arr.slice();
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+                }
+                return copy;
+            }
+
+            function ensureEnvelopeOrder() {
+                const validIds = QDATA.tvPackages.map(p => p.id);
+                if (!Array.isArray(state.envelopeOrder) || state.envelopeOrder.length !== validIds.length) {
+                    state.envelopeOrder = shuffleArray(validIds);
+                }
+                if (!state.openedEnvelopes || typeof state.openedEnvelopes !== 'object') state.openedEnvelopes = {};
+            }
 
             const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             const jsq = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -1088,12 +1134,15 @@
                 const restored = sessionManager.restore();
                 if (restored && restored.started) {
                     state = Object.assign({}, state, restored);
-                    ['warmupFound', 'pkgResults', 'pkgAttempts', 'pkgVotes', 'pkgDownloaded', 'reviewResults', 'studentTeamMap', 'studentOverrides', 'manualOffsetByStation', 'appliedLiveByClient'].forEach(k => {
+                    ['warmupFound', 'openedEnvelopes', 'pkgResults', 'pkgBounties', 'pkgAttempts', 'pkgVotes', 'pkgDownloaded', 'reviewResults', 'studentTeamMap', 'studentOverrides', 'manualOffsetByStation', 'appliedLiveByClient'].forEach(k => {
                         if (!state[k] || typeof state[k] !== 'object') state[k] = {};
                     });
                     if (!Array.isArray(state.summaryRevealed)) state.summaryRevealed = [false, false, false];
+                    if (typeof state.bombExplosions !== 'number') state.bombExplosions = 0;
+                    ensureEnvelopeOrder();
                 } else {
                     state.students = await loadStudentsForClass(classId);
+                    ensureEnvelopeOrder();
                     state.started = true;
                     saveState();
                 }
@@ -1626,9 +1675,16 @@
                 }
             };
 
-            /* ================= SLIDE 3: XƯỞNG BIÊN TẬP ================= */
+            /* ================= SLIDE 3: XƯỞNG BIÊN TẬP (6 PHONG BÌ MẬT + HỎA TỐC) ================= */
             function getActivePackage() {
-                return QDATA.tvPackages.find(p => p.id === state.activePkgId) || QDATA.tvPackages[0];
+                if (!state.activePkgId) return null;
+                return QDATA.tvPackages.find(p => p.id === state.activePkgId) || null;
+            }
+
+            function getPackageBaseReward(pkg) {
+                if (!pkg) return PTS.tvPackage || 300;
+                if (typeof pkg.reward === 'number') return pkg.reward;
+                return pkg.isVip ? (PTS.tvVipPackage || 350) : (PTS.tvPackage || 300);
             }
 
             function getVoterTeams() {
@@ -1679,25 +1735,83 @@
             }
 
             function renderTvPanel() {
+                ensureEnvelopeOrder();
                 const demo = isDemoActive();
                 document.getElementById('tvDemoBanner').style.display = demo ? 'block' : 'none';
-                const pkg = getActivePackage();
-                document.getElementById('pkgGrid').innerHTML = QDATA.tvPackages.map(p => {
+                const activePkg = getActivePackage();
+                const burningBounties = state.envelopeOrder.filter(id => state.pkgBounties[id] && !(state.pkgResults[id] && state.pkgResults[id].pass));
+
+                document.getElementById('pkgGrid').innerHTML = state.envelopeOrder.map((pkgId, slotIdx) => {
+                    const p = QDATA.tvPackages.find(x => x.id === pkgId);
+                    if (!p) return '';
                     const r = state.pkgResults[p.id];
-                    const cls = ['pkg-card', p.id === pkg.id ? 'active' : '', r && r.pass ? 'done' : ''].filter(Boolean).join(' ');
-                    return `<button type="button" class="${cls}" onclick="selectPackage('${p.id}')"><span class="pk-ic">${r && r.pass ? '✅' : p.icon}</span>${esc(p.code)}<br><span style="font-size:0.78rem;font-weight:800;">${r && r.pass ? esc(r.teamName) : esc(p.title)}</span></button>`;
+                    const isOpened = !!(state.openedEnvelopes[p.id] || (r && r.pass) || state.pkgBounties[p.id]);
+                    const pBounty = !!(state.pkgBounties[p.id] && !(r && r.pass));
+                    const isActive = activePkg && activePkg.id === p.id;
+                    const envNo = slotIdx + 1;
+
+                    if (!isOpened) {
+                        return `<button type="button" class="pkg-card sealed" onclick="selectPackage('${p.id}', ${envNo})"><span class="pk-ic">✉️</span>Phong bì #${envNo}<br><span style="font-size:0.78rem;font-weight:800;">Bấm để xé</span></button>`;
+                    }
+                    const cls = ['pkg-card', isActive ? 'active' : '', r && r.pass ? 'done' : '', pBounty ? 'bounty' : (p.isVip && !(r && r.pass) ? 'vip' : '')].filter(Boolean).join(' ');
+                    const icon = r && r.pass ? '✅' : (pBounty ? '🔥' : p.icon);
+                    const sub = r && r.pass
+                        ? esc(r.teamName)
+                        : (pBounty ? `Hỏa tốc +${PTS.tvBountyPackage || 400} Xu` : (p.isVip ? `Đơn VIP +${getPackageBaseReward(p)} Xu` : esc(p.title)));
+                    return `<button type="button" class="${cls}" onclick="selectPackage('${p.id}', ${envNo})"><span class="pk-ic">${icon}</span>#${envNo} · ${esc(p.code)}<br><span style="font-size:0.78rem;font-weight:800;">${sub}</span></button>`;
                 }).join('');
 
-                document.getElementById('pkgTitle').textContent = `${pkg.icon} ${pkg.code}: ${pkg.title}`;
-                document.getElementById('pkgTasks').innerHTML = pkg.tasks.map((t, i) => `<div class="task-line">${i + 1}. ${esc(t)}</div>`).join('') +
-                    `<div style="font-size:0.92rem;font-weight:800;color:#92400e;">🎁 Hoàn thành gói: <b>+${PTS.tvPackage} Xu</b> · Tổ kiểm duyệt đoán đúng: <b>+${PTS.tvVoteCorrect} Xu</b></div>`;
+                const promptBox = document.getElementById('sealedPromptBox');
+                const wsGrid = document.getElementById('tvWorkshopGrid');
+                if (!activePkg && !demo) {
+                    wsGrid.style.display = 'none';
+                    promptBox.style.display = 'block';
+                    const teamName = getActiveTeam().name;
+                    const allDone = QDATA.tvPackages.every(p => state.pkgResults[p.id] && state.pkgResults[p.id].pass);
+                    if (allDone) {
+                        promptBox.innerHTML = '🏆 Tuyệt vời! Cả 6 phong bì mật đã hoàn thành — mời sang Slide 4 Chuyền Bom Máy In! ▶';
+                    } else if (burningBounties.length > 0) {
+                        promptBox.innerHTML = `🎯 Lượt <b>${esc(teamName)}</b>: Chọn trong 3 giây — bấm cứu <b>🔥 ĐƠN HỎA TỐC (+${PTS.tvBountyPackage || 400} Xu)</b> đang mở ngửa <i>hoặc</i> xé 1 <b>✉️ Phong bì mật</b> mới ở trên!`;
+                    } else {
+                        promptBox.innerHTML = `✉️ Mời <b>${esc(teamName)}</b> chọn 1 <b>Phong bì mật (#1–#6)</b> ở trên để xé nhận đơn!`;
+                    }
+                    return;
+                }
+
+                promptBox.style.display = 'none';
+                wsGrid.style.display = 'grid';
+                const pkg = activePkg || QDATA.tvPackages[0];
+                const isBounty = !!(state.pkgBounties[pkg.id] && !(state.pkgResults[pkg.id] && state.pkgResults[pkg.id].pass));
+                const baseReward = getPackageBaseReward(pkg);
+                const rewardAmt = isBounty ? (PTS.tvBountyPackage || 400) : baseReward;
+
+                document.getElementById('pkgTitle').textContent = isBounty
+                    ? `🔥 ĐƠN HỎA TỐC • ${pkg.code}: ${pkg.title}`
+                    : (pkg.isVip ? `👑 ĐƠN VIP • ${pkg.code}: ${pkg.title}` : `${pkg.icon} ${pkg.code}: ${pkg.title}`);
+                const topBannerHtml = isBounty
+                    ? `<div class="bounty-banner">🔥 ĐƠN HỎA TỐC (+${rewardAmt} Xu) — Sửa dứt điểm hốt trọn thưởng!</div>`
+                    : (pkg.isVip ? `<div class="vip-banner">👑 ĐƠN VIP (+${rewardAmt} Xu) — Gói nặng tay thưởng cao!</div>` : '');
+                document.getElementById('pkgTasks').innerHTML = topBannerHtml +
+                    pkg.tasks.map((t, i) => `<div class="task-line">${i + 1}. ${esc(t)}</div>`).join('') +
+                    `<div style="font-size:0.92rem;font-weight:800;color:${isBounty ? '#b91c1c' : '#92400e'};">${isBounty ? '🔥' : (pkg.isVip ? '👑' : '🎁')} Hoàn thành gói: <b>+${rewardAmt} Xu</b> · Kèo soi lỗi: <b>+${PTS.tvVoteCorrect} / -${PTS.tvVoteWrong} Xu</b></div>`;
+
+                const dzEl = document.getElementById('pkgDropzone');
+                if (dzEl) dzEl.classList.toggle('bounty', isBounty);
+                const dzReward = document.getElementById('pkgDropzoneReward');
+                if (dzReward) {
+                    dzReward.innerHTML = isBounty
+                        ? `<span style="color:#dc2626;font-weight:900;">🔥 ĐƠN HỎA TỐC: +${rewardAmt} Xu cho tổ hoàn thành!</span>`
+                        : (pkg.isVip
+                            ? `<span style="color:#a16207;font-weight:900;">👑 ĐƠN VIP: +${rewardAmt} Xu cho tổ hoàn thành!</span>`
+                            : `Hoàn thành gói: +${rewardAmt} Xu cho tổ`);
+                }
 
                 const dlBtn = document.getElementById('btnPkgDownload');
                 dlBtn.textContent = state.pkgDownloaded[pkg.id] ? `✅ Đã tải ${pkg.fileName}` : `📥 Tải ${pkg.code} về máy (.docx)`;
                 dlBtn.classList.toggle('done', !!state.pkgDownloaded[pkg.id]);
                 document.getElementById('btnPkgImage').style.display = pkg.rules.includes('m4_image') ? 'inline-block' : 'none';
 
-                // Ban Kiểm Duyệt
+                // Kèo Soi Lỗi Có Cược
                 const votePanel = document.getElementById('votePanel');
                 votePanel.style.display = demo ? 'none' : 'block';
                 const votes = state.pkgVotes[pkg.id] || {};
@@ -1717,6 +1831,13 @@
                 renderPkgReport();
             }
 
+            window.downloadTvDemoSample = function () {
+                withDownloadLock('tvDemo', null, () => {
+                    GRADER.downloadStarterDocx();
+                    window.showToast('🎬 [Làm mẫu] Đã tải tệp gốc BaoTuong_EmDiGiuaBienVang.docx!', 'ok');
+                });
+            };
+
             function renderPkgReport() {
                 const box = document.getElementById('pkgReport');
                 if (!lastPkgReport) { box.style.display = 'none'; return; }
@@ -1730,16 +1851,33 @@
                     ${r.voteSummary ? `<div style="margin-top:8px;font-weight:800;color:#334155;">${r.voteSummary}</div>` : ''}`;
             }
 
-            window.selectPackage = function (pkgId) {
+            window.selectPackage = function (pkgId, envNo) {
+                const p = QDATA.tvPackages.find(x => x.id === pkgId);
+                if (!p) return;
+                const firstOpen = !state.openedEnvelopes[pkgId];
+                state.openedEnvelopes[pkgId] = true;
                 state.activePkgId = pkgId;
                 lastPkgReport = null;
-                if (window.SFX) window.SFX.click();
+                if (firstOpen) {
+                    if (window.SFX) (window.SFX.gacha ? window.SFX.gacha() : window.SFX.click());
+                    const reward = getPackageBaseReward(p);
+                    window.showToast(
+                        p.isVip
+                            ? `👑 Đã xé Phong bì #${envNo || ''}: ĐƠN VIP ${p.title} (+${reward} Xu)!`
+                            : `✉️ Đã xé Phong bì #${envNo || ''}: ${p.title} (+${reward} Xu)!`,
+                        p.isVip ? 'ok' : 'info',
+                        3200
+                    );
+                } else if (window.SFX) {
+                    window.SFX.click();
+                }
                 renderTvPanel();
                 saveState();
             };
 
             window.castVote = function (teamId, vote) {
                 const pkg = getActivePackage();
+                if (!pkg) return;
                 if (!state.pkgVotes[pkg.id]) state.pkgVotes[pkg.id] = {};
                 state.pkgVotes[pkg.id][teamId] = vote;
                 if (window.SFX) window.SFX.click();
@@ -1756,7 +1894,8 @@
             }
 
             window.downloadActivePackage = function () {
-                const pkg = getActivePackage();
+                const pkg = getActivePackage() || (isDemoActive() ? QDATA.tvPackages[0] : null);
+                if (!pkg) return;
                 const btn = document.getElementById('btnPkgDownload');
                 withDownloadLock('pkg', btn, () => {
                     GRADER.downloadPackageDocx(pkg.id);
@@ -1797,6 +1936,7 @@
             function checkPackagePrereqs() {
                 if (!window.requireStudent('sel-practice', 'kiểm tra bài của tổ')) return false;
                 const pkg = getActivePackage();
+                if (!pkg) { window.showToast('✉️ Vui lòng chọn 1 Phong bì mật trước!', 'warn'); return false; }
                 const votes = state.pkgVotes[pkg.id] || {};
                 if (typeof window.checkPeerAssessmentComplete === 'function') {
                     return window.checkPeerAssessmentComplete(getVoterTeams(), votes, (id) => document.getElementById(`vote-row-${id}`));
@@ -1811,55 +1951,89 @@
 
             function settlePackage(pass, gradeRes) {
                 const pkg = getActivePackage();
+                if (!pkg) return;
                 const team = getActiveTeam();
                 const sel = document.getElementById('sel-practice');
                 const studentName = sel.value;
                 const votes = state.pkgVotes[pkg.id] || {};
+                const wasBounty = !!(state.pkgBounties[pkg.id] && !(state.pkgResults[pkg.id] && state.pkgResults[pkg.id].pass));
+                const pkgReward = wasBounty ? (PTS.tvBountyPackage || 400) : getPackageBaseReward(pkg);
+                const voteWin = Number(PTS.tvVoteCorrect) || 80;
+                const voteLoss = Math.abs(Number(PTS.tvVoteWrong) || 50);
 
-                // 1. Thưởng tổ kiểm duyệt đoán đúng (thi đua chính thức)
+                // 1. Kèo Soi Lỗi Có Cược: đoán đúng +80 Xu, đoán sai -50 Xu
                 const voteNotes = [];
+                const wrongVoters = [];
                 getVoterTeams().forEach(t => {
                     const v = votes[t.id];
                     if (!v) return;
                     const correct = (v === 'PASS') === !!pass;
-                    const delta = correct ? PTS.tvVoteCorrect : 0;
-                    t.score += delta;
-                    logEvent('Ban Kiểm Duyệt', t.name, 'Cả tổ', `Đoán ${v === 'PASS' ? 'ĐẠT' : 'CÒN LỖI'} • ${pkg.code} của ${team.name}`, correct ? 'Đoán đúng' : 'Đoán sai', delta, '');
-                    voteNotes.push(`${t.name} ${correct ? '✔ +' + delta : '✘'}`);
+                    let delta = 0;
+                    if (correct) {
+                        delta = voteWin;
+                        t.score += delta;
+                    } else {
+                        const prev = t.score;
+                        t.score = Math.max(0, t.score - voteLoss);
+                        delta = t.score - prev;
+                        if (delta < 0) wrongVoters.push(t.name);
+                    }
+                    logEvent('Kèo Soi Lỗi', t.name, 'Cả tổ', `Cược ${v === 'PASS' ? 'ĐẠT' : 'CÒN LỖI'} • ${pkg.code} của ${team.name}`, correct ? `Đoán đúng (+${delta} Xu)` : `Đoán sai (${delta} Xu)`, delta, '');
+                    voteNotes.push(correct
+                        ? `<span style="color:#15803d;">${esc(t.name)} ✔ +${delta}</span>`
+                        : `<span style="color:#dc2626;">${esc(t.name)} ✘ ${delta}</span>`);
                 });
 
-                // 2. Ghi kết quả gói
+                // 2. Ghi kết quả gói & xử lý Đơn Hỏa Tốc (Bounty +400 Xu)
                 if (!state.pkgAttempts[pkg.id]) state.pkgAttempts[pkg.id] = [];
-                state.pkgAttempts[pkg.id].push({ teamName: team.name, studentName, pass: !!pass, at: Date.now() });
-                if (pass) state.pkgResults[pkg.id] = { pass: true, teamName: team.name, studentName };
+                state.pkgAttempts[pkg.id].push({ teamName: team.name, studentName, pass: !!pass, wasBounty, at: Date.now() });
+                if (pass) {
+                    state.pkgResults[pkg.id] = { pass: true, teamName: team.name, studentName, wasBounty };
+                    delete state.pkgBounties[pkg.id];
+                } else {
+                    state.pkgBounties[pkg.id] = true;
+                }
                 delete state.pkgVotes[pkg.id];
 
                 lastPkgReport = {
-                    title: `${pkg.code} • ${team.name} (${studentName})`,
+                    title: `${wasBounty ? '🔥 ĐƠN HỎA TỐC · ' : (pkg.isVip ? '👑 ĐƠN VIP · ' : '')}${pkg.code} • ${team.name} (${studentName})`,
                     pass: !!pass,
                     passedCount: gradeRes ? gradeRes.passedCount : (pass ? 1 : 0),
                     totalCount: gradeRes ? gradeRes.totalCount : 1,
                     details: gradeRes ? gradeRes.details : [{ name: 'Giáo viên xác nhận trực tiếp', passed: !!pass, message: pass ? 'Đạt yêu cầu gói' : 'Còn lỗi cần chỉnh' }],
-                    voteSummary: voteNotes.length ? `🕵️ Kiểm duyệt: ${voteNotes.join(' · ')}` : ''
+                    voteSummary: voteNotes.length ? `🕵️ Kèo soi lỗi: ${voteNotes.join(' · ')}` : ''
                 };
 
                 markStudentDone(studentName);
                 sel.value = '';
 
-                // 3. Điểm tổ đang lượt (tự chuyển lượt, hỗ trợ Phe Quỷ)
-                applyArenaOutcome(studentName, `${pkg.code}: ${pkg.title}`, !!pass, PTS.tvPackage, 'Xưởng Biên Tập Word');
+                // 3. Điểm tổ đang lượt (tự chuyển lượt theo vòng, hỗ trợ Phe Quỷ)
+                const stageLabel = wasBounty ? 'Đơn Hỏa Tốc Word (+400)' : (pkg.isVip ? 'Đơn VIP Word (+350)' : 'Xưởng Biên Tập Word');
+                applyArenaOutcome(studentName, `${wasBounty ? '🔥 Hỏa tốc ' : (pkg.isVip ? '👑 VIP ' : '')}${pkg.code}: ${pkg.title}`, !!pass, pkgReward, stageLabel);
 
-                // 4. Gói đạt → tự nhảy sang gói chưa hoàn thành kế tiếp
+                if (pass && wasBounty) {
+                    if (window.confetti) window.confetti({ particleCount: 85, spread: 95 });
+                    window.showToast(`🔥 ${team.name} (${studentName}) chốt hạ ĐƠN HỎA TỐC! +${pkgReward} Xu!`, 'ok', 4000);
+                } else if (!pass) {
+                    window.showToast(`🔥 ${pkg.code} bốc cháy thành ĐƠN HỎA TỐC (+${PTS.tvBountyPackage || 400} Xu)! ${getActiveTeam().name} chọn cứu đơn hay xé phong bì mới!`, 'bad', 4200);
+                }
+
+                // Phát giọng đọc trừ điểm nếu có tổ cược sai (-50 Xu)
+                if (wrongVoters.length > 0 && typeof window.announcePointDeduction === 'function') {
+                    window.announcePointDeduction(wrongVoters.join(', '), voteLoss, 'xu', { skipSound: !!pass });
+                }
+
+                // 4. Gói đạt → trả về màn hình chọn phong bì mật / đơn hỏa tốc cho tổ kế tiếp
                 if (pass) {
-                    const next = QDATA.tvPackages.find(p => !(state.pkgResults[p.id] && state.pkgResults[p.id].pass));
-                    if (next) state.activePkgId = next.id;
+                    state.activePkgId = '';
                 }
                 renderTvPanel();
                 saveState();
             }
 
             async function handlePackageFile(file) {
-                const pkg = getActivePackage();
+                const pkg = getActivePackage() || (isDemoActive() ? QDATA.tvPackages[0] : null);
+                if (!pkg) { window.showToast('✉️ Vui lòng xé 1 Phong bì mật trước khi kiểm tra bài!', 'warn'); return; }
                 if (isDemoActive()) {
                     const res = await GRADER.gradeFile(file, pkg.rules);
                     lastPkgReport = { title: `${pkg.code} • ${file.name}`, pass: res.pass, passedCount: res.passedCount, totalCount: res.totalCount, details: res.details, demo: true };
@@ -1915,25 +2089,52 @@
                 });
             }
 
-            /* ================= SLIDE 4: BÀN KIỂM DUYỆT ================= */
+            /* ================= SLIDE 4: CHUYỀN QUẢ BOM MÁY IN ================= */
             function renderReviewCards() {
                 const cards = QDATA.reviewCards;
                 if (state.activeCardIdx >= cards.length) state.activeCardIdx = 0;
+                const doneCount = Object.keys(state.reviewResults).length;
+                const allClean = doneCount === cards.length && state.bombExplosions === 0;
+                const team = getActiveTeam();
+
+                const bar = document.getElementById('bombStatusBar');
+                if (bar) {
+                    bar.className = 'bomb-bar' + (allClean ? ' safe-win' : (lastBombExploded ? ' exploded' : ''));
+                    if (allClean) {
+                        bar.innerHTML = `
+                            <div style="display:flex;align-items:center;gap:10px;font-weight:900;font-size:1.12rem;">
+                                <span style="font-size:1.8rem;">🏆</span>
+                                <span>CỨU MÁY IN THÀNH CÔNG! Cả 6 lượt chuyền an toàn (+${PTS.bombCleanBonus || 30} Xu/tổ Loài Người)!</span>
+                            </div>
+                            <span class="bomb-pill">🛡️ ${doneCount}/${cards.length} an toàn</span>`;
+                    } else {
+                        bar.innerHTML = `
+                            <div style="display:flex;align-items:center;gap:10px;font-weight:900;font-size:1.12rem;">
+                                <span class="bomb-icon">${lastBombExploded ? '💥' : '💣'}</span>
+                                <span>${lastBombExploded ? 'BÙM! Đã nạp bom mới — ' : ''}Quả bom đang ở tay: <b style="color:#facc15;">${esc(team.name)}</b></span>
+                            </div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                                <span class="bomb-pill">Đúng +${PTS.reviewCard || 50} → chuyền tiếp</span>
+                                <span class="bomb-pill" style="color:#fecaca;">Sai → 💥 Nổ -${PTS.bombPenalty || 50}</span>
+                                <span class="bomb-pill">🛡️ ${doneCount}/${cards.length} thẻ${state.bombExplosions > 0 ? ` · 💥 ${state.bombExplosions}` : ''}</span>
+                            </div>`;
+                    }
+                }
+
                 document.getElementById('rcGrid').innerHTML = cards.map((c, idx) => {
                     const res = state.reviewResults[c.id];
                     let cls = 'rc-tab';
                     if (idx === state.activeCardIdx) cls += ' active';
                     else if (res) cls += res.correct ? ' done-ok' : ' done-fail';
-                    return `<button type="button" class="${cls}" onclick="selectReviewCard(${idx})"><span class="rc-ic">${res ? (res.correct ? '✅' : '❌') : c.icon}</span>Thẻ ${c.no}</button>`;
+                    return `<button type="button" class="${cls}" onclick="selectReviewCard(${idx})"><span class="rc-ic">${res ? (res.correct ? '✅' : '💥') : c.icon}</span>Thẻ ${c.no}</button>`;
                 }).join('');
 
                 const c = cards[state.activeCardIdx];
                 const res = state.reviewResults[c.id] || (demoCardPreview && demoCardPreview.cardId === c.id ? demoCardPreview : null);
-                const team = getActiveTeam();
-                document.getElementById('reviewTurnBadge').textContent = `🎯 ${team.name}`;
+                document.getElementById('reviewTurnBadge').textContent = `💣 ${team.name}`;
                 document.getElementById('rcStage').innerHTML = `
                     <div class="rc-stage">
-                        <div class="rc-situation"><span style="color:#dc2626;">[${esc(res && res.teamName ? res.teamName : team.name)}]</span> ${esc(c.situation)}</div>
+                        <div class="rc-situation"><span style="color:#dc2626;">[💣 ${esc(res && res.teamName ? res.teamName : team.name)}]</span> ${esc(c.situation)}</div>
                         <div class="quiz-grid-2">
                             ${c.options.map((opt, oIdx) => {
                                 let cls = 'opt-btn';
@@ -1951,6 +2152,7 @@
             window.selectReviewCard = function (idx) {
                 state.activeCardIdx = idx;
                 demoCardPreview = null;
+                lastBombExploded = false;
                 renderReviewCards();
                 saveState();
             };
@@ -1973,14 +2175,55 @@
                     }, 4000);
                     return;
                 }
-                if (!window.requireStudent('sel-review', 'trả lời thẻ tình huống')) return;
+                if (!window.requireStudent('sel-review', 'gỡ kíp bom')) return;
 
                 const team = getActiveTeam();
                 state.reviewResults[cardId] = { selectedIdx: oIdx, correct: isCorrect, studentName, teamName: team.name };
                 demoCardPreview = null;
                 markStudentDone(studentName);
                 sel.value = '';
-                applyArenaOutcome(studentName, `Thẻ ${c.no}: ${c.situation}`, isCorrect, c.points || PTS.reviewCard, 'Bàn Kiểm Duyệt');
+
+                const wasDemon = isDemonTurn() || !!state.demons.find(d => d.name === studentName && d.status !== 'slime');
+                if (isCorrect || wasDemon) {
+                    lastBombExploded = !isCorrect;
+                    if (!isCorrect) state.bombExplosions += 1;
+                    applyArenaOutcome(studentName, `Thẻ ${c.no}: ${c.situation}`, isCorrect, c.points || PTS.reviewCard || 50, 'Chuyền Bom Máy In');
+                    if (isCorrect && !wasDemon) {
+                        window.showToast(`💣 ${team.name} gỡ kíp chuẩn (+${c.points || PTS.reviewCard || 50} Xu) → chuyền bom sang ${getActiveTeam().name}!`, 'ok');
+                    }
+                } else {
+                    // Tổ Loài Người trả lời sai → Bom nổ tại chỗ (-50 Xu) + đọc tên tổ trừ điểm
+                    lastBombExploded = true;
+                    state.bombExplosions += 1;
+                    const pen = Math.abs(Number(PTS.bombPenalty) || 50);
+                    const prev = team.score;
+                    team.score = Math.max(0, team.score - pen);
+                    const actual = prev - team.score;
+                    logEvent('Chuyền Bom Máy In', team.name, studentName, `Thẻ ${c.no}: ${c.situation}`, `Bom nổ (-${actual} Xu)`, -actual, 'H');
+                    if (window.SFX) window.SFX.penalty();
+                    if (actual > 0 && typeof window.announcePointDeduction === 'function') {
+                        window.announcePointDeduction(team.name, actual, 'xu', { skipSound: true });
+                    }
+                    state.activeTeamIdx = (state.activeTeamIdx + 1) % state.teams.length;
+                    renderTeamsSidebar();
+                    renderDemonSidebar();
+                    updateTurnBadges();
+                    window.showToast(`💥 BÙM! Quả bom nổ trên tay ${team.name} (-${actual} Xu)! Nạp bom mới cho ${getActiveTeam().name}!`, 'bad', 3800);
+                }
+
+                // Thưởng đồng đội nếu cả 6 thẻ chuyền an toàn không nổ lần nào
+                if (Object.keys(state.reviewResults).length === QDATA.reviewCards.length && state.bombExplosions === 0 && !state.bombCleanAwarded) {
+                    state.bombCleanAwarded = true;
+                    const bonus = Number(PTS.bombCleanBonus) || 30;
+                    state.teams.forEach(t => {
+                        t.score += bonus;
+                        logEvent('Cứu Máy In Thành Công', t.name, 'Cả tổ', '6/6 thẻ chuyền bom an toàn', `Thưởng đồng đội (+${bonus} Xu)`, bonus, '');
+                    });
+                    if (window.confetti) window.confetti({ particleCount: 90, spread: 100 });
+                    window.showToast(`🏆 CỨU MÁY IN THÀNH CÔNG! Toàn bộ các tổ Loài Người +${bonus} Xu!`, 'ok', 4500);
+                    renderTeamsSidebar();
+                }
+
                 renderReviewCards();
                 saveState();
             };

@@ -123,7 +123,8 @@
   // =========================================================================
   const TV_PACKAGES = [
     {
-      id: 'p1', code: 'Gói 1', icon: '✂️', title: 'Bố cục & Gõ bù', variant: 'raw', fileName: 'Goi1_BoCuc_GoBu.docx',
+      id: 'p1', code: 'Gói 1', icon: '👑', title: 'Bố cục & Gõ bù', variant: 'raw', fileName: 'Goi1_BoCuc_GoBu.docx',
+      isVip: true, reward: 350,
       rules: ['m1_authors', 'm1_typed', 'm1_copied'],
       tasks: ['Ctrl + X → Ctrl + V: đưa 2 dòng Nhạc / Lời xuống cuối bài (như Hình 40)', 'Gõ bù 3 dòng còn thiếu (xem Hình 40)', 'Ctrl + C → Ctrl + V: nhân đôi dòng “Của bao người…”']
     },
@@ -667,8 +668,13 @@
       labMilestone: 100,
       labBonus: 100,
       tvPackage: 300,
-      tvVoteCorrect: 20,
-      reviewCard: 50
+      tvVipPackage: 350,
+      tvBountyPackage: 400,
+      tvVoteCorrect: 80,
+      tvVoteWrong: 50,
+      reviewCard: 50,
+      bombPenalty: 50,
+      bombCleanBonus: 30
     }
   };
 
