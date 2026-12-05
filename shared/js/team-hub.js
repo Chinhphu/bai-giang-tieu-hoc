@@ -366,7 +366,7 @@
         practiceDemoActive: true,
         autoPublishedOnce: false,
         liveItems: [],
-        ignoredClientIds: new Set(),
+        ignoredClientMap: {}, // { [clientId]: { attempts, submittedAt, score, legacy? } }
         liveLoading: false,
         liveError: '',
         liveFingerprint: '',
@@ -1985,22 +1985,52 @@
     function loadIgnoredClientIds() {
         try {
             const raw = sessionStorage.getItem(getIgnoreStorageKey());
-            const arr = raw ? JSON.parse(raw) : [];
-            hubState.ignoredClientIds = new Set(Array.isArray(arr) ? arr : []);
+            const parsed = raw ? JSON.parse(raw) : {};
+            if (Array.isArray(parsed)) {
+                const map = {};
+                parsed.forEach(cid => { if (cid) map[cid] = { legacy: true }; });
+                hubState.ignoredClientMap = map;
+            } else if (parsed && typeof parsed === 'object') {
+                hubState.ignoredClientMap = parsed;
+            } else {
+                hubState.ignoredClientMap = {};
+            }
         } catch (_) {
-            hubState.ignoredClientIds = new Set();
+            hubState.ignoredClientMap = {};
         }
     }
 
     function saveIgnoredClientIds() {
         try {
-            sessionStorage.setItem(getIgnoreStorageKey(), JSON.stringify(Array.from(hubState.ignoredClientIds || [])));
+            sessionStorage.setItem(getIgnoreStorageKey(), JSON.stringify(hubState.ignoredClientMap || {}));
         } catch (_) {}
+    }
+
+    function isItemIgnored(it) {
+        if (!it || !it.clientId) return false;
+        const map = hubState.ignoredClientMap || {};
+        const rec = map[it.clientId];
+        if (!rec) return false;
+        if (rec.legacy) return true;
+        // Nếu nhóm từng bị bỏ qua nhưng nay có lượt nộp mới hơn hoặc điểm tăng -> tự động hiện lại
+        const curAttempts = Number(it.attempts) || 0;
+        const curTime = String(it.submittedAt || it.displayTime || '');
+        const curScore = Number(it.score) || 0;
+        const hasNewSubmission =
+            (curAttempts > (Number(rec.attempts) || 0)) ||
+            (curTime && rec.submittedAt && curTime !== rec.submittedAt) ||
+            (curScore > (Number(rec.score) || 0));
+        if (hasNewSubmission) {
+            delete map[it.clientId];
+            saveIgnoredClientIds();
+            return false;
+        }
+        return true;
     }
 
     function getActiveLiveItems() {
         const all = hubState.liveItems || [];
-        return all.filter(it => !hubState.ignoredClientIds.has(it.clientId));
+        return all.filter(it => !isItemIgnored(it));
     }
 
     function downloadBackupCsv() {
@@ -2416,7 +2446,7 @@
                 ${ignoredCount > 0 ? `<button type="button" id="th-restore-ignored" class="th-btn-sm" style="background:#f1f5f9;color:#475569;">🙈 Đã bỏ qua: ${ignoredCount} · Hiện lại</button>` : ''}
             `;
             document.getElementById('th-restore-ignored')?.addEventListener('click', () => {
-                hubState.ignoredClientIds.clear();
+                hubState.ignoredClientMap = {};
                 saveIgnoredClientIds();
                 renderTeacherLiveModal();
                 notify('👁️ Đã khôi phục hiển thị toàn bộ các nhóm đã bỏ qua!', 'info');
@@ -2483,7 +2513,31 @@
 
         const filtered = hubState.liveFilterOnlyFail ? all.filter(it => !it.pass) : all;
         if (filtered.length === 0) {
-            contentEl.innerHTML = `<div style="text-align:center;padding:32px;background:#ffffff;border:2px dashed #cbd5e1;border-radius:16px;font-weight:800;color:#64748b;">Chưa có máy nào gửi tiến độ cho Lớp ${esc(String(hubState.classId).replace('_', '/'))} hôm nay.</div>`;
+            if (all.length === 0 && ignoredCount > 0) {
+                contentEl.innerHTML = `
+                    <div style="text-align:center;padding:28px 18px;background:#fffbeb;border:2px dashed #f59e0b;border-radius:16px;font-weight:800;color:#92400e;">
+                        <div style="font-size:1.05rem;margin-bottom:10px;">🙈 Đang ẩn <b>${ignoredCount}</b> nhóm đã bấm "Bỏ qua" cho Lớp ${esc(String(hubState.classId).replace('_', '/'))}.</div>
+                        <button type="button" id="th-empty-restore-ignored" class="th-btn-sm primary" style="padding:10px 18px;font-size:0.95rem;">👁️ Hiện lại tất cả (${ignoredCount} nhóm)</button>
+                    </div>`;
+                document.getElementById('th-empty-restore-ignored')?.addEventListener('click', () => {
+                    hubState.ignoredClientMap = {};
+                    saveIgnoredClientIds();
+                    renderTeacherLiveModal();
+                    notify('👁️ Đã khôi phục hiển thị toàn bộ các nhóm đã bỏ qua!', 'info');
+                });
+            } else if (all.length > 0 && hubState.liveFilterOnlyFail) {
+                contentEl.innerHTML = `
+                    <div style="text-align:center;padding:28px 18px;background:#f0fdf4;border:2px dashed #22c55e;border-radius:16px;font-weight:800;color:#166534;">
+                        <div style="font-size:1.05rem;margin-bottom:10px;">🎉 Cả ${all.length} nhóm đều đã đạt chuẩn, không có nhóm nào cần hỗ trợ!</div>
+                        <button type="button" id="th-empty-clear-filter" class="th-btn-sm" style="padding:8px 16px;">Xem tất cả ${all.length} nhóm</button>
+                    </div>`;
+                document.getElementById('th-empty-clear-filter')?.addEventListener('click', () => {
+                    hubState.liveFilterOnlyFail = false;
+                    renderTeacherLiveModal();
+                });
+            } else {
+                contentEl.innerHTML = `<div style="text-align:center;padding:32px;background:#ffffff;border:2px dashed #cbd5e1;border-radius:16px;font-weight:800;color:#64748b;">Chưa có máy nào gửi tiến độ cho Lớp ${esc(String(hubState.classId).replace('_', '/'))} hôm nay.</div>`;
+            }
             return;
         }
 
@@ -2588,11 +2642,17 @@
             btn.addEventListener('click', () => {
                 const cid = btn.dataset.cid;
                 if (!cid) return;
-                hubState.ignoredClientIds.add(cid);
+                const item = (hubState.liveItems || []).find(x => x && x.clientId === cid);
+                hubState.ignoredClientMap = hubState.ignoredClientMap || {};
+                hubState.ignoredClientMap[cid] = {
+                    attempts: Number(item && item.attempts) || 0,
+                    submittedAt: String((item && (item.submittedAt || item.displayTime)) || ''),
+                    score: Number(item && item.score) || 0
+                };
                 if (hubState.liveInspectClientId === cid) hubState.liveInspectClientId = null;
                 saveIgnoredClientIds();
                 renderTeacherLiveModal();
-                notify('🙈 Đã bỏ qua dòng này khỏi điểm TB của Tổ! (Có thể bấm "Hiện lại" ở thanh trên)', 'info');
+                notify('🙈 Đã bỏ qua dòng này khỏi điểm TB của Tổ! (Nếu nhóm nộp bài mới hơn sẽ tự hiện lại)', 'info');
             });
         });
     }

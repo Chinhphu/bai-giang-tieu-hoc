@@ -312,9 +312,50 @@
   const runSize = (r, p) => (typeof r.fontSize === 'number' ? r.fontSize : (p && typeof p.fontSize === 'number' ? p.fontSize : null));
   const runColorIs = fn => (r, p) => fn(r.colorHex || (p && p.colorHex), r.colorTheme || (p && p.colorTheme));
 
+  // Tách các đoạn có Shift+Enter / dán từ web (<w:br/>, <w:cr/>) thành từng dòng hiển thị riêng biệt
+  function expandVisualLines(doc) {
+    const rawParas = doc.paragraphs || [];
+    const pEls = (doc.xmlDoc && typeof doc.getElementsByTagNames === 'function')
+      ? doc.getElementsByTagNames(['w:p', 'p'])
+      : [];
+    const out = [];
+    rawParas.forEach(p => {
+      const pEl = pEls[p.index];
+      const hasBr = pEl && Array.from(pEl.getElementsByTagName('*')).some(n => n.localName === 'br' || n.localName === 'cr');
+      if (!hasBr) {
+        if (p.text && p.text.trim().length > 0) out.push(p);
+        return;
+      }
+      const rEls = Array.from(pEl.getElementsByTagName('*')).filter(n => n.localName === 'r');
+      let curRuns = [];
+      let curText = '';
+      const flush = () => {
+        const trimmed = curText.trim();
+        if (trimmed.length > 0) {
+          out.push(Object.assign({}, p, { text: trimmed, rawText: curText, runs: curRuns }));
+        }
+        curRuns = [];
+        curText = '';
+      };
+      rEls.forEach((rEl, rIdx) => {
+        const meta = (p.runs && p.runs[rIdx]) || { fontFamily: p.fontFamily, fontSize: p.fontSize, bold: p.bold, italic: p.italic, colorHex: p.colorHex, colorTheme: p.colorTheme };
+        Array.from(rEl.children || []).forEach(ch => {
+          if (ch.localName === 't') {
+            const txt = ch.textContent || '';
+            curText += txt;
+            curRuns.push(Object.assign({}, meta, { text: txt }));
+          } else if (ch.localName === 'br' || ch.localName === 'cr') {
+            flush();
+          }
+        });
+      });
+      flush();
+    });
+    return out;
+  }
+
   function analyzeDoc(doc) {
-    const paras = (doc.paragraphs || [])
-      .filter(p => p.text && p.text.trim().length > 0)
+    const paras = expandVisualLines(doc)
       .map((p, i) => ({ p, i, n: normText(p.text) }));
     const titleKey = normText(SONG.title);
     const titleItems = paras.filter(x => x.n === titleKey);
