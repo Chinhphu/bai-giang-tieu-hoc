@@ -54,7 +54,7 @@
       reward: 100,
       rules: ['m1_authors', 'm1_lyrics'],
       checklist: [
-        '✂️ Bôi đen 2 dòng “Nhạc / Lời” ở cuối bài → Ctrl + X → đặt con trỏ ngay dưới tên bài hát → Ctrl + V',
+        '✂️ Bôi đen 2 dòng “Nhạc / Lời” đang nằm dưới tên bài → Ctrl + X → xuống cuối bài → Ctrl + V (giống Hình 40)',
         '⌨️ Sau dòng “Nghe mênh mang trên đồng lúa hát,” (lần 2) gõ thêm 3 dòng: “Hương lúa trĩu trong lòng tay, / Như đựng đầy mưa gió nắng, / Như mang nặng giọt mồ hôi,”',
         '📋 Bôi đen dòng “Của bao người nuôi lúa lớn, lúa ơi,” → Ctrl + C → xuống dòng cuối → Ctrl + V (đổi dấu phẩy cuối thành dấu chấm)'
       ]
@@ -82,7 +82,7 @@
       reward: 100,
       rules: ['m3_title_green', 'm3_refrain_orange', 'm3_body_green', 'm3_ending_red'],
       checklist: [
-        '🟢 Ctrl + A → nút màu chữ A → chọn Xanh lá (tên bài + lời bài hát màu xanh lá)',
+        '🟢 Ctrl + A → nút màu chữ A → chọn Xanh lá (tên bài, lời bài hát, Nhạc / Lời)',
         '🟠 Bôi đen 2 dòng “Em đi giữa biển vàng,” → tô màu Cam',
         '🔴 Bôi đen 2 dòng cuối “Của bao người nuôi lúa lớn, lúa ơi” → tô màu Đỏ'
       ]
@@ -97,7 +97,7 @@
       rules: ['m4_image', 'm4_source'],
       checklist: [
         '🖼️ Tải ảnh dong-lua-bien-vang.jpg ở nút bên dưới → Insert → Pictures → chọn ảnh trong Downloads',
-        '✍️ Xuống cuối bài gõ dòng: Nguồn ảnh: Kho ảnh minh họa lớp Tin học',
+        '✍️ Sau dòng “Lời: …” gõ thêm dòng cuối cùng: Nguồn ảnh: Kho ảnh minh họa lớp Tin học',
         '💾 Nhấn Ctrl + S lưu bài'
       ]
     }
@@ -110,10 +110,10 @@
     shortTab: '⭐ Vàng',
     title: 'Thử thách Vàng',
     reward: 100,
-    rules: ['bonus_center', 'bonus_square'],
+    rules: ['bonus_square'],
     checklist: [
-      '↔️ Bôi đen tên bài hát → bấm Căn giữa (Ctrl + E)',
-      '🔲 Bấm vào ảnh → nút Layout Options → chọn Square'
+      '🔲 Bấm vào ảnh → nút Layout Options → chọn Square',
+      '↔️ Kéo ảnh sang bên phải, cạnh lời bài hát cho gọn trang'
     ]
   };
 
@@ -125,7 +125,7 @@
     {
       id: 'p1', code: 'Gói 1', icon: '✂️', title: 'Bố cục & Gõ bù', variant: 'raw', fileName: 'Goi1_BoCuc_GoBu.docx',
       rules: ['m1_authors', 'm1_lyrics'],
-      tasks: ['Ctrl + X → Ctrl + V: đưa 2 dòng Nhạc / Lời lên ngay dưới tên bài', 'Gõ bù 3 dòng còn thiếu (xem bản mẫu)', 'Ctrl + C → Ctrl + V: nhân đôi dòng “Của bao người…”']
+      tasks: ['Ctrl + X → Ctrl + V: đưa 2 dòng Nhạc / Lời xuống cuối bài (như Hình 40)', 'Gõ bù 3 dòng còn thiếu (xem Hình 40)', 'Ctrl + C → Ctrl + V: nhân đôi dòng “Của bao người…”']
     },
     {
       id: 'p2', code: 'Gói 2', icon: '🔤', title: 'Phông & Kiểu chữ', variant: 'content', fileName: 'Goi2_Phong_KieuChu.docx',
@@ -140,12 +140,12 @@
     {
       id: 'p4', code: 'Gói 4', icon: '🖼️', title: 'Minh họa & Nguồn ảnh', variant: 'colored', fileName: 'Goi4_Anh_Nguon.docx',
       rules: ['m4_image', 'm4_source'],
-      tasks: ['Insert → Pictures: chèn ảnh đồng lúa', 'Cuối bài gõ: Nguồn ảnh: Kho ảnh minh họa lớp Tin học']
+      tasks: ['Insert → Pictures: chèn ảnh đồng lúa', 'Dòng cuối cùng gõ: Nguồn ảnh: Kho ảnh minh họa lớp Tin học']
     },
     {
-      id: 'p5', code: 'Gói 5', icon: '📰', title: 'Tổng hợp A: Dời tác giả + Ảnh', variant: 'colored_authors_bottom', fileName: 'Goi5_TongHopA.docx',
+      id: 'p5', code: 'Gói 5', icon: '📰', title: 'Tổng hợp A: Dời tác giả + Ảnh', variant: 'colored_authors_top', fileName: 'Goi5_TongHopA.docx',
       rules: ['m1_authors', 'm4_image', 'm4_source'],
-      tasks: ['Ctrl + X → Ctrl + V: đưa Nhạc / Lời lên dưới tên bài', 'Chèn ảnh đồng lúa', 'Gõ dòng Nguồn ảnh ở cuối bài']
+      tasks: ['Ctrl + X → Ctrl + V: đưa Nhạc / Lời xuống cuối bài (như Hình 40)', 'Chèn ảnh đồng lúa', 'Dòng cuối cùng gõ: Nguồn ảnh: …']
     },
     {
       id: 'p6', code: 'Gói 6', icon: '🧩', title: 'Tổng hợp B: Tiêu đề + Màu đỏ', variant: 'tahoma_plain', fileName: 'Goi6_TongHopB.docx',
@@ -155,7 +155,7 @@
   ];
 
   const RULE_LABELS = {
-    m1_authors: 'Nhạc / Lời nằm ngay dưới tên bài hát (không bị lặp)',
+    m1_authors: 'Nhạc / Lời nằm cuối bài như Hình 40 (không bị lặp)',
     m1_lyrics: 'Đủ 12 dòng lời (đã gõ bù 3 dòng + nhân đôi dòng cuối)',
     m2_font: 'Cả bài dùng phông Tahoma',
     m2_title: 'Tên bài hát cỡ 16, in đậm (B)',
@@ -163,11 +163,10 @@
     m2_italic: '2 dòng Nhạc / Lời in nghiêng (I)',
     m3_title_green: 'Tên bài hát màu xanh lá',
     m3_refrain_orange: '2 dòng “Em đi giữa biển vàng,” màu cam',
-    m3_body_green: 'Các dòng lời còn lại màu xanh lá',
+    m3_body_green: 'Các dòng lời còn lại và Nhạc / Lời màu xanh lá',
     m3_ending_red: '2 dòng cuối “Của bao người…” màu đỏ',
     m4_image: 'Đã chèn ảnh minh họa',
-    m4_source: 'Có dòng “Nguồn ảnh: …” ở cuối bài',
-    bonus_center: 'Tên bài hát căn giữa',
+    m4_source: 'Có dòng “Nguồn ảnh: …” ở cuối cùng',
     bonus_square: 'Ảnh đặt Layout Options → Square'
   };
 
@@ -175,7 +174,7 @@
   // 4. SLIDE 1 — SOI 4 LỖI BẢN IN
   // =========================================================================
   const WARMUP_ERRORS = [
-    { id: 'e1', no: 1, target: 'authors', label: 'Tác giả nằm sai chỗ & thiếu lời', hint: 'Dòng Nhạc / Lời đang ở cuối bài, lời bài hát còn thiếu mấy dòng.' },
+    { id: 'e1', no: 1, target: 'authors', label: 'Tác giả sai chỗ & thiếu lời', hint: 'Nhạc / Lời đang nằm dưới tên bài (Hình 40 để ở cuối), lời bài hát còn thiếu mấy dòng.' },
     { id: 'e2', no: 2, target: 'title', label: 'Sai phông & cỡ chữ', hint: 'Chữ chưa phải Tahoma, tên bài chưa to (16) và chưa đậm.' },
     { id: 'e3', no: 3, target: 'body', label: 'Chưa tô màu như Hình 40', hint: 'Cả bài đen trơn: thiếu xanh lá, cam, đỏ.' },
     { id: 'e4', no: 4, target: 'image', label: 'Thiếu ảnh & nguồn ảnh', hint: 'Chưa có ảnh minh họa, chưa ghi dòng Nguồn ảnh.' }
@@ -187,8 +186,8 @@
   const REVIEW_CARDS = [
     {
       id: 'rc1', no: 1, icon: '✂️', points: 50,
-      situation: 'Bạn Nam muốn đưa 2 dòng “Nhạc / Lời” từ cuối bài lên ngay dưới tên bài hát mà KHÔNG phải gõ lại. Nam nên làm gì?',
-      options: ['A. Gõ lại 2 dòng ở trên rồi xóa 2 dòng cũ', 'B. Bôi đen → Ctrl + X → đặt con trỏ dưới tên bài → Ctrl + V', 'C. Bôi đen → Ctrl + C → Ctrl + V', 'D. Bôi đen rồi nhấn Delete'],
+      situation: 'Bạn Nam muốn đưa 2 dòng “Nhạc / Lời” từ dưới tên bài xuống cuối bài (như Hình 40) mà KHÔNG phải gõ lại. Nam nên làm gì?',
+      options: ['A. Gõ lại 2 dòng ở cuối rồi xóa 2 dòng cũ', 'B. Bôi đen → Ctrl + X → đặt con trỏ ở cuối bài → Ctrl + V', 'C. Bôi đen → Ctrl + C → Ctrl + V', 'D. Bôi đen rồi nhấn Delete'],
       correctIdx: 1,
       explain: 'Di chuyển = Cắt (Ctrl + X) rồi Dán (Ctrl + V). Copy (Ctrl + C) sẽ làm tác giả bị lặp 2 lần!'
     },
@@ -337,14 +336,14 @@
       case 'm1_authors': {
         if (!a.title) return bad(ruleId, 'Không tìm thấy tên bài hát “Em đi giữa biển vàng” ở đầu bài.');
         if (!a.nhac.length || !a.loi.length) return bad(ruleId, 'Bị mất dòng “Nhạc: …” hoặc “Lời: …”.');
-        if (a.nhac.length > 1 || a.loi.length > 1) return bad(ruleId, 'Tác giả đang bị lặp 2 lần → em đã dùng Copy. Xóa bản thừa ở cuối bài nhé!');
-        const firstLyric = a.lyrics.length ? a.lyrics[0].i : 9999;
+        if (a.nhac.length > 1 || a.loi.length > 1) return bad(ruleId, 'Tác giả đang bị lặp 2 lần → em đã dùng Copy. Xóa bản thừa dưới tên bài nhé!');
+        const lastLyric = a.lyrics.length ? a.lyrics[a.lyrics.length - 1].i : -1;
         const nIdx = a.nhac[0].i;
         const lIdx = a.loi[0].i;
-        if (nIdx > a.title.i && lIdx > a.title.i && nIdx < firstLyric && lIdx < firstLyric) {
-          return ok(ruleId, 'Nhạc / Lời đã nằm ngay dưới tên bài hát.');
+        if (nIdx > lastLyric && lIdx > lastLyric && nIdx < lIdx) {
+          return ok(ruleId, 'Nhạc / Lời đã nằm cuối bài như Hình 40.');
         }
-        return bad(ruleId, 'Nhạc / Lời chưa nằm ngay dưới tên bài hát (Ctrl + X → Ctrl + V).');
+        return bad(ruleId, 'Nhạc / Lời chưa nằm cuối bài như Hình 40 (Ctrl + X → Ctrl + V).');
       }
       case 'm1_lyrics': {
         const count = a.lyrics.length;
@@ -396,11 +395,12 @@
           : bad(ruleId, `Mới ${good}/${a.refrains.length} dòng “Em đi giữa biển vàng,” màu cam.`);
       }
       case 'm3_body_green': {
+        const greens = a.body.concat(a.nhac, a.loi);
         if (!a.body.length) return bad(ruleId, 'Không tìm thấy lời bài hát.');
-        const good = a.body.filter(x => charRatio(x.p, runColorIs(isGreenColor)) >= 0.8).length;
-        return good >= Math.ceil(a.body.length * 0.85)
-          ? ok(ruleId, 'Lời bài hát màu xanh lá.')
-          : bad(ruleId, `Mới ${good}/${a.body.length} dòng lời màu xanh lá.`);
+        const good = greens.filter(x => charRatio(x.p, runColorIs(isGreenColor)) >= 0.8).length;
+        return good >= Math.ceil(greens.length * 0.85)
+          ? ok(ruleId, 'Lời bài hát và Nhạc / Lời màu xanh lá.')
+          : bad(ruleId, `Mới ${good}/${greens.length} dòng (lời + Nhạc / Lời) màu xanh lá.`);
       }
       case 'm3_ending_red': {
         if (!a.endings.length) return bad(ruleId, 'Không tìm thấy dòng “Của bao người nuôi lúa lớn, lúa ơi”.');
@@ -414,14 +414,14 @@
       case 'm4_source': {
         if (!a.sources.length) return bad(ruleId, 'Chưa có dòng “Nguồn ảnh: …”.');
         const lastSrc = a.sources[a.sources.length - 1];
-        const lastLyric = a.lyrics.length ? a.lyrics[a.lyrics.length - 1].i : -1;
-        return lastSrc.i > lastLyric
-          ? ok(ruleId, 'Dòng Nguồn ảnh đã ở cuối bài.')
-          : bad(ruleId, 'Dòng Nguồn ảnh cần để ở cuối bài (sau lời bài hát).');
-      }
-      case 'bonus_center': {
-        const align = a.title ? String(a.title.p.align || '').toLowerCase() : '';
-        return align === 'center' ? ok(ruleId, 'Tên bài hát đã căn giữa.') : bad(ruleId, 'Tên bài hát chưa căn giữa (Ctrl + E).');
+        const lastText = Math.max(
+          a.lyrics.length ? a.lyrics[a.lyrics.length - 1].i : -1,
+          a.nhac.length ? a.nhac[a.nhac.length - 1].i : -1,
+          a.loi.length ? a.loi[a.loi.length - 1].i : -1
+        );
+        return lastSrc.i > lastText
+          ? ok(ruleId, 'Dòng Nguồn ảnh đã ở cuối cùng.')
+          : bad(ruleId, 'Dòng Nguồn ảnh cần để cuối cùng (sau dòng “Lời: …”).');
       }
       case 'bonus_square':
         return doc.hasSquareWrap ? ok(ruleId, 'Ảnh đã đặt Square.') : bad(ruleId, 'Ảnh chưa đặt Layout Options → Square.');
@@ -488,18 +488,19 @@
 
     let order;
     if (variant === 'raw') {
-      // Tệp gốc: thiếu 3 dòng gõ bù + dòng cuối nhân đôi; tác giả nằm cuối bài
+      // Tệp gốc: thiếu 3 dòng gõ bù + dòng cuối nhân đôi; tác giả nằm SAI chỗ (dưới tên bài)
       const partial = L.filter(x => !x.typed && !x.copied).map(lyricLine);
-      order = [title].concat(partial, authors);
-    } else if (variant === 'colored_authors_bottom') {
-      order = [title].concat(L.map(lyricLine), authors);
-    } else {
+      order = [title].concat(authors, partial);
+    } else if (variant === 'colored_authors_top') {
       order = [title].concat(authors, L.map(lyricLine));
+    } else {
+      // Đúng bố cục Hình 40: tên bài → 12 dòng lời → Nhạc / Lời ở cuối
+      order = [title].concat(L.map(lyricLine), authors);
     }
 
-    const styled = variant === 'styled' || variant === 'colored' || variant === 'colored_authors_bottom';
+    const styled = variant === 'styled' || variant === 'colored' || variant === 'colored_authors_top';
     const tahomaPlain = variant === 'tahoma_plain';
-    const colored = variant === 'colored' || variant === 'colored_authors_bottom';
+    const colored = variant === 'colored' || variant === 'colored_authors_top';
 
     return order.map(p => {
       const out = Object.assign({ bold: false, italic: false }, plain, { text: p.text });

@@ -93,23 +93,38 @@
                 white-space: nowrap;
             }
             .ss-badge-members {
-                font-size: 0.8rem;
+                font-size: 0.86rem;
                 font-weight: 800;
-                color: #cbd5e1;
-                max-width: 240px;
+                color: #e2e8f0;
+                max-width: 260px;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
+            .ss-turn-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                background: linear-gradient(135deg, #facc15, #f59e0b);
+                color: #1e1b4b;
+                border: 2px solid #fef08a;
+                padding: 4px 12px;
+                border-radius: 999px;
+                font-size: 0.86rem;
+                font-weight: 900;
+                white-space: nowrap;
+                box-shadow: 0 2px 8px rgba(250, 204, 21, 0.3);
+            }
             .ss-btn-edit-who {
-                background: rgba(255, 255, 255, 0.14);
+                background: rgba(255, 255, 255, 0.16);
                 color: #f8fafc;
-                border-radius: 8px;
-                padding: 3px 8px;
-                font-size: 0.74rem;
+                border: 1.5px solid rgba(255, 255, 255, 0.25);
+                border-radius: 999px;
+                padding: 4px 10px;
+                font-size: 0.78rem;
                 font-weight: 800;
             }
-            .ss-btn-edit-who:hover { background: rgba(255, 255, 255, 0.24); }
+            .ss-btn-edit-who:hover { background: rgba(255, 255, 255, 0.26); }
             .ss-prog-pill {
                 background: rgba(56, 189, 248, 0.18);
                 color: #bae6fd;
@@ -143,14 +158,14 @@
             }
             .ss-sync-pill.pending .ss-sync-dot { background: #f97316; }
 
-            /* Stage Container */
+            /* Stage Container (Mở rộng 94% thoáng mắt khi toàn màn hình, tự co mượt khi chia đôi Win + Left) */
             #ss-stage-wrap {
-                width: 100%;
+                width: 94%;
                 margin: 0 auto;
-                padding: 14px 12px 44px;
+                padding: 14px 0 48px;
             }
-            #ss-stage-wrap.layout-split { max-width: 590px; }
-            #ss-stage-wrap.layout-full { max-width: 1020px; }
+            #ss-stage-wrap.layout-split { max-width: 960px; }
+            #ss-stage-wrap.layout-full { max-width: 1060px; }
 
             /* Entry Gate Overlay (2-touch student entry) */
             #ss-entry-gate {
@@ -209,123 +224,207 @@
             }
             .ss-team-grid {
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-                gap: 8px;
+                grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+                gap: 12px;
             }
             .ss-team-pill {
-                padding: 11px 8px;
+                min-height: 48px;
+                padding: 11px 10px;
                 border-radius: 14px;
                 border: 2.5px solid #cbd5e1;
                 background: #f8fafc;
                 font-weight: 900;
-                font-size: 0.98rem;
+                font-size: 1rem;
                 color: #1e293b;
                 text-align: center;
-                transition: all 0.12s ease;
+                box-shadow: 0 4px 0 #cbd5e1;
+                transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.12s ease;
             }
             .ss-team-pill:hover { border-color: #3b82f6; background: #eff6ff; }
+            .ss-team-pill:active { transform: translateY(3px); box-shadow: 0 1px 0 #cbd5e1; }
             .ss-team-pill.active {
                 background: #14213d;
                 border-color: #14213d;
                 color: #ffd84d;
-                box-shadow: 0 4px 10px rgba(20, 33, 61, 0.22);
+                box-shadow: 0 4px 0 #020617;
             }
             .ss-names-grid {
                 display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-                gap: 7px;
-                max-height: 250px;
+                grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+                gap: 10px;
+                max-height: 260px;
                 overflow-y: auto;
-                padding: 8px;
+                padding: 10px;
                 background: #f8fafc;
                 border: 2px solid #cbd5e1;
-                border-radius: 14px;
+                border-radius: 15px;
             }
             .ss-name-btn {
                 display: flex;
                 align-items: center;
-                gap: 7px;
-                padding: 9px 11px;
-                border-radius: 11px;
+                gap: 8px;
+                min-height: 48px;
+                padding: 10px 12px;
+                border-radius: 14px;
                 border: 2px solid #cbd5e1;
                 background: #ffffff;
-                font-size: 0.9rem;
+                font-size: 0.96rem;
                 font-weight: 800;
                 color: #0f172a;
                 text-align: left;
+                box-shadow: 0 3px 0 #cbd5e1;
+                transition: transform 0.1s ease, box-shadow 0.1s ease;
             }
-            .ss-name-btn:hover { border-color: #60a5fa; }
+            .ss-name-btn:hover { border-color: #60a5fa; background: #eff6ff; }
+            .ss-name-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #cbd5e1; }
             .ss-name-btn.picked {
                 background: #dcfce7;
                 border-color: #16a34a;
                 color: #14532d;
+                box-shadow: 0 3px 0 #15803d;
             }
             .ss-btn-start {
-                margin-top: 16px;
+                margin-top: 18px;
                 width: 100%;
-                padding: 15px 22px;
+                min-height: 60px;
+                padding: 16px 24px;
                 border-radius: 16px;
-                background: linear-gradient(135deg, #16a34a, #15803d);
+                border: 3px solid #14532d;
+                background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
                 color: #ffffff;
-                font-size: 1.22rem;
+                font-size: 1.24rem;
                 font-weight: 900;
                 box-shadow: 0 5px 0 #14532d;
+                transition: transform 0.1s ease, box-shadow 0.1s ease;
+            }
+            .ss-btn-start:active {
+                transform: translateY(4px);
+                box-shadow: 0 1px 0 #14532d;
             }
 
-            /* Reusable Student Cards, Checklist & Download Helpers */
+            /* Reusable Student Cards, Tactile Steps, Stepper & Download Helpers */
             .ss-card {
                 background: #ffffff;
                 border: 2.5px solid #14213d;
-                border-radius: 20px;
-                padding: 16px 16px 18px;
+                border-radius: 22px;
+                padding: 18px 20px 22px;
                 margin-bottom: 14px;
-                box-shadow: 0 6px 18px rgba(15, 23, 61, 0.06);
+                box-shadow: 0 8px 22px rgba(15, 23, 61, 0.07);
             }
             .ss-split-tip {
                 background: #eff6ff;
                 border: 1.5px solid #93c5fd;
                 color: #1e3a8a;
                 border-radius: 12px;
-                padding: 8px 12px;
-                font-size: 0.84rem;
+                padding: 7px 14px;
+                font-size: 0.9rem;
                 font-weight: 800;
-                margin-bottom: 12px;
+                margin-bottom: 10px;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
             }
-            .ss-dl-guide {
-                background: #fffbeb;
-                border: 2px solid #fcd34d;
+            @media (max-width: 860px) {
+                .ss-split-tip { display: none !important; }
+            }
+            .ss-stepper {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                flex-wrap: wrap;
+                background: #ffffff;
+                border: 2px solid #cbd5e1;
+                border-radius: 18px;
+                padding: 7px 9px;
+                margin-bottom: 12px;
+                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+            }
+            .ss-step-pill {
+                flex: 1 1 auto;
+                min-height: 44px;
+                padding: 8px 12px;
+                border-radius: 999px;
+                border: 2px solid #cbd5e1;
+                background: #f8fafc;
+                font-size: 0.94rem;
+                font-weight: 900;
+                color: #334155;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                white-space: nowrap;
+                box-shadow: 0 3px 0 #cbd5e1;
+                transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.14s ease;
+            }
+            .ss-step-pill:active { transform: translateY(2px); box-shadow: 0 1px 0 #cbd5e1; }
+            .ss-step-pill.active {
+                background: #14213d;
+                border-color: #14213d;
+                color: #ffd84d;
+                box-shadow: 0 3px 0 #020617;
+            }
+            .ss-step-pill.pass {
+                background: #dcfce7;
+                border-color: #22c55e;
+                color: #14532d;
+                box-shadow: 0 3px 0 #16a34a;
+            }
+            .ss-step-pill.pass.active {
+                background: #16a34a;
+                border-color: #15803d;
+                color: #ffffff;
+                box-shadow: 0 3px 0 #14532d;
+            }
+            .ss-step-pill.gold {
+                border-color: #f59e0b;
                 color: #92400e;
-                border-radius: 13px;
-                padding: 9px 12px;
-                font-size: 0.83rem;
+                background: #fffbeb;
+                box-shadow: 0 3px 0 #d97706;
+            }
+            .ss-step-pill.gold.active {
+                background: #d97706;
+                border-color: #b45309;
+                color: #ffffff;
+                box-shadow: 0 3px 0 #78350f;
+            }
+            .ss-dl-guide {
+                background: #eff6ff;
+                border: 1.5px solid #93c5fd;
+                color: #1e3a8a;
+                border-radius: 12px;
+                padding: 9px 14px;
+                font-size: 0.98rem;
                 font-weight: 800;
                 line-height: 1.45;
-                margin: 10px 0;
+                margin: 10px 0 14px;
             }
             .ss-checklist {
                 display: flex;
                 flex-direction: column;
-                gap: 8px;
-                margin: 10px 0 12px;
+                gap: 11px;
+                margin: 12px 0 16px;
             }
             .ss-check-item {
                 display: flex;
                 align-items: flex-start;
-                gap: 10px;
-                padding: 10px 12px;
-                border-radius: 13px;
+                gap: 13px;
+                padding: 13px 15px;
+                border-radius: 15px;
                 border: 2px solid #cbd5e1;
                 background: #f8fafc;
                 cursor: pointer;
-                font-size: 0.96rem;
-                font-weight: 800;
-                line-height: 1.45;
-                color: #1e293b;
+                font-size: 1.04rem;
+                font-weight: 700;
+                line-height: 1.55;
+                color: #0f172a;
                 user-select: none;
+                transition: background 0.14s ease, border-color 0.14s ease;
+            }
+            .ss-check-item:hover {
+                border-color: #60a5fa;
+                background: #f0f9ff;
             }
             .ss-check-item.checked {
                 background: #f0fdf4;
@@ -333,80 +432,92 @@
                 color: #14532d;
             }
             .ss-check-box {
-                width: 22px;
-                height: 22px;
-                border-radius: 6px;
-                border: 2.5px solid #64748b;
-                background: #ffffff;
+                width: 30px;
+                height: 30px;
+                border-radius: 50%;
+                border: 2.5px solid #0284c7;
+                background: #e0f2fe;
+                color: #0369a1;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 0.85rem;
+                font-size: 0.96rem;
+                font-weight: 900;
                 flex-shrink: 0;
                 margin-top: 1px;
             }
             .ss-check-item.checked .ss-check-box {
                 background: #16a34a;
-                border-color: #16a34a;
+                border-color: #15803d;
                 color: #ffffff;
+            }
+            .ss-kbd {
+                display: inline-block;
+                padding: 1px 8px;
+                margin: 0 2px;
+                border-radius: 7px;
+                background: #e2e8f0;
+                border: 1.5px solid #94a3b8;
+                border-bottom-width: 3px;
+                font-size: 0.92em;
+                font-weight: 900;
+                color: #0f172a;
+                white-space: nowrap;
+            }
+            .ss-quote {
+                display: inline-block;
+                padding: 1px 7px;
+                border-radius: 7px;
+                background: #eff6ff;
+                color: #1d4ed8;
+                font-weight: 900;
             }
             .ss-dl-btn {
                 width: 100%;
-                padding: 12px 16px;
-                border-radius: 14px;
-                background: linear-gradient(135deg, #2563eb, #1d4ed8);
+                min-height: 52px;
+                padding: 13px 18px;
+                border-radius: 15px;
+                border: 2.5px solid #1e3a8a;
+                background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
                 color: #ffffff;
-                font-size: 1rem;
+                font-size: 1.08rem;
                 font-weight: 900;
-                box-shadow: 0 4px 0 #1e3a8a;
+                box-shadow: 0 5px 0 #1e3a8a;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
                 gap: 8px;
+                transition: transform 0.1s ease, box-shadow 0.1s ease;
+            }
+            .ss-dl-btn:active {
+                transform: translateY(3px);
+                box-shadow: 0 2px 0 #1e3a8a;
             }
             .ss-dl-btn.downloaded {
                 background: #dcfce7;
                 color: #166534;
-                border: 2px solid #86efac;
-                box-shadow: none;
+                border: 2.5px solid #22c55e;
+                box-shadow: 0 3px 0 #15803d;
             }
             .ss-redownload-link {
                 display: inline-block;
-                margin-top: 6px;
-                font-size: 0.8rem;
+                margin-top: 8px;
+                font-size: 0.88rem;
                 font-weight: 800;
                 color: #2563eb;
                 background: transparent;
                 text-decoration: underline;
-                padding: 2px 4px;
+                padding: 4px 6px;
             }
-            .ss-turn-banner {
-                background: linear-gradient(135deg, #fefce8 0%, #fef3c7 100%);
-                border: 2px solid #f59e0b;
-                color: #78350f;
-                border-radius: 13px;
-                padding: 8px 12px;
-                margin-bottom: 10px;
-                font-size: 0.86rem;
-                font-weight: 800;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                flex-wrap: wrap;
+            @keyframes ssDropPulse {
+                0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45); }
+                50% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0.12); }
             }
-            .ss-turn-name {
-                display: inline-block;
-                background: #14213d;
-                color: #ffd84d;
-                padding: 2px 9px;
-                border-radius: 999px;
-                font-weight: 900;
-            }
-            .ss-turn-next {
-                font-size: 0.78rem;
-                color: #92400e;
-                font-weight: 800;
+            .ss-dropzone-ready {
+                border-style: solid !important;
+                border-color: #16a34a !important;
+                background: #dcfce7 !important;
+                animation: ssDropPulse 1.6s ease-in-out infinite;
             }
         `;
         document.head.appendChild(st);
@@ -623,7 +734,7 @@
                 <div class="ss-tb-left">
                     <span class="ss-badge-pc" id="ssTbStation"></span>
                     <span class="ss-badge-members" id="ssTbMembers"></span>
-                    <button type="button" class="ss-btn-edit-who" id="ssBtnEditWho">Đổi tên</button>
+                    <button type="button" class="ss-btn-edit-who" id="ssBtnEditWho">Đổi bạn</button>
                 </div>
                 <div class="ss-tb-right">
                     <span class="ss-prog-pill" id="ssTbProgress">Đang làm bài</span>
@@ -638,7 +749,7 @@
         }
 
         document.getElementById('ssTbStation').textContent = `🚩 ${shellState.teamName}`;
-        document.getElementById('ssTbMembers').textContent = `👥 ${shellState.members.join(', ')}`;
+        setActiveTurn(0);
 
         let stage = document.getElementById('ss-stage-wrap');
         if (!stage) {
@@ -818,29 +929,40 @@
         btnEl.onclick = trigger;
     }
 
-    function renderDownloadGuideHtml(appName = 'Word') {
+    function renderDownloadGuideHtml() {
         return `
             <div class="ss-dl-guide">
-                ① Mở tệp góc trên Chrome → bấm nút vàng <b>[Enable Editing]</b> (nếu có)<br>
-                ② Làm trong ${esc(appName)} xong bấm <b>[Ctrl + S]</b> để lưu<br>
-                ③ Kéo hoặc chọn tệp trong mục <b>[Downloads]</b> vào khung kiểm tra bên dưới
+                💡 Mở tệp vừa tải → bấm nút vàng <b>[Enable Editing]</b> (nếu có).
             </div>
         `;
     }
 
-    function renderTurnBannerHtml(stepIndex = 0, stepLabel = '') {
+    function renderSubmitGuideHtml(appName = 'Word') {
+        return `Bấm <span class="ss-kbd">Ctrl + S</span> trong ${esc(appName)} → Chọn hoặc kéo tệp ở mục <b>[Downloads]</b> vào đây.`;
+    }
+
+    function setActiveTurn(stepIndex = 0, stepLabel = '') {
+        const el = document.getElementById('ssTbMembers');
+        if (!el) return;
         const members = Array.isArray(shellState.members) ? shellState.members : [];
-        if (members.length < 2) return '';
-        const idx = Math.max(0, Number(stepIndex) || 0);
-        const holder = members[idx % members.length];
-        const nextHolder = members[(idx + 1) % members.length];
-        const labelPart = stepLabel ? ` (${esc(stepLabel)})` : '';
-        return `
-            <div class="ss-turn-banner">
-                <span>🖱️ <b>Gợi ý cầm chuột${labelPart}:</b> <span class="ss-turn-name">${esc(holder)}</span></span>
-                <span class="ss-turn-next">Bước sau đổi sang: <b>${esc(nextHolder)}</b></span>
-            </div>
-        `;
+        if (members.length >= 2) {
+            const idx = Math.max(0, Number(stepIndex) || 0);
+            const holder = members[idx % members.length];
+            const nextHolder = members[(idx + 1) % members.length];
+            el.className = 'ss-turn-pill';
+            el.textContent = `🖱️ Cầm chuột: ${holder}`;
+            el.title = `Nhóm: ${members.join(', ')}${stepLabel ? ' (' + stepLabel + ')' : ''} • Bước sau đổi sang: ${nextHolder}`;
+        } else {
+            el.className = 'ss-badge-members';
+            el.textContent = members[0] ? `👤 ${members[0]}` : '';
+            el.title = members[0] || '';
+        }
+    }
+
+    // Giữ tương thích ngược: cập nhật nhãn cầm chuột thẳng lên thanh đỉnh (~48px) và không sinh thêm banner vàng bên dưới
+    function renderTurnBannerHtml(stepIndex = 0, stepLabel = '') {
+        setActiveTurn(stepIndex, stepLabel);
+        return '';
     }
 
     function getProfile() {
@@ -894,6 +1016,8 @@
         updateStatus: updateTopbarStatus,
         bindSafeDownloadButton,
         renderDownloadGuideHtml,
+        renderSubmitGuideHtml,
+        setActiveTurn,
         renderTurnBannerHtml
     };
 })(window, document);

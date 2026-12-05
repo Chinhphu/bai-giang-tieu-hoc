@@ -261,7 +261,7 @@
                 const pillsHtml = STAGES.map((s, idx) => {
                     const r = progress.stepResults[s.id];
                     const cls = [
-                        'k4-step-pill',
+                        'ss-step-pill',
                         idx === progress.activeStepIdx ? 'active' : '',
                         r && r.pass ? 'pass' : ''
                     ].filter(Boolean).join(' ');
@@ -269,18 +269,21 @@
                 }).join('');
 
                 const checkLines = CHECKLIST_BY_STAGE[st.pageNo] || [st.missionDesc];
+                let checkedCount = 0;
                 const checklistHtml = checkLines.map((line, i) => {
                     const tKey = `${st.id}_${i}`;
                     const checked = !!progress.ticks[tKey];
+                    if (checked) checkedCount++;
                     return `
                         <div class="ss-check-item ${checked ? 'checked' : ''}" data-tkey="${tKey}">
-                            <span class="ss-check-box">${checked ? '✓' : ''}</span>
+                            <span class="ss-check-box">${checked ? '✓' : (i + 1)}</span>
                             <span>${line}</span>
                         </div>
                     `;
                 }).join('');
 
                 const res = progress.stepResults[st.id];
+                const allStepsChecked = checkLines.length > 0 && checkedCount === checkLines.length && !(res && res.pass);
                 const verdictHtml = res
                     ? `<div class="k4-verdict ${res.pass ? 'pass' : 'fail'}">
                         <div style="font-size:1.02rem;margin-bottom:4px;">
@@ -300,30 +303,30 @@
                     : '';
 
                 root.innerHTML = switchHtml + `
-                    <div class="k4-step-pills">${pillsHtml}</div>
+                    <nav class="ss-stepper" aria-label="Các trang trình chiếu">${pillsHtml}</nav>
                     ${window.StudentShell.renderTurnBannerHtml(progress.activeStepIdx, 'Trang ' + st.pageNo)}
                     <div class="ss-card">
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-                            <strong style="font-size:1.12rem;color:#14213d;">${st.icon} Bước ${st.pageNo}: ${st.shortTitle}</strong>
-                            <span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:900;">+${st.points} Xu</span>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+                            <strong style="font-size:1.18rem;color:#14213d;">${st.icon} Bước ${st.pageNo}: ${st.shortTitle}</strong>
+                            <span style="background:#fef3c7;color:#92400e;padding:4px 12px;border-radius:999px;font-size:0.88rem;font-weight:900;">+${st.points} Xu</span>
                         </div>
 
                         <div class="k4-sample-slide">
-                            <div style="font-size:0.78rem;font-weight:900;color:#c2410c;margin-bottom:4px;">📌 GỢI Ý GÕ MẪU:</div>
-                            <div style="font-size:0.92rem;font-weight:800;color:#1e293b;white-space:pre-line;">${st.sampleHint}</div>
+                            <div style="font-size:0.86rem;font-weight:900;color:#c2410c;margin-bottom:4px;">📌 GỢI Ý GÕ MẪU:</div>
+                            <div style="font-size:1rem;font-weight:800;color:#1e293b;white-space:pre-line;line-height:1.5;">${st.sampleHint}</div>
                         </div>
 
                         ${sampleImgBtnHtml}
 
                         <div class="ss-checklist">${checklistHtml}</div>
 
-                        <div id="k4StudentDropzone" class="k4-dropzone">
+                        <div id="k4StudentDropzone" class="k4-dropzone ${allStepsChecked ? 'ss-dropzone-ready' : ''}">
                             <div style="font-size:2rem;">📥</div>
-                            <div style="font-size:1rem;font-weight:900;color:#1e3a8a;margin-top:4px;">
+                            <div style="font-size:1.08rem;font-weight:900;color:#1e3a8a;margin-top:4px;">
                                 Kiểm tra bài: Bấm chọn hoặc kéo thả tệp .pptx vào đây
                             </div>
-                            <div style="font-size:0.82rem;font-weight:700;color:#475569;margin-top:3px;">
-                                Nhớ bấm <b>Ctrl + S</b> lưu bài trong PowerPoint trước khi chọn tệp nhé!
+                            <div style="font-size:0.94rem;font-weight:800;color:#334155;margin-top:6px;">
+                                ${window.StudentShell.renderSubmitGuideHtml('PowerPoint')}
                             </div>
                         </div>
 
@@ -331,7 +334,7 @@
                     </div>
                 `;
 
-                root.querySelectorAll('.k4-step-pill').forEach(btn => {
+                root.querySelectorAll('.ss-step-pill').forEach(btn => {
                     btn.addEventListener('click', () => {
                         progress.activeStepIdx = Number(btn.dataset.sidx) || 0;
                         persist(false);

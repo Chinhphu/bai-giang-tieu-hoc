@@ -190,7 +190,7 @@
                 const stepBarHtml = CONTRACTS.map((c, idx) => {
                     const r = progress.results[c.id];
                     const cls = [
-                        'k5-step-btn',
+                        'ss-step-pill',
                         idx === progress.activeIdx ? 'active' : '',
                         r && r.pass ? 'pass' : ''
                     ].filter(Boolean).join(' ');
@@ -218,18 +218,20 @@
                        </div>`
                     : '';
 
+                let checkedCount = 0;
                 const checklistHtml = curMeta.checklist.map((line, i) => {
                     const key = `${curContract.id}_${i}`;
                     const checked = !!progress.ticks[key];
+                    if (checked) checkedCount++;
                     return `
                         <div class="ss-check-item ${checked ? 'checked' : ''}" data-ckey="${key}">
-                            <span class="ss-check-box">${checked ? '✓' : ''}</span>
+                            <span class="ss-check-box">${checked ? '✓' : (i + 1)}</span>
                             <span>${line}</span>
                         </div>
                     `;
                 }).join('');
-
                 const res = progress.results[curContract.id];
+                const allStepsChecked = curMeta.checklist.length > 0 && checkedCount === curMeta.checklist.length && !(res && res.pass);
                 const verdictHtml = res
                     ? `<div class="k5-verdict ${res.pass ? 'pass' : 'fail'}">
                         <div style="font-size:1.02rem;margin-bottom:4px;">
@@ -246,12 +248,12 @@
                     <div class="ss-split-tip">
                         <span>💡 Mẹo: Bấm <b>Win + ⬅️</b> để chia đôi màn hình làm cùng Microsoft Word!</span>
                     </div>
-                    <div class="k5-step-bar">${stepBarHtml}</div>
+                    <nav class="ss-stepper" aria-label="Các bước thực hành">${stepBarHtml}</nav>
                     ${window.StudentShell.renderTurnBannerHtml(progress.activeIdx, curMeta.shortTab)}
                     <div class="ss-card">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-                            <strong style="font-size:1.08rem;color:#0f172a;">${curMeta.title}</strong>
-                            <span style="background:#dcfce7;color:#166534;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:900;white-space:nowrap;">+${curContract.reward} Xu</span>
+                            <strong style="font-size:1.16rem;color:#0f172a;">${curMeta.title}</strong>
+                            <span style="background:#dcfce7;color:#166534;padding:4px 12px;border-radius:999px;font-size:0.88rem;font-weight:900;white-space:nowrap;">+${curContract.reward} Xu</span>
                         </div>
 
                         ${starterDownloadHtml}
@@ -259,13 +261,13 @@
 
                         <div class="ss-checklist">${checklistHtml}</div>
 
-                        <div id="k5StudentDropzone" class="k5-dropzone">
+                        <div id="k5StudentDropzone" class="k5-dropzone ${allStepsChecked ? 'ss-dropzone-ready' : ''}">
                             <div style="font-size:2rem;">📥</div>
-                            <div style="font-size:1rem;font-weight:900;color:#0f766e;margin-top:4px;">
+                            <div style="font-size:1.08rem;font-weight:900;color:#0f766e;margin-top:4px;">
                                 Kiểm tra bài: Bấm chọn hoặc kéo thả tệp .docx vào đây
                             </div>
-                            <div style="font-size:0.82rem;font-weight:700;color:#475569;margin-top:3px;">
-                                Nhớ nhấn <b>Ctrl + S</b> lưu bài trong Word trước khi chọn tệp ở mục <b>Downloads</b>!
+                            <div style="font-size:0.94rem;font-weight:800;color:#334155;margin-top:6px;">
+                                ${window.StudentShell.renderSubmitGuideHtml('Word')}
                             </div>
                         </div>
 
@@ -273,7 +275,7 @@
                     </div>
                 `;
 
-                root.querySelectorAll('.k5-step-btn').forEach(btn => {
+                root.querySelectorAll('.ss-step-pill').forEach(btn => {
                     btn.addEventListener('click', () => {
                         progress.activeIdx = Number(btn.dataset.idx) || 0;
                         persist(false);
@@ -327,12 +329,11 @@
                 const dz = document.getElementById('k5StudentDropzone');
                 if (dz && window.OoxmlCore && typeof window.OoxmlCore.setupOfficeDropzone === 'function') {
                     window.OoxmlCore.setupOfficeDropzone(dz, {
-                        expectedExt: '.docx',
-                        onFile: async (file) => {
-                            await gradeUploadedDocx(curContract, file);
-                        },
-                        onError: (msg) => {
-                            if (typeof window.showToast === 'function') window.showToast(msg, 'warn');
+                        extension: '.docx',
+                        invalidMsg: '⚠️ Em hãy chọn tệp Word (.docx) nhé!',
+                        gradeFile: async (file) => ({ file }),
+                        options: {
+                            onResult: (_, file) => gradeUploadedDocx(curContract, file)
                         }
                     });
                 }

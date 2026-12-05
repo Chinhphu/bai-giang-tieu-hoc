@@ -63,7 +63,7 @@ bai-giang-tieu-hoc/
 │       ├── student-shell.js   # Bộ khung độc lập cho trang Học sinh (hoc-sinh.html)
 │       ├── review-export.js   # Render Slide 6-7 (Bảng vàng, Rà soát TT27/SMAS) & xuất CSV Multi-Section
 │       └── prevent-reload.js  # Bộ bảo vệ chống bấm nhầm phím/chuột làm mất dữ liệu
-├── gv/                        # Cổng điều hành trung tâm dành cho Giáo viên (khóa PIN)
+├── gv/                        # Cổng điều hành trung tâm dành cho Giáo viên (xác nhận 1 chạm, không PIN)
 │   └── index.html
 ├── vao/                       # Cổng vào tiết học thống nhất cho máy HS phòng máy
 │   └── index.html
@@ -508,7 +508,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
   2. **Luôn đặt `overflow: visible;`:** Thiết lập `min-height: 54px - 58px; padding: 10px 16px; overflow: visible; flex-wrap: wrap;`. **Tuyệt đối không để scrollbar xuất hiện làm bóp méo nút bấm.** Mọi nút bấm và dropdown phải hiển thị 100% nguyên vẹn, sắc nét.
 
 #### 7.4.3 Quy Chuẩn Bố Cục 2 Cột Tỉ Lệ Vàng (1/3 — 2/3) & CẤM Gộp Cột Bằng Media Query Trên Slide Màn Chiếu TV
-* **Phạm vi áp dụng:** Quy tắc này **chỉ áp dụng cho màn chiếu TV (`legacy` / `teacher`)**. Ở chế độ PC học sinh (`role === 'team'`, `Student Shell` — Mục 16), hệ thống **được phép dùng bố cục 1 cột** để hỗ trợ chia đôi màn hình (`500px–600px`).
+* **Phạm vi áp dụng:** Quy tắc này **chỉ áp dụng cho màn chiếu TV (`legacy` / `teacher`)**. Ở chế độ PC học sinh (`role === 'team'`, `Student Shell` — Mục 16), hệ thống **được phép dùng bố cục 1 cột linh hoạt** (tận dụng `92–95%` chiều rộng khi toàn màn hình và tự co gọn khi chia đôi màn hình `Win + ⬅️ / ➡️`).
 * **Tỉ lệ vàng 1/3 — 2/3 cho màn hình chia đôi trên màn chiếu TV:** Đối với màn hình xưởng thiết kế/làm bài gồm 1 bên là Khay bài làm của tổ và 1 bên là Kho tài nguyên/Mảnh ghép chung:
   * **Cột trái (Khay làm bài / Bộ đề):** Chiếm **1/3** (`grid-template-columns: 1fr 2fr;` hoặc `~33%`).
   * **Cột phải (Kho mảnh ghép / Lưới thẻ):** Chiếm **2/3** (`~67%`).
@@ -1228,8 +1228,8 @@ Mẫu CSS chuẩn:
 
 ### 16.2 Kiến Trúc V3: Tách Bạch 2 Role (`Giáo viên` / `Học sinh`) & 2 Mode Dạy Học (`1 TV` / `Phòng máy Hybrid`)
 * **1. Tách riêng Cổng & Trang của Giáo viên và Học sinh (`gv/index.html`, `vao/index.html`, `hoc-sinh.html`):**
-  * **Cổng Giáo Viên (`gv/index.html` + `shared/js/lesson-catalog.js`):** Khóa bằng PIN Giáo viên (ghi nhớ trên Laptop riêng của GV), cho phép chọn Lớp (đủ 48 lớp hỗ trợ dạy chéo khối) + chọn Mode dạy (`📺 1 Laptop + 1 TV` hoặc `💻 Dạy trên Phòng máy`) và mở nhanh bất kỳ tiết nào trong 55 tiết đã phát hành (kèm nút `👁️ Bản HS` để xem thử giao diện học sinh).
-  * **Trang Giáo Viên (`khoi-X/tiet-YY/index.html`):** Màn hình Setup chỉ hiển thị **2 Mode dạy của Giáo viên** (`1 Laptop + 1 TV` và `Dạy trên Phòng máy`). Tích hợp **Chốt chặn đảo ngược (`Inverted Teacher-Lock Guard`)**: mọi máy chưa mở khóa thiết bị Giáo viên (`!isTeacherUnlocked()`, kể cả máy phòng máy vừa cài lại Windows có `localStorage` trắng tinh) khi mở `index.html` đều tự bật màn chắn có nút xanh đẩy về `hoc-sinh.html` và ô nhập PIN GV (kèm `☑️ Ghi nhớ Laptop/TV Giáo viên`).
+  * **Cổng Giáo Viên (`gv/index.html` + `shared/js/lesson-catalog.js`):** Xác nhận 1 chạm “Vào Cổng Điều Hành” (không dùng PIN, ghi nhớ trên Laptop riêng của GV), cho phép chọn Lớp (đủ 48 lớp hỗ trợ dạy chéo khối) + chọn Mode dạy (`📺 1 Laptop + 1 TV` hoặc `💻 Dạy trên Phòng máy`) và mở nhanh bất kỳ tiết nào trong 55 tiết đã phát hành (kèm nút `👁️ Bản HS` để xem thử giao diện học sinh).
+  * **Trang Giáo Viên (`khoi-X/tiet-YY/index.html`):** Màn hình Setup chỉ hiển thị **2 Mode dạy của Giáo viên** (`1 Laptop + 1 TV` và `Dạy trên Phòng máy`). Tích hợp **Chốt chặn đảo ngược (`Inverted Teacher-Lock Guard`)**: mọi máy chưa mở khóa thiết bị Giáo viên (`!isTeacherUnlocked()`, kể cả máy phòng máy vừa cài lại Windows có `localStorage` trắng tinh) khi mở `index.html` đều tự bật màn chọn 1 chạm có nút xanh đẩy về `hoc-sinh.html` và nút `👩‍🏫 Tôi là Giáo viên` (kèm `☑️ Ghi nhớ Laptop/TV Giáo viên`). Đã bỏ hoàn toàn mã PIN.
   * **Cổng Học Sinh (`vao/index.html`) & Trang Học Sinh Độc Lập (`khoi-X/tiet-YY/hoc-sinh.html` + `shared/js/student-shell.js`):**
     * Học sinh vào qua `/vao/` sẽ được định tuyến thẳng tới `hoc-sinh.html` (đối với các tiết chuẩn V3 như `K2_T12`, `K4_T13`, `K5_T13`, `K5_T14`, và tương thích lùi qua `?role=team` cho các tiết còn lại).
     * `hoc-sinh.html` nạp dữ liệu chung từ `quests.js` và khung `student-shell.js`, **tuyệt đối không chứa bất kỳ giao diện/công cụ/đáp án nào của Giáo viên**.
@@ -1244,7 +1244,7 @@ Mẫu CSS chuẩn:
   * **Gộp Điểm Tổ Công Bằng, Bỏ Qua Dòng Nhầm & Luân Phiên Cầm Chuột:**
     * `TeamHub.applyLiveSubmissions` gộp điểm thực hành của các nhóm thuộc cùng 1 Tổ theo **trung bình cộng công bằng về đúng `Tổ 1..6`** (bảo toàn 100% điểm TV & điểm phạt ồn `manualOffset`), đồng thời ghi nhận TT27/SMAS cho **tất cả các thành viên ngồi chung trên từng máy**.
     * Trên `📡 Bảng Đua Live`, GV có nút **`🙈 Bỏ qua`** (và `Hiện lại`) để loại dòng máy hỏng ghép nhóm hoặc HS chọn nhầm tên khỏi phép tính `Xu TB` của Tổ.
-    * Trên `StudentShell`, khi `members.length >= 2`, hiển thị dải gợi ý luân phiên cầm chuột (`renderTurnBannerHtml`) cho từng bước.
+    * Trên `StudentShell`, khi `members.length >= 2`, đưa nhãn luân phiên cầm chuột (**`🖱️ Cầm chuột: [Tên bạn]`** nổi bật màu vàng/cam) lên thẳng thanh trạng thái đỉnh (`~48px`) thay vì chèn thêm hộp banner vàng riêng bên dưới.
 
 ### 16.3 Chuẩn Payload Chung, Quy Tắc Kích Hoạt `Auto-Sync` & Máy Học Sinh Sạch Sẽ
 * **Chuẩn Payload kết quả chung mọi dạng bài trả về cho `TeamHub`:**
@@ -1278,17 +1278,33 @@ Mẫu CSS chuẩn:
   2. **Slide 7 (`#slide-7`):** Lưới sửa điểm Tổ/Máy, thanh tìm kiếm + bộ lọc (`Tất cả` / `Đã thực hành` / `Chưa thực hành`), pills sửa mức `T / H / C / Chưa`, ô sửa trực tiếp nhận xét `SMAS`, nút `🔄 Tính lại theo Nhật ký`.
   3. **Xuất CSV Multi-Section:** Đóng gói bảng xếp hạng + nhật ký + đánh giá HS toàn lớp (+ section `demonConfig` cho Khối 5) gọi `window.uploadCsvToDrive` và `LessonExport.buildFileName`.
 
-### 16.6 Dropzone `OoxmlCore`, Khóa Chống Spam Tải Tệp, Dải 3 Icon & DOM Hooks Chuẩn
+### 16.6 Dropzone `OoxmlCore`, Khóa Chống Spam Tải Tệp, Hướng Dẫn Office Tách Đôi & DOM Hooks Chuẩn
 * **Dropzone thống nhất (riêng bài thực hành Office):** Dùng `window.OoxmlCore.setupOfficeDropzone(...)` cho mọi bài thực hành `.docx`/`.pptx`.
 * **Khóa nút tải tệp chống tải trùng `(1)..(4)`:** Mọi nút tải tệp thực hành / ảnh mẫu cho HS phải disable ngắn (~3–5 giây) sau khi bấm, sau đó đổi sang trạng thái `"✅ Đã tải vào Downloads"` kèm link phụ nhỏ `"Tải lại nếu lỡ xóa"`. Với bài sửa nối tiếp nhiều bước trên cùng 1 tệp Word/PPT, từ Bước 2 trở đi thu gọn/ẩn nút tải file gốc để tránh tải đè mất bài.
-* **Dải 3 bước bằng icon sát nút tải (bài Office):** `① Mở file góc trên Chrome → bấm nút vàng [Enable Editing] → ② Sửa xong bấm [Ctrl + S] → ③ Chọn file ở mục [Downloads]`.
+* **Hướng dẫn thao tác tệp Office tách đôi đúng thời điểm (CẤM gộp cả 3 bước thành khối dày chữ sát nút tải):**
+  * **Ngay dưới nút `1. Tải bài về máy`:** Chỉ ghi đúng **1 dòng ngắn**: `Mở tệp vừa tải → bấm nút vàng [Enable Editing] (nếu có).`
+  * **Ngay trong khung kiểm tra/nộp tệp `.docx`/`.pptx` ở dưới cùng:** Mới hiển thị hướng dẫn: `Bấm [Ctrl + S] trong Word/PowerPoint → Chọn hoặc kéo tệp ở mục [Downloads] vào đây.`
 * **DOM Hooks chuẩn cần giữ nguyên ở mọi tiết mới:**
   * Setup: `#setup-screen` (`.setup-card` / `.setup-box`), `#classSel`, `#teamCountSel`, `#startScoreInput`, `.btn-start-lesson`.
   * Nav & Sidebar: `.top-nav`, `.top-lesson-meta`, `.nav-tabs`, `.nav-tab[data-slide="6"]`, `.nav-tab[data-slide="7"]`, `#sidebarPanel` hoặc `#sidebar`.
   * Slide 6–7: `#winnerBanner`, `#leaderboardList`, `#btn-slide6-export`, `#btn-slide6-review`, `#reviewTeamsGrid`, `#reviewStudentStats`, `#reviewSearchInput`, `.review-filter-btn[data-rfilter]`, `#reviewStudentsTbody`.
 
-### 16.7 Quy Hoạch Chuẩn Giao Diện PC Tự Làm Theo Từng Khối (Áp Dụng 100% Tiết Dạy Toàn Repo)
-* **Khối 1 & 2:** Sân chơi Full-focus trực quan 100% (chỉ 1 bài tập chuột/phím ở giữa + thanh tiến độ `3/10` ở trên); bỏ Tổ, Gacha, đồng hồ đếm giây, modal chuyển lượt; phải tự hiểu bằng hình/icon + 2–5 chữ (không phụ thuộc `speechSynthesis`).
-* **Khối 3:** Chế độ đọc truyện/tình huống Full-focus độc lập (khung minh họa + thoại ngắn + 3 nút chọn lớn); bỏ bảng Tâm trạng 4 tổ, bỏ chọn HS từng lượt, bỏ thanh giải cứu & xếp hạng ở sidebar.
-* **Khối 4:** Bố cục 1 cột chia đôi được màn hình (`500px–600px`, không khóa `100vh`): hình mẫu Slide thu gọn + 2–3 gạch đầu dòng ngắn + 1 khung thả `.pptx` chấm cục bộ & Auto-Sync. Mục AI bắt lỗi: bỏ `<textarea readonly>` lặp đề, bấm thẻ lệnh là chạy và hiện luôn 4 slide để bấm tìm lỗi.
-* **Khối 5:** Bố cục 1 cột Checklist: các bước Word gọn có checkbox cục bộ + dải hướng dẫn `Enable Editing / Ctrl+S / Downloads` + khóa nút tải + 1 khung thả `.docx` tự chấm cục bộ & Auto-Sync ngay.
+### 16.7 Chuẩn UI Tự Học Cho Học Sinh (`vao/index.html` & `hoc-sinh.html` / `Student Shell` — Áp Dụng 100% Tiết Dạy Toàn Repo)
+* **Phong cách chung (`Linear Guided + Tactile Flat` cho HS Tiểu học):**
+  * **Mục tiêu cốt lõi:** Học sinh lớp 3–4–5 tự nhìn vào là biết thao tác, tự đọc hiểu bài và tự làm mà không cần hỏi thầy.
+  * **Nút bấm vật lý (`Tactile Affordance`):** Mọi nút hành động chính/phụ của học sinh đều nhìn rõ là bấm được — **chiều cao tối thiểu `48px`**, bo góc `14–16px`, viền rõ, bóng đổ đáy `4–5px` lún xuống khi `:active`; khoảng cách giữa 2 nút **`>= 16px`** để tránh bấm trượt chuột.
+  * **Cỡ chữ & Đọc lướt:** Chữ hướng dẫn/checklist tối thiểu **`16px–17px`** (Khối 1–2 **`>= 18px`**), `line-height >= 1.5`, độ tương phản cao. **CẤM** viết chuỗi nhiều dấu mũi tên dài dính chùm trong 1 dòng; tách dòng ngắn, in đậm động từ hành động và đóng khung nổi bật phím tắt (`Ctrl + X`, `Ctrl + V`, `Ctrl + S`) hoặc từ khóa cần tìm.
+* **Chống xếp chồng tầng banner & Tối ưu chia đôi màn hình (`Student Shell`):**
+  * **Khung chính mở rộng linh hoạt (`92–95%` chiều rộng, `max-width` hợp lý, không khóa cứng `100vh`):** Thoáng mắt khi mở toàn màn hình và tự co gọn mượt mà không bị bóp nghẹt khi chia đôi màn hình (`Win + ⬅️ / ➡️`).
+  * **Không xếp chồng nhiều thanh/banner màu mè trên đầu bài:** Đưa gợi ý luân phiên cầm chuột (**`🖱️ Cầm chuột: [Tên bạn]`** nổi bật + nút `Đổi bạn`) lên thẳng thanh trạng thái đỉnh (`~48px`) thay vì tạo hộp vàng riêng bên dưới; gọn hóa thanh chọn mốc (`Mốc 1..4`) thành **Stepper dạng viên thuốc mảnh**.
+  * **Chống hiểu nhầm Checklist là bài trắc nghiệm:** Dùng **số thứ tự bước tròn nổi bật (`1`, `2`, `3`)** kết hợp trạng thái hoàn thành (`✓` nền xanh nhạt); khi học sinh tick đủ các bước thì làm nổi bật nhẹ khung kiểm tra/nộp bài bên dưới (không khóa khung nộp).
+* **Quy chuẩn tối giản cho Cổng vào (`vao/index.html`):**
+  * Đưa **Tên bài học và thẻ Lớp** lên trọng tâm lớn nhất (`24–28px`); bỏ tiêu đề phụ dư thừa (*"Cổng Vào Tiết Học"*), bỏ câu giải thích dài dòng, bỏ đồng hồ giây và bỏ các nhãn giải thích phủ định (*"Không cần số máy"*).
+  * Khi đã phát hiện tiết học đang mở: **Ẩn hoàn toàn nút `Kiểm tra lại`** (chỉ hiện nút này ở trạng thái chưa thấy tiết học).
+  * Đưa phần **`Nhập mã tiết thủ công`** ra ngoài thẻ chính dưới dạng liên kết nhỏ mờ ở chân trang (dành cho GV xử lý khi mạng lỗi).
+  * Nút vào học chính dùng chuẩn Tactile cao **`>= 60px`**, nhãn trực diện **`BẮT ĐẦU HỌC ➔`**.
+* **Quy hoạch riêng theo từng Khối khi ở chế độ PC tự làm:**
+  * **Khối 1 & 2:** Sân chơi Full-focus trực quan 100% (1 bài tập chuột/phím ở giữa + thanh tiến độ `3/10` ở trên); chữ `>= 18px`, nút Tactile lớn; bỏ Tổ, Gacha, đồng hồ đếm giây, modal chuyển lượt; tự hiểu bằng hình/icon + 2–5 chữ (không phụ thuộc `speechSynthesis`).
+  * **Khối 3:** Chế độ đọc truyện/tình huống Full-focus độc lập (khung minh họa + thoại ngắn `>= 16px` + 3 nút chọn lớn chuẩn Tactile); bỏ bảng Tâm trạng 4 tổ, bỏ chọn HS từng lượt, bỏ thanh giải cứu & xếp hạng ở sidebar.
+  * **Khối 4:** Bố cục linh hoạt `92–95%` chiều rộng chia đôi mượt với PowerPoint (không khóa `100vh`): hình mẫu Slide thu gọn + 2–3 bước đánh số tròn (`1, 2, 3`, cỡ `16–17px`) + hướng dẫn tệp tách đôi + 1 khung thả `.pptx` chấm cục bộ & Auto-Sync. Mục AI bắt lỗi: bỏ `<textarea readonly>`, bấm thẻ lệnh là chạy và hiện luôn 4 slide để bấm tìm lỗi.
+  * **Khối 5:** Bố cục linh hoạt `92–95%` chiều rộng chia đôi mượt với Word: thanh mốc dạng viên thuốc mảnh + các bước đánh số tròn (`1, 2, 3`, cỡ `16–17px`, tách dòng ngắn, nổi bật phím tắt) + hướng dẫn tệp tách đôi (`Enable Editing` dưới nút tải; `Ctrl + S → Downloads` trong khung thả `.docx`) + khóa nút tải + tự chấm cục bộ & Auto-Sync ngay.

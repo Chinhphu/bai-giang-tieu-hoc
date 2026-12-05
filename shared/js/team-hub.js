@@ -19,8 +19,7 @@
     const DEFAULT_CONFIG = {
         // Dán URL Web App (/exec) sau khi triển khai backend-gas/TeamHub.gs vào đây:
         GAS_URL: 'https://script.google.com/macros/s/AKfycbzaWtcL-LkBanO6iItwWGia8118hTmiSSTF7iqfQatUAj-9SKC7zi1AHVNNJm24um3JvQ/exec',
-        SECRET_SALT: 'TieuHoc_TeamHub_Secret_2026_2027!@#',
-        TEACHER_PIN: '2002'
+        SECRET_SALT: 'TieuHoc_TeamHub_Secret_2026_2027!@#'
     };
 
     const LS_GAS_URL_KEY = 'bgtieu_hoc_teamhub_gas_url_v1';
@@ -1005,87 +1004,21 @@
         }
     }
 
-    function requestTeacherPin(onSuccess, opts = {}) {
-        if (isTeacherUnlocked()) {
-            if (typeof onSuccess === 'function') onSuccess();
-            return;
-        }
-        const expectedPin = String((window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.TEACHER_PIN) || DEFAULT_CONFIG.TEACHER_PIN);
-        let modal = document.getElementById('th-pin-modal');
-        if (!modal) {
-            modal = document.createElement('div');
-            modal.id = 'th-pin-modal';
-            modal.className = 'th-modal-backdrop';
-            modal.innerHTML = `
-                <div class="th-modal-box" style="max-width:420px;">
-                    <div class="th-modal-header">
-                        <strong style="font-size:1.05rem;">🔒 Xác nhận Giáo viên</strong>
-                        <button type="button" class="th-btn-sm" id="th-pin-close">✖ Đóng</button>
-                    </div>
-                    <div class="th-modal-body" style="display:flex;flex-direction:column;gap:10px;">
-                        <div style="font-size:0.92rem;font-weight:800;color:#1e293b;">
-                            Nhập mật khẩu Giáo viên để mở khóa thiết bị trình chiếu:
-                        </div>
-                        <input id="th-pin-input" class="th-input" type="password" inputmode="numeric" autocomplete="off" placeholder="Nhập mật khẩu..." style="width:100%;font-size:1.15rem;text-align:center;letter-spacing:4px;">
-                        <label id="th-pin-remember-wrap" style="display:flex;align-items:center;justify-content:center;gap:7px;font-size:0.84rem;font-weight:800;color:#334155;cursor:pointer;">
-                            <input type="checkbox" id="th-pin-remember" checked style="width:16px;height:16px;cursor:pointer;">
-                            <span>Ghi nhớ đây là Laptop/TV Giáo viên (không hỏi lại)</span>
-                        </label>
-                        <div id="th-pin-err" style="font-size:0.86rem;font-weight:800;color:#dc2626;min-height:18px;text-align:center;"></div>
-                    </div>
-                    <div class="th-modal-footer" style="justify-content:flex-end;">
-                        <button type="button" class="th-btn-sm" id="th-pin-cancel">Hủy</button>
-                        <button type="button" class="th-btn-sm green" id="th-pin-submit" style="padding:9px 18px;">🔓 Mở khóa</button>
-                    </div>
-                </div>
-            `;
-            document.body.appendChild(modal);
-            const closePin = () => modal.classList.remove('open');
-            modal.addEventListener('click', e => { if (e.target === modal) closePin(); });
-            document.getElementById('th-pin-close').addEventListener('click', closePin);
-            document.getElementById('th-pin-cancel').addEventListener('click', closePin);
-        }
-
-        const inp = document.getElementById('th-pin-input');
-        const errEl = document.getElementById('th-pin-err');
-        const submitBtn = document.getElementById('th-pin-submit');
-        const rememberWrap = document.getElementById('th-pin-remember-wrap');
-        const rememberChk = document.getElementById('th-pin-remember');
-        if (rememberWrap) rememberWrap.style.display = opts.ephemeral ? 'none' : 'flex';
-        if (rememberChk) rememberChk.checked = !opts.ephemeral;
-
-        const verify = () => {
-            const val = String(inp.value || '').trim();
-            if (val === expectedPin) {
-                if (!opts.ephemeral) {
-                    try {
-                        sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1');
-                        if (rememberChk && rememberChk.checked) {
-                            localStorage.setItem(LS_TRUSTED_TEACHER_KEY, '1');
-                        }
-                    } catch (_) {}
-                }
-                modal.classList.remove('open');
-                notify('🔓 Đã xác nhận mật khẩu Giáo viên!', 'ok');
-                if (typeof onSuccess === 'function') onSuccess();
-            } else {
-                errEl.textContent = '❌ Sai mật khẩu! Chỉ Giáo viên mới được chọn chế độ này.';
-                inp.select();
-                inp.focus();
-                if (window.SFX && window.SFX.wrong) window.SFX.wrong();
+    // ĐÃ BỎ MÃ PIN: các thao tác dành cho Giáo viên chạy ngay, chỉ ghi nhớ “thiết bị Giáo viên” trong phiên.
+    // Giữ tên hàm requestTeacherPin để tương thích ngược với các chỗ đang gọi.
+    function markTeacherDevice(remember) {
+        try {
+            sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1');
+            if (remember) {
+                localStorage.setItem(LS_TRUSTED_TEACHER_KEY, '1');
+                localStorage.removeItem(LS_PC_STATION_KEY);
             }
-        };
+        } catch (_) {}
+    }
 
-        submitBtn.onclick = verify;
-        inp.onkeydown = e => {
-            if (e.key === 'Enter') { e.preventDefault(); verify(); }
-            else if (e.key === 'Escape') { modal.classList.remove('open'); }
-        };
-
-        inp.value = '';
-        errEl.textContent = '';
-        modal.classList.add('open');
-        setTimeout(() => inp.focus(), 50);
+    function requestTeacherPin(onSuccess, opts = {}) {
+        if (!opts.ephemeral) markTeacherDevice(false);
+        if (typeof onSuccess === 'function') onSuccess();
     }
 
     function readUrlRoleHints() {
@@ -1252,7 +1185,8 @@
     function resolveStudentRedirectForCurrentLesson() {
         try {
             const path = detectLessonPath().replace(/\/+$/, '');
-            const cls = hubState.urlClassId || hubState.classId || '';
+            // Ưu tiên lớp trên URL, rồi lớp đang chọn ở màn Setup (tránh rơi về mặc định 4_1 khi mở index.html trực tiếp)
+            const cls = hubState.urlClassId || getSetupClassId() || '';
             if (window.LessonCatalog && path) {
                 const found = window.LessonCatalog.findByPath(path) || window.LessonCatalog.findByKey(hubState.lessonKey);
                 if (found && found.hasStudentPage) {
@@ -1272,9 +1206,8 @@
     }
 
     function mountStudentPcGuardIfNeeded() {
-        // Đảo ngược chốt chặn (Zero-PC-Number V3.1):
-        // MỌI máy chưa mở khóa Giáo viên (kể cả máy HS vừa ghost/cài lại Win có localStorage trắng tinh)
-        // khi mở trực tiếp index.html đều thấy nút xanh đẩy về trang Học sinh + ô nhập PIN cho Giáo viên!
+        // Màn chọn 1 chạm (KHÔNG PIN): máy chưa được ghi nhớ là máy Giáo viên khi mở index.html sẽ thấy
+        // nút xanh đưa Học sinh về đúng trang làm bài + nút “Tôi là Giáo viên” để vào thẳng trang trình chiếu.
         if (hubState.role === 'team' || isTeacherUnlocked()) return false;
         if (/hoc-sinh\.html/i.test(window.location.pathname || '')) return false;
 
@@ -1284,7 +1217,6 @@
         guard.id = 'th-student-pc-guard';
         guard.className = 'th-student-guard-overlay';
         const studentUrl = resolveStudentRedirectForCurrentLesson();
-        const expectedPin = String((window.TEAM_HUB_CONFIG && window.TEAM_HUB_CONFIG.TEACHER_PIN) || DEFAULT_CONFIG.TEACHER_PIN);
         guard.innerHTML = `
             <div style="background:#ffffff;border:4px solid #38bdf8;border-radius:26px;padding:26px 24px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
                 <div style="font-size:2.4rem;">🎓</div>
@@ -1295,53 +1227,23 @@
                 <a href="${esc(studentUrl)}" style="display:block;width:100%;padding:15px 18px;border-radius:15px;background:linear-gradient(135deg,#16a34a,#15803d);color:#ffffff;font-weight:900;font-size:1.14rem;text-decoration:none;box-shadow:0 5px 0 #14532d;margin-bottom:16px;">
                     🚀 VÀO TRANG LÀM BÀI CỦA HỌC SINH
                 </a>
-                <div style="border-top:2px dashed #cbd5e1;padding-top:14px;text-align:left;">
-                    <div style="font-size:0.84rem;font-weight:900;color:#1e3a8a;margin-bottom:8px;text-align:center;">
-                        🔒 Dành cho Giáo viên mở khóa Laptop / TV giảng dạy:
-                    </div>
-                    <div style="display:flex;gap:8px;align-items:center;">
-                        <input id="th-guard-pin-inp" class="th-input" type="password" inputmode="numeric" autocomplete="off" placeholder="Nhập PIN GV..." style="flex:1;font-size:1.05rem;text-align:center;letter-spacing:3px;">
-                        <button type="button" id="th-guard-pin-go" class="th-btn-sm primary" style="padding:10px 16px;font-size:0.9rem;white-space:nowrap;">🔓 Mở khóa</button>
-                    </div>
+                <div style="border-top:2px dashed #cbd5e1;padding-top:14px;">
+                    <button type="button" id="th-guard-teacher-go" class="th-btn-sm primary" style="width:100%;padding:12px 16px;font-size:1rem;">👩‍🏫 Tôi là Giáo viên – vào trang trình chiếu</button>
                     <label style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:9px;font-size:0.8rem;font-weight:800;color:#475569;cursor:pointer;">
                         <input type="checkbox" id="th-guard-remember" checked style="width:15px;height:15px;cursor:pointer;">
                         <span>Ghi nhớ Laptop/TV Giáo viên (lần sau vào thẳng)</span>
                     </label>
-                    <div id="th-guard-pin-err" style="font-size:0.82rem;font-weight:800;color:#dc2626;min-height:16px;text-align:center;margin-top:5px;"></div>
                 </div>
             </div>
         `;
         document.body.appendChild(guard);
 
-        const pinInp = document.getElementById('th-guard-pin-inp');
-        const pinGo = document.getElementById('th-guard-pin-go');
-        const pinErr = document.getElementById('th-guard-pin-err');
         const rememberChk = document.getElementById('th-guard-remember');
-
-        const tryUnlock = () => {
-            const val = String(pinInp.value || '').trim();
-            if (val === expectedPin) {
-                try {
-                    sessionStorage.setItem(SS_TEACHER_UNLOCKED_KEY, '1');
-                    if (rememberChk && rememberChk.checked) {
-                        localStorage.setItem(LS_TRUSTED_TEACHER_KEY, '1');
-                    }
-                } catch (_) {}
-                guard.remove();
-                if (hubState.wantLabModeFromUrl) hubState.role = 'teacher';
-                syncSetupRoleUi();
-                notify('🔓 Đã mở khóa chế độ Giáo viên!', 'ok');
-            } else {
-                pinErr.textContent = '❌ Sai mã PIN Giáo viên!';
-                pinInp.select();
-                pinInp.focus();
-                if (window.SFX && window.SFX.wrong) window.SFX.wrong();
-            }
-        };
-
-        pinGo.addEventListener('click', tryUnlock);
-        pinInp.addEventListener('keydown', e => {
-            if (e.key === 'Enter') { e.preventDefault(); tryUnlock(); }
+        document.getElementById('th-guard-teacher-go').addEventListener('click', () => {
+            markTeacherDevice(!!(rememberChk && rememberChk.checked));
+            guard.remove();
+            if (hubState.wantLabModeFromUrl) hubState.role = 'teacher';
+            syncSetupRoleUi();
         });
         return true;
     }
@@ -1484,7 +1386,7 @@
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;flex-wrap:wrap;">
                 <a id="th-preview-student-link" href="${esc(opts.hasStudentPage ? 'hoc-sinh.html' : '?role=team')}" target="_blank" style="color:#2563eb;font-size:0.76rem;font-weight:800;text-decoration:none;">👁️ Xem thử giao diện Học sinh</a>
-                <button type="button" id="th-setup-clear-data" style="background:transparent;border:0;color:#94a3b8;font-size:0.74rem;font-weight:700;cursor:pointer;padding:2px 4px;" title="Dành cho Giáo viên (cần mật khẩu): Xóa dữ liệu đã lưu trên trình duyệt máy này">🔒 Dọn dữ liệu máy</button>
+                <button type="button" id="th-setup-clear-data" style="background:transparent;border:0;color:#94a3b8;font-size:0.74rem;font-weight:700;cursor:pointer;padding:2px 4px;" title="Dành cho Giáo viên: Xóa dữ liệu đã lưu trên trình duyệt máy này">🧹 Dọn dữ liệu máy</button>
             </div>
         `;
 
