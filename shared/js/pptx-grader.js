@@ -243,9 +243,18 @@
     function buildPptxParagraphXml(text, opts = {}) {
         const fontSize = Math.round((opts.fontSizePt || 24) * 100);
         const bold = opts.bold ? ' b="1"' : '';
+        const italic = opts.italic ? ' i="1"' : '';
+        const underline = opts.underline ? ' u="sng"' : '';
         const color = (opts.color || '1E293B').replace(/^#/, '').toUpperCase();
+        const fontName = opts.fontName || 'Arial';
         const align = opts.align || 'l';
-        return `<a:p><a:pPr algn="${align}"/><a:r><a:rPr lang="vi-VN" sz="${fontSize}"${bold} dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>${xmlEsc(text)}</a:t></a:r><a:endParaRPr lang="vi-VN" sz="${fontSize}"/></a:p>`;
+        let pPrXml = `<a:pPr algn="${align}"/>`;
+        if (opts.bullet === true) {
+            pPrXml = `<a:pPr algn="${align}" marL="342900" indent="-228600"><a:buChar char="•"/></a:pPr>`;
+        } else if (opts.bullet === false) {
+            pPrXml = `<a:pPr algn="${align}"><a:buNone/></a:pPr>`;
+        }
+        return `<a:p>${pPrXml}<a:r><a:rPr lang="vi-VN" sz="${fontSize}"${bold}${italic}${underline} dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="${xmlEsc(fontName)}"/><a:cs typeface="${xmlEsc(fontName)}"/></a:rPr><a:t>${xmlEsc(text)}</a:t></a:r><a:endParaRPr lang="vi-VN" sz="${fontSize}"/></a:p>`;
     }
 
     function buildPptxTextShapeXml({ id, name, x, y, cx, cy, paragraphsXml }) {
@@ -396,12 +405,17 @@ ${slideRelsEntries}
             let shapeId = 2;
 
             const titleText = sl.slideTitle || sl.title || `Trang ${slideNo}`;
-            const titleP = buildPptxParagraphXml(titleText, {
+            const titleStyle = Object.assign({
                 fontSizePt: isCover ? 38 : 30,
                 bold: true,
+                italic: false,
+                underline: false,
                 color: '14213D',
-                align: isCover ? 'ctr' : 'l'
-            });
+                fontName: 'Arial',
+                align: isCover ? 'ctr' : 'l',
+                bullet: false
+            }, sl.titleStyle || {});
+            const titleP = buildPptxParagraphXml(titleText, titleStyle);
             shapesXml.push(buildPptxTextShapeXml({
                 id: shapeId++,
                 name: 'TitleBox',
@@ -415,7 +429,22 @@ ${slideRelsEntries}
             const bodyLines = Array.isArray(sl.pptxLines)
                 ? sl.pptxLines
                 : (Array.isArray(sl.lines) ? sl.lines : (sl.body ? [sl.body] : []));
-            const cleanLines = bodyLines.map(l => String(l || '').trim()).filter(Boolean);
+            const cleanLines = bodyLines
+                .map(l => (typeof l === 'object' && l !== null)
+                    ? Object.assign({}, l, { text: String(l.text || '').trim() })
+                    : { text: String(l || '').trim() })
+                .filter(l => l.text);
+
+            const defaultBodyStyle = Object.assign({
+                fontSizePt: isCover ? 24 : 22,
+                bold: false,
+                italic: false,
+                underline: false,
+                color: '334155',
+                fontName: 'Arial',
+                align: isCover ? 'ctr' : 'l',
+                bullet: false
+            }, sl.bodyStyle || {});
 
             if (hasImage) {
                 if (!addedMedia) {
@@ -432,12 +461,12 @@ ${slideRelsEntries}
                     cy: 4128000
                 }));
                 if (cleanLines.length > 0) {
-                    const capPs = cleanLines.map(line => buildPptxParagraphXml(line, {
+                    const capPs = cleanLines.map(lineObj => buildPptxParagraphXml(lineObj.text, Object.assign({
                         fontSizePt: 20,
                         bold: false,
                         color: '334155',
                         align: 'ctr'
-                    })).join('');
+                    }, lineObj))).join('');
                     shapesXml.push(buildPptxTextShapeXml({
                         id: shapeId++,
                         name: 'CaptionBox',
@@ -449,12 +478,10 @@ ${slideRelsEntries}
                     }));
                 }
             } else if (cleanLines.length > 0) {
-                const bodyPs = cleanLines.map(line => buildPptxParagraphXml(line, {
-                    fontSizePt: isCover ? 24 : 22,
-                    bold: false,
-                    color: '334155',
-                    align: isCover ? 'ctr' : 'l'
-                })).join('');
+                const bodyPs = cleanLines.map(lineObj => buildPptxParagraphXml(
+                    lineObj.text,
+                    Object.assign({}, defaultBodyStyle, lineObj)
+                )).join('');
                 shapesXml.push(buildPptxTextShapeXml({
                     id: shapeId++,
                     name: 'BodyBox',
@@ -592,8 +619,9 @@ ${slideRelsEntries}
                     });
             }
 
-            // 2. Theme colors
+            // 2. Theme colors & fonts
             const themeColors = {};
+            const themeFonts = { major: 'Calibri', minor: 'Calibri' };
             const themeFile = zipReader.getFileNames().find(f => /^ppt\/theme\/theme\d+\.xml$/i.test(f));
             if (themeFile) {
                 const themeText = await zipReader.extractFileText(themeFile);
@@ -609,6 +637,12 @@ ${slideRelsEntries}
                             if (val) themeColors[slot.localName] = val;
                         }
                     }
+                    const majFont = getDescendantsByLocalName(themeDoc, 'majorFont')[0];
+                    const minFont = getDescendantsByLocalName(themeDoc, 'minorFont')[0];
+                    const majLat = majFont && getFirstChildByLocalName(majFont, 'latin');
+                    const minLat = minFont && getFirstChildByLocalName(minFont, 'latin');
+                    if (majLat && majLat.getAttribute('typeface')) themeFonts.major = majLat.getAttribute('typeface');
+                    if (minLat && minLat.getAttribute('typeface')) themeFonts.minor = minLat.getAttribute('typeface');
                 }
             }
 
@@ -621,7 +655,7 @@ ${slideRelsEntries}
                 const rawXml = await zipReader.extractFileText(slidePaths[i]);
                 if (!rawXml) continue;
                 const xmlDoc = parser.parseFromString(rawXml, 'application/xml');
-                slides.push(PptxDocument.parseSlide(xmlDoc, rawXml, slideSize, themeColors, i));
+                slides.push(PptxDocument.parseSlide(xmlDoc, rawXml, slideSize, themeColors, i, themeFonts));
             }
 
             return new PptxDocument({ slides, slideSize, themeColors, mediaFiles });
@@ -645,7 +679,40 @@ ${slideRelsEntries}
             return { hex: null, theme: null, group: 'CUSTOM' };
         }
 
-        static parseSlide(xmlDoc, rawXml, slideSize, themeColors, slideIndex) {
+        static resolveFontTypeface(rawFace, themeFonts) {
+            const face = String(rawFace || '').trim();
+            if (!face) return '';
+            if (face === '+mj-lt' || face === '+mj-cs') return (themeFonts && themeFonts.major) || 'Calibri';
+            if (face === '+mn-lt' || face === '+mn-cs') return (themeFonts && themeFonts.minor) || 'Calibri';
+            return face;
+        }
+
+        static extractRunProps(rPr, themeColors, themeFonts) {
+            if (!rPr) return {};
+            const out = {};
+            const szAttr = rPr.getAttribute('sz');
+            if (szAttr !== null && szAttr !== '') {
+                const szNum = parseInt(szAttr, 10);
+                if (!Number.isNaN(szNum) && szNum > 0) out.fontSizePt = szNum / 100;
+            }
+            const bAttr = rPr.getAttribute('b');
+            if (bAttr !== null) out.bold = (bAttr === '1' || bAttr === 'true');
+            const iAttr = rPr.getAttribute('i');
+            if (iAttr !== null) out.italic = (iAttr === '1' || iAttr === 'true');
+            const uAttr = rPr.getAttribute('u');
+            if (uAttr !== null) out.underline = (uAttr !== '' && uAttr !== 'none');
+
+            const fill = PptxDocument.extractFillColor(rPr, themeColors);
+            if (fill) out.color = fill;
+
+            const lat = getFirstChildByLocalName(rPr, 'latin') || getFirstChildByLocalName(rPr, 'cs');
+            if (lat && lat.getAttribute('typeface')) {
+                out.fontName = PptxDocument.resolveFontTypeface(lat.getAttribute('typeface'), themeFonts);
+            }
+            return out;
+        }
+
+        static parseSlide(xmlDoc, rawXml, slideSize, themeColors, slideIndex, themeFonts = {}) {
             const cSld = getDescendantsByLocalName(xmlDoc, 'cSld')[0];
             const spTree = cSld ? getFirstChildByLocalName(cSld, 'spTree') : null;
 
@@ -680,8 +747,17 @@ ${slideRelsEntries}
             spList.forEach((sp, spIdx) => {
                 const nvSpPr = getFirstChildByLocalName(sp, 'nvSpPr');
                 const cNvPr = nvSpPr ? getFirstChildByLocalName(nvSpPr, 'cNvPr') : null;
+                const nvPr = nvSpPr ? getFirstChildByLocalName(nvSpPr, 'nvPr') : null;
+                const phEl = nvPr ? getFirstChildByLocalName(nvPr, 'ph') : null;
+                const phType = phEl ? (phEl.getAttribute('type') || 'body') : '';
                 const name = cNvPr ? (cNvPr.getAttribute('name') || '') : '';
+                const isTitlePlaceholder = /title/i.test(phType) || /^title/i.test(name);
+                const isBodyPlaceholder = Boolean(phEl && !isTitlePlaceholder && !/^(sldNum|dt|ftr|hdr)$/i.test(phType));
+
                 const txBody = getFirstChildByLocalName(sp, 'txBody');
+                const lstStyle = txBody ? getFirstChildByLocalName(txBody, 'lstStyle') : null;
+                const lvl1 = lstStyle ? getFirstChildByLocalName(lstStyle, 'lvl1pPr') : null;
+                const lstDefProps = PptxDocument.extractRunProps(lvl1 ? getFirstChildByLocalName(lvl1, 'defRPr') : null, themeColors, themeFonts);
                 const pEls = txBody ? getChildrenByLocalName(txBody, 'p') : [];
                 const shapeParagraphs = [];
 
@@ -690,12 +766,98 @@ ${slideRelsEntries}
                     const paraText = tAll.map(t => t.textContent || '').join('').trim();
                     if (!paraText) return;
 
+                    const pPr = getFirstChildByLocalName(pEl, 'pPr');
+                    const hasBuNone = !!(pPr && getFirstChildByLocalName(pPr, 'buNone'));
+                    const hasExplicitBullet = !!(pPr && (
+                        getFirstChildByLocalName(pPr, 'buChar') ||
+                        getFirstChildByLocalName(pPr, 'buAutoNum') ||
+                        getFirstChildByLocalName(pPr, 'buBlip')
+                    ));
+                    const hasBullet = !hasBuNone && (hasExplicitBullet || isBodyPlaceholder);
+
+                    const pDefProps = PptxDocument.extractRunProps(pPr ? getFirstChildByLocalName(pPr, 'defRPr') : null, themeColors, themeFonts);
+                    const endProps = PptxDocument.extractRunProps(getFirstChildByLocalName(pEl, 'endParaRPr'), themeColors, themeFonts);
+                    const baseProps = Object.assign({
+                        fontSizePt: isTitlePlaceholder ? 44 : 18,
+                        bold: false,
+                        italic: false,
+                        underline: false,
+                        color: { hex: null, theme: null, group: 'BLACK' },
+                        fontName: (themeFonts && themeFonts.minor) || 'Arial'
+                    }, lstDefProps, endProps, pDefProps);
+
+                    const rEls = getChildrenByLocalName(pEl, 'r');
+                    const runs = [];
+                    let totalWeight = 0;
+                    let boldWeight = 0;
+                    let italicWeight = 0;
+                    let underlineWeight = 0;
+                    let maxFontSizePt = 0;
+                    let minFontSizePt = Infinity;
+                    const sizeWeights = new Map();
+                    const colorWeights = new Map();
+                    const colorGroupSet = new Set();
+                    const fontNameSet = new Set();
+
+                    rEls.forEach(rEl => {
+                        const rText = getDescendantsByLocalName(rEl, 't').map(t => t.textContent || '').join('');
+                        const trimmed = rText.trim();
+                        const rProps = Object.assign({}, baseProps, PptxDocument.extractRunProps(getFirstChildByLocalName(rEl, 'rPr'), themeColors, themeFonts));
+                        runs.push({ text: rText, ...rProps });
+                        if (!trimmed) return;
+
+                        const w = trimmed.length;
+                        totalWeight += w;
+                        if (rProps.bold) boldWeight += w;
+                        if (rProps.italic) italicWeight += w;
+                        if (rProps.underline) underlineWeight += w;
+
+                        const sz = Number(rProps.fontSizePt) || baseProps.fontSizePt;
+                        if (sz > maxFontSizePt) maxFontSizePt = sz;
+                        if (sz < minFontSizePt) minFontSizePt = sz;
+                        sizeWeights.set(sz, (sizeWeights.get(sz) || 0) + w);
+
+                        const cGrp = (rProps.color && rProps.color.group) || 'BLACK';
+                        colorGroupSet.add(cGrp);
+                        colorWeights.set(cGrp, (colorWeights.get(cGrp) || 0) + w);
+
+                        if (rProps.fontName) fontNameSet.add(rProps.fontName.toLowerCase());
+                    });
+
+                    let dominantSize = baseProps.fontSizePt;
+                    let bestSzW = -1;
+                    sizeWeights.forEach((w, sz) => { if (w > bestSzW) { bestSzW = w; dominantSize = sz; } });
+
+                    let dominantColor = 'BLACK';
+                    let bestClrW = -1;
+                    colorWeights.forEach((w, grp) => { if (w > bestClrW) { bestClrW = w; dominantColor = grp; } });
+
+                    const safeWeight = totalWeight || 1;
+                    const colorGroups = Array.from(colorGroupSet);
                     const pInfo = {
                         shapeIndex: spIdx,
                         shapeName: name,
+                        phType,
+                        isTitlePlaceholder,
+                        isBodyPlaceholder,
                         paraIndex: pIdx,
                         text: paraText,
-                        normText: normalizeText(paraText)
+                        normText: normalizeText(paraText),
+                        runs,
+                        fontSizePt: dominantSize,
+                        maxFontSizePt: maxFontSizePt || dominantSize,
+                        minFontSizePt: minFontSizePt === Infinity ? dominantSize : minFontSizePt,
+                        bold: (boldWeight / safeWeight) >= 0.6,
+                        italic: (italicWeight / safeWeight) >= 0.6,
+                        underline: (underlineWeight / safeWeight) >= 0.6,
+                        anyBold: boldWeight > 0,
+                        anyItalic: italicWeight > 0,
+                        anyUnderline: underlineWeight > 0,
+                        colorGroup: dominantColor,
+                        colorGroups,
+                        hasNonBlackColor: colorGroups.some(g => g !== 'BLACK' && g !== 'WHITE'),
+                        fontNames: Array.from(fontNameSet),
+                        hasBullet
                     };
                     shapeParagraphs.push(pInfo);
                     paragraphs.push(pInfo);
@@ -705,6 +867,9 @@ ${slideRelsEntries}
                     shapes.push({
                         index: spIdx,
                         name,
+                        phType,
+                        isTitlePlaceholder,
+                        isBodyPlaceholder,
                         fullText: shapeParagraphs.map(p => p.text).join('\n'),
                         paragraphs: shapeParagraphs
                     });
@@ -764,17 +929,47 @@ ${slideRelsEntries}
             return await PptxDocument.fromZipReader(reader);
         }
 
+        static pickTargetParagraphs(slide, rule) {
+            if (!slide || !Array.isArray(slide.paragraphs)) return [];
+            const target = rule.target || 'all';
+            if (target === 'match') {
+                const kws = (Array.isArray(rule.matchKeywords) ? rule.matchKeywords : []).map(normalizeText).filter(Boolean);
+                if (!kws.length) return slide.paragraphs;
+                return slide.paragraphs.filter(p => kws.some(kw => p.normText.includes(kw)));
+            }
+            if (target === 'title') {
+                const titles = slide.paragraphs.filter(p => p.isTitlePlaceholder);
+                if (titles.length > 0) return titles;
+                return slide.paragraphs.length > 0 ? [slide.paragraphs[0]] : [];
+            }
+            if (target === 'body') {
+                const bodies = slide.paragraphs.filter(p => !p.isTitlePlaceholder);
+                if (bodies.length > 0) return bodies;
+                return slide.paragraphs.length > 1 ? slide.paragraphs.slice(1) : [];
+            }
+            return slide.paragraphs;
+        }
+
+        static formatColorLabels(groups) {
+            const MAP = { RED: 'Đỏ', ORANGE: 'Cam', BLUE: 'Xanh dương', GREEN: 'Xanh lá', PURPLE: 'Tím', BLACK: 'Đen' };
+            return (groups || []).map(g => MAP[g] || g).join(' / ');
+        }
+
         static evaluateRule(doc, rule, fileName = '') {
+            const base = { id: rule.id || '', name: rule.name || '' };
+
             if (rule.type === 'slide_count') {
                 const minSlides = rule.minSlides || 1;
                 const actual = doc.slideCount;
                 if (actual >= minSlides) {
                     return {
+                        ...base,
                         passed: true,
                         message: `${rule.name}: Đã tạo ${actual} trang chiếu (yêu cầu ≥ ${minSlides} trang).`
                     };
                 }
                 return {
+                    ...base,
                     passed: false,
                     message: `${rule.name}: Hiện mới có ${actual} trang chiếu, cần tạo thêm bằng nút New Slide (yêu cầu ≥ ${minSlides} trang).`
                 };
@@ -786,36 +981,170 @@ ${slideRelsEntries}
                 const slide = doc.slides[idx];
                 if (!slide) {
                     return {
+                        ...base,
                         passed: false,
                         message: `${rule.name}: Chưa thấy Trang ${pageNo} trong tệp PowerPoint!`
                     };
                 }
+                const targetParas = rule.target ? PptxGraderEngine.pickTargetParagraphs(slide, rule) : slide.paragraphs;
+                const cleanText = targetParas.map(p => p.text).join('\n').trim();
+                const normAll = normalizeText(cleanText);
                 const errs = [];
-                const cleanText = (slide.allText || '').trim();
                 const minChars = rule.minChars || 4;
                 if (cleanText.length < minChars) {
                     errs.push(`Trang ${pageNo} chưa có đủ nội dung chữ`);
                 }
-                if (rule.minLines && slide.nonEmptyLineCount < rule.minLines) {
-                    errs.push(`Trang ${pageNo} mới có ${slide.nonEmptyLineCount} dòng (cần ≥ ${rule.minLines} dòng)`);
+                if (rule.minLines && targetParas.length < rule.minLines) {
+                    errs.push(`Trang ${pageNo} mới có ${targetParas.length} dòng (cần ≥ ${rule.minLines} dòng)`);
                 }
-                if (rule.requireVietnamese && cleanText.length >= minChars && !slide.hasVietnamese) {
+                if (rule.requireVietnamese && cleanText.length >= minChars && !VIETNAMESE_DIACRITIC_RE.test(cleanText)) {
                     errs.push(`Trang ${pageNo} chưa có dấu tiếng Việt (nhớ bật Unikey chữ V)`);
                 }
                 if (rule.requireUpperAndLower && cleanText.length >= minChars) {
-                    if (!slide.hasUppercase) errs.push(`Trang ${pageNo} chưa có chữ hoa (nhấn giữ Shift)`);
-                    if (!slide.hasLowercase) errs.push(`Trang ${pageNo} đang viết toàn chữ hoa, cần có cả chữ thường`);
+                    if (!UPPERCASE_RE.test(cleanText)) errs.push(`Trang ${pageNo} chưa có chữ hoa (nhấn giữ Shift)`);
+                    if (!LOWERCASE_RE.test(cleanText)) errs.push(`Trang ${pageNo} đang viết toàn chữ hoa, cần có cả chữ thường`);
+                }
+                if (Array.isArray(rule.disallowSubstrings) && rule.disallowSubstrings.length > 0) {
+                    const stillHasTemplate = rule.disallowSubstrings.some(sub => normAll.includes(normalizeText(sub)));
+                    if (stillHasTemplate) {
+                        errs.push(`Em hãy thay dòng chữ gợi ý mẫu bằng Họ tên và Tên trường thật của em nhé`);
+                    }
                 }
                 if (errs.length === 0) {
                     const preview = cleanText.replace(/\s+/g, ' ').slice(0, 48);
                     return {
+                        ...base,
                         passed: true,
                         message: `${rule.name}: Đạt chuẩn! (Trang ${pageNo}: "${preview}${cleanText.length > 48 ? '...' : ''}")`
                     };
                 }
                 return {
+                    ...base,
                     passed: false,
                     message: `${rule.name}: ${errs.join('; ')}.`
+                };
+            }
+
+            if (rule.type === 'slide_para_format') {
+                const idx = Number(rule.slideIndex) || 0;
+                const pageNo = idx + 1;
+                const slide = doc.slides[idx];
+                if (!slide) {
+                    return {
+                        ...base,
+                        passed: false,
+                        message: `${rule.name}: Chưa thấy Trang ${pageNo} trong tệp PowerPoint!`
+                    };
+                }
+                const paras = PptxGraderEngine.pickTargetParagraphs(slide, rule);
+                if (paras.length === 0) {
+                    return {
+                        ...base,
+                        passed: false,
+                        message: `${rule.name}: Không tìm thấy dòng chữ cần định dạng ở Trang ${pageNo}.`
+                    };
+                }
+
+                const checkOnePara = (p) => {
+                    const errs = [];
+                    const effSize = Math.max(Number(p.fontSizePt) || 0, Number(p.maxFontSizePt) || 0);
+                    if (rule.minSizePt && effSize < rule.minSizePt) {
+                        errs.push(`cỡ chữ mới là ${Math.round(effSize)} (cần ≥ ${rule.minSizePt})`);
+                    }
+                    if (rule.maxSizePt && effSize > rule.maxSizePt) {
+                        errs.push(`cỡ chữ đang là ${Math.round(effSize)} (cần ≤ ${rule.maxSizePt})`);
+                    }
+                    if (rule.requireBold === true && !p.bold) {
+                        errs.push('chưa bật In đậm (B)');
+                    }
+                    if (rule.requireItalic === true && !p.italic) {
+                        errs.push('chưa bật In nghiêng (I)');
+                    }
+                    if (rule.requireUnderline === true && !p.underline) {
+                        errs.push('chưa bật Gạch chân (U)');
+                    }
+                    if (Array.isArray(rule.allowedColorGroups) && rule.allowedColorGroups.length > 0) {
+                        const okColor = p.colorGroups.some(g => rule.allowedColorGroups.includes(g));
+                        if (!okColor) {
+                            errs.push(`chưa đổi sang màu ${PptxGraderEngine.formatColorLabels(rule.allowedColorGroups)}`);
+                        }
+                    } else if (rule.requireNonBlackColor && !p.hasNonBlackColor) {
+                        errs.push('chưa đổi màu chữ nổi bật (đang là màu đen)');
+                    }
+                    if (rule.requireBullet === true && !p.hasBullet) {
+                        errs.push('chưa bật Gạch đầu dòng (Bullets)');
+                    }
+                    if (Array.isArray(rule.allowedFonts) && rule.allowedFonts.length > 0) {
+                        const allowedLow = rule.allowedFonts.map(f => String(f).toLowerCase());
+                        const okFont = p.fontNames.some(fn => allowedLow.includes(fn));
+                        if (!okFont) errs.push(`chưa đổi phông chữ (${rule.allowedFonts.join(' / ')})`);
+                    }
+                    if (rule.requireFontChangedFrom) {
+                        const origLow = String(rule.requireFontChangedFrom).toLowerCase();
+                        if (!p.fontNames.some(fn => fn && fn !== origLow)) {
+                            errs.push(`chưa đổi phông chữ khác ${rule.requireFontChangedFrom}`);
+                        }
+                    }
+                    return errs;
+                };
+
+                const evaluated = paras.map(p => ({ p, errs: checkOnePara(p) }));
+                const passedParas = evaluated.filter(x => x.errs.length === 0);
+                const minMatched = Number(rule.minMatchedParas) || 1;
+                if (passedParas.length >= minMatched) {
+                    return {
+                        ...base,
+                        passed: true,
+                        message: `${rule.name}: Đạt chuẩn (${passedParas.length}/${paras.length} dòng ở Trang ${pageNo})!`
+                    };
+                }
+                const firstFail = evaluated.find(x => x.errs.length > 0);
+                const extraNeed = minMatched > 1 ? ` (mới đạt ${passedParas.length}/${minMatched} dòng)` : '';
+                return {
+                    ...base,
+                    passed: false,
+                    message: `${rule.name}: Trang ${pageNo} ${firstFail ? firstFail.errs.join(', ') : 'chưa đạt định dạng'}${extraNeed}.`
+                };
+            }
+
+            if (rule.type === 'slide_style_variety') {
+                const idx = Number(rule.slideIndex) || 0;
+                const pageNo = idx + 1;
+                const slide = doc.slides[idx];
+                if (!slide) {
+                    return {
+                        ...base,
+                        passed: false,
+                        message: `${rule.name}: Chưa thấy Trang ${pageNo} trong tệp PowerPoint!`
+                    };
+                }
+                const paras = rule.target ? PptxGraderEngine.pickTargetParagraphs(slide, rule) : slide.paragraphs;
+                const errs = [];
+                if (rule.minLargeSizePt) {
+                    const maxSz = paras.reduce((m, p) => Math.max(m, Number(p.maxFontSizePt) || Number(p.fontSizePt) || 0), 0);
+                    if (maxSz < rule.minLargeSizePt) {
+                        errs.push(`chưa chỉnh cỡ chữ lớn (cao nhất mới là ${Math.round(maxSz)}, cần ≥ ${rule.minLargeSizePt})`);
+                    }
+                }
+                if (rule.requireAnyBoldOrItalic) {
+                    const hasBI = paras.some(p => p.anyBold || p.anyItalic);
+                    if (!hasBI) errs.push('chưa dùng kiểu chữ In đậm (B) hoặc In nghiêng (I)');
+                }
+                if (rule.requireColoredText) {
+                    const hasClr = paras.some(p => p.hasNonBlackColor);
+                    if (!hasClr) errs.push('chưa đổi màu chữ nổi bật (đang là màu đen)');
+                }
+                if (errs.length === 0) {
+                    return {
+                        ...base,
+                        passed: true,
+                        message: `${rule.name}: Định dạng Trang ${pageNo} rất nổi bật và hài hòa!`
+                    };
+                }
+                return {
+                    ...base,
+                    passed: false,
+                    message: `${rule.name}: Trang ${pageNo} ${errs.join('; ')}.`
                 };
             }
 
@@ -825,6 +1154,7 @@ ${slideRelsEntries}
                 const slide = doc.slides[idx];
                 if (!slide) {
                     return {
+                        ...base,
                         passed: false,
                         message: `${rule.name}: Chưa thấy Trang ${pageNo} trong tệp PowerPoint!`
                     };
@@ -832,11 +1162,13 @@ ${slideRelsEntries}
                 const minImages = rule.minImages || 1;
                 if (slide.pictures.length >= minImages) {
                     return {
+                        ...base,
                         passed: true,
                         message: `${rule.name}: Đã chèn ${slide.pictures.length} hình ảnh minh họa vào Trang ${pageNo}!`
                     };
                 }
                 return {
+                    ...base,
                     passed: false,
                     message: `${rule.name}: Chưa thấy hình ảnh trên Trang ${pageNo} (Vào thẻ Insert → Pictures để chèn ảnh).`
                 };
@@ -846,10 +1178,11 @@ ${slideRelsEntries}
                 const rawName = String(fileName || '').replace(/\.pptx$/i, '').trim();
                 const normName = normalizeText(rawName).replace(/[_-]+/g, ' ');
                 if (!rawName) {
-                    return { passed: false, message: `${rule.name}: Không đọc được tên tệp.` };
+                    return { ...base, passed: false, message: `${rule.name}: Không đọc được tên tệp.` };
                 }
                 if (rule.disallowDefault && /^(presentation\d*|slide\d*|untitled\d*|new microsoft powerpoint.*)$/i.test(rawName)) {
                     return {
+                        ...base,
                         passed: false,
                         message: `${rule.name}: Tên tệp đang là mặc định "${fileName}"! Cần đổi tên gợi nhớ (VD: Canh dep que huong.pptx).`
                     };
@@ -859,18 +1192,20 @@ ${slideRelsEntries}
                     const matched = keywords.some(kw => normName.includes(normalizeText(kw)));
                     if (!matched) {
                         return {
+                            ...base,
                             passed: false,
                             message: `${rule.name}: Tên tệp "${fileName}" chưa gợi nhớ chủ đề (gợi ý: Canh dep que huong.pptx hoặc Truong em.pptx).`
                         };
                     }
                 }
                 return {
+                    ...base,
                     passed: true,
                     message: `${rule.name}: Đặt tên tệp "${fileName}" rõ ràng, dễ tìm!`
                 };
             }
 
-            return { passed: true, message: `${rule.name}: Hợp lệ.` };
+            return { ...base, passed: true, message: `${rule.name}: Hợp lệ.` };
         }
 
         static async gradeFile(file, rules = []) {
@@ -924,6 +1259,7 @@ ${slideRelsEntries}
         downloadPptx,
         setupDropzone,
         gradeFile: (file, rules) => PptxGraderEngine.gradeFile(file, rules),
+        gradePptxFile: (file, rules) => PptxGraderEngine.gradeFile(file, rules),
         loadDocument: (input) => PptxGraderEngine.loadDocument(input)
     };
 })(typeof window !== 'undefined' ? window : globalThis);

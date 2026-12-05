@@ -64,7 +64,7 @@
         { key: 'K4_T11', code: '411', grade: 4, tiet: '11', path: 'khoi-4/tiet-11', title: 'Tiết 11: Bài 6 – Sử dụng phần mềm khi được phép', type: 'story', hasStudentPage: false },
         { key: 'K4_T12', code: '412', grade: 4, tiet: '12', path: 'khoi-4/tiet-12', title: 'Tiết 12: Bài 7 – Tạo bài trình chiếu (Tiết 1)', type: 'quiz', hasStudentPage: false },
         { key: 'K4_T13', code: '413', grade: 4, tiet: '13', path: 'khoi-4/tiet-13', title: 'Tiết 13: Bài 7 – Tạo bài trình chiếu PowerPoint & AI (Tiết 2)', type: 'pptx', hasStudentPage: true },
-        { key: 'K4_T14', code: '414', grade: 4, tiet: '14', path: 'khoi-4/tiet-14', title: 'Tiết 14: Bài 8 – Định dạng văn bản trên trang chiếu (Tiết 1)', type: 'pptx', hasStudentPage: false },
+        { key: 'K4_T14', code: '414', grade: 4, tiet: '14', path: 'khoi-4/tiet-14', title: 'Tiết 14: Bài 8 – Định dạng văn bản trên trang chiếu (Tiết 1)', type: 'pptx', hasStudentPage: true },
         { key: 'K4_T15', code: '415', grade: 4, tiet: '15', path: 'khoi-4/tiet-15', title: 'Tiết 15: Bài 8 – Định dạng văn bản trên trang chiếu (Tiết 2)', type: 'quiz', hasStudentPage: false },
 
         // ================= KHỐI 5 (12 TIẾT ĐÃ PHÁT HÀNH) =================
