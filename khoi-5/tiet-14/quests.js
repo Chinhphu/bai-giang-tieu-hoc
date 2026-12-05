@@ -96,7 +96,7 @@
       reward: 100,
       rules: ['m4_image', 'm4_source'],
       checklist: [
-        '🖼️ Tải ảnh dong-lua-bien-vang.jpg ở nút bên dưới → Insert → Pictures → chọn ảnh trong Downloads',
+        '🖼️ Tải ảnh dong-lua-bien-vang.jpg ở nút bên dưới → Insert → Pictures (→ This Device) → chọn ảnh trong Downloads',
         '✍️ Sau dòng “Lời: …” gõ thêm dòng cuối cùng: Nguồn ảnh: Kho ảnh minh họa lớp Tin học',
         '💾 Nhấn Ctrl + S lưu bài'
       ]
@@ -140,7 +140,7 @@
     {
       id: 'p4', code: 'Gói 4', icon: '🖼️', title: 'Minh họa & Nguồn ảnh', variant: 'colored', fileName: 'Goi4_Anh_Nguon.docx',
       rules: ['m4_image', 'm4_source'],
-      tasks: ['Insert → Pictures: chèn ảnh đồng lúa', 'Dòng cuối cùng gõ: Nguồn ảnh: Kho ảnh minh họa lớp Tin học']
+      tasks: ['Insert → Pictures (→ This Device): chèn ảnh đồng lúa', 'Dòng cuối cùng gõ: Nguồn ảnh: Kho ảnh minh họa lớp Tin học']
     },
     {
       id: 'p5', code: 'Gói 5', icon: '📰', title: 'Tổng hợp A: Dời tác giả + Ảnh', variant: 'colored_authors_top', fileName: 'Goi5_TongHopA.docx',

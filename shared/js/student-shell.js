@@ -980,7 +980,7 @@
     function renderDownloadGuideHtml() {
         return `
             <div class="ss-dl-guide">
-                💡 Mở tệp vừa tải → bấm nút vàng <b>[Enable Editing]</b> (nếu có).
+                💡 Tải xong: bấm mũi tên <b>⬇️ góc trên phải Chrome</b> để mở tệp → bấm nút vàng <b>[Enable Editing]</b> (nếu có).
             </div>
         `;
     }
