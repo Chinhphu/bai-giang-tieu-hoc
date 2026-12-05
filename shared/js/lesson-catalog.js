@@ -50,7 +50,7 @@
         { key: 'K3_T11', code: '311', grade: 3, tiet: '11', path: 'khoi-3/tiet-11', title: 'Tiết 11: Bài 5 – Đường đua tiếp sức 10 ngón (Tiết 2)', type: 'typing', hasStudentPage: false },
         { key: 'K3_T12', code: '312', grade: 3, tiet: '12', path: 'khoi-3/tiet-12', title: 'Tiết 12: Bài 5 – Sử dụng bàn phím: Tam hạng tranh hùng (Tiết 3)', type: 'typing', hasStudentPage: false },
         { key: 'K3_T13', code: '313', grade: 3, tiet: '13', path: 'khoi-3/tiet-13', title: 'Tiết 13: Bài 6 – Khám phá thông tin trên Internet (Tiết 1)', type: 'story', hasStudentPage: false },
-        { key: 'K3_T14', code: '314', grade: 3, tiet: '14', path: 'khoi-3/tiet-14', title: 'Tiết 14: Bài 6 – Khám phá thông tin trên Internet (Tiết 2)', type: 'story', hasStudentPage: false },
+        { key: 'K3_T14', code: '314', grade: 3, tiet: '14', path: 'khoi-3/tiet-14', title: 'Tiết 14: Bài 6 – Khám phá thông tin trên Internet (Tiết 2)', type: 'story', hasStudentPage: false, tvOnly: true },
 
         // ================= KHỐI 4 (13 TIẾT ĐÃ PHÁT HÀNH) =================
         { key: 'K4_T03', code: '403', grade: 4, tiet: '03', path: 'khoi-4/tiet-03', title: 'Tiết 03: Bài 2 – Gõ bàn phím đúng cách (Tiết 1)', type: 'typing', hasStudentPage: false },
@@ -156,7 +156,9 @@
         const isFileProto = typeof window.location !== 'undefined' && window.location.protocol === 'file:';
         const entry = isFileProto ? '/index.html' : '/';
         const q = new URLSearchParams();
-        if (opts.mode === 'lab') {
+        if (item.tvOnly) {
+            q.set('mode', 'tv');
+        } else if (opts.mode === 'lab') {
             q.set('mode', 'lab');
         } else if (opts.mode === 'tv') {
             q.set('mode', 'tv');
@@ -203,6 +205,12 @@
         findByKey,
         findByPath,
         findByCode,
+        isTvOnly: (lessonOrKey) => {
+            const item = typeof lessonOrKey === 'string'
+                ? (findByKey(lessonOrKey) || findByPath(lessonOrKey))
+                : lessonOrKey;
+            return Boolean(item && item.tvOnly);
+        },
         parseCodeInput,
         getTypeMeta: (type) => TYPE_LABELS[type] || TYPE_LABELS.quiz,
         buildTeacherUrl,

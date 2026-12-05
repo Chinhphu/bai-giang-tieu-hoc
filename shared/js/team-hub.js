@@ -1295,6 +1295,20 @@
         if (opts.storagePrefix) hubState.storagePrefix = opts.storagePrefix;
         if (opts.classSelectId) hubState.classSelectId = opts.classSelectId;
 
+        // Ngoại lệ tiết thuần lý thuyết (tvOnly): chỉ dạy 1 Laptop + 1 TV, KHÔNG có Phòng máy / cổng /vao/ / Live.
+        const tvOnlyCat = window.LessonCatalog && window.LessonCatalog.findByKey
+            ? window.LessonCatalog.findByKey(hubState.lessonKey)
+            : null;
+        hubState.tvOnly = !!opts.tvOnly || !!(tvOnlyCat && tvOnlyCat.tvOnly);
+        if (hubState.tvOnly) {
+            hubState.role = 'legacy';
+            hubState.wantLabModeFromUrl = false;
+            hubState.cameFromStudentPortal = false;
+            mountTvOnlySetupNote();
+            hubState.setupMounted = true;
+            return;
+        }
+
         mountStudentPcGuardIfNeeded();
 
         // Nếu bài đã có hoc-sinh.html riêng mà URL lại mở index.html?role=team -> chuyển thẳng sang hoc-sinh.html!
@@ -1454,9 +1468,35 @@
         hubState.setupMounted = true;
     }
 
+    function mountTvOnlySetupNote() {
+        const setupCard = document.querySelector('#setup-screen .setup-card, #setup-screen .setup-box');
+        if (!setupCard || document.getElementById('th-setup-box')) return;
+        injectStyles();
+        const startBtn = setupCard.querySelector('.btn-start-lesson, .btn-setup, button[onclick*="start"]');
+        const box = document.createElement('div');
+        box.className = 'th-setup-box';
+        box.id = 'th-setup-box';
+        box.innerHTML = `
+            <div class="th-setup-head">
+                <span class="th-setup-title">📺 Tiết lý thuyết: dạy 1 Laptop + 1 TV</span>
+                <a href="../../gv/index.html" class="th-gas-btn" style="text-decoration:none;" title="Về Cổng Điều Hành Giáo Viên (/gv/)">🏠 Cổng GV</a>
+            </div>
+        `;
+        if (startBtn && startBtn.parentNode === setupCard) {
+            setupCard.insertBefore(box, startBtn);
+        } else {
+            setupCard.appendChild(box);
+        }
+    }
+
     function readSetupProfile(opts = {}) {
         if (opts && opts.classSelectId) hubState.classSelectId = opts.classSelectId;
         const currentChosenClass = getSetupClassId();
+        if (hubState.tvOnly) {
+            hubState.role = 'legacy';
+            hubState.classId = currentChosenClass;
+            return { valid: true, classId: currentChosenClass, mode: 'tv' };
+        }
         if (hubState.role === 'teacher' && !isTeacherUnlocked()) {
             requestTeacherPin(() => syncSetupRoleUi());
             return { valid: false, classId: currentChosenClass };
@@ -2832,6 +2872,7 @@
         applyLiveSubmissions,
         getRole: () => hubState.role,
         getTeachingMode: () => (hubState.role === 'teacher' ? 'lab' : 'tv'),
+        isTvOnly: () => !!hubState.tvOnly,
         isLabMode: () => hubState.role === 'teacher',
         isPracticeDemoActive: () => hubState.role === 'teacher' && !!hubState.practiceDemoActive,
         setPracticeDemoActive,
@@ -2858,6 +2899,8 @@
                 if (hubState.role === 'team') purgeStaleLessonStorage(cfg.storagePrefix);
             }
             hubState.runtimeInitialized = true;
+            if (cfg.tvOnly) hubState.tvOnly = true;
+            if (hubState.tvOnly) hubState.role = 'legacy';
 
             if (hubState.role === 'legacy') return;
             if (hubState.role === 'team') initTeamRuntimeUI(cfg);

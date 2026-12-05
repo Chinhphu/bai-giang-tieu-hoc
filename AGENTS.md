@@ -517,6 +517,12 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
   * **Setup:** `#setup-screen` (`.setup-card` hoặc `.setup-box`), `#classSel`, `#teamCountSel`, `#startScoreInput`, `.btn-start-lesson`.
   * **Workspace & Nav:** `.top-nav`, `.top-lesson-meta`, `.nav-tabs`, `.nav-tab[data-slide="6"]`, `.nav-tab[data-slide="7"]`, Sidebar `#sidebarPanel` hoặc `#sidebar`.
   * **Slide 6–7:** `#winnerBanner`, `#leaderboardList`, `#btn-slide6-export`, `#btn-slide6-review`, `#reviewTeamsGrid`, `#reviewStudentStats`, `#reviewSearchInput`, `.review-filter-btn[data-rfilter]`, `#reviewStudentsTbody`.
+* **7. Ngoại Lệ Tiết Thuần Lý Thuyết — Chỉ Dạy 1 Laptop + 1 TV (`tvOnly`):**
+  * **Khi nào được dùng:** Tiết **không có thao tác thực hành nào để HS tự làm trên PC** (toàn bộ hoạt động là vấn đáp / giơ ngón tay / chọn phương án chung trên TV, ví dụ Khối 3 Tiết 14). Mở phòng máy cho loại tiết này chỉ sinh dữ liệu rác và bắt HS chạy nguyên trang GV.
+  * **Cách khai báo (bắt buộc cả 2 chỗ):** (1) Thêm `tvOnly: true` vào mục tiết trong `shared/js/lesson-catalog.js`; (2) Gọi `TeamHub.mountSetup({ ..., tvOnly: true })` trong `index.html` của tiết.
+  * **Hệ quả tự động:** Màn Setup chỉ còn nhãn `📺 Tiết lý thuyết: dạy 1 Laptop + 1 TV` (ẩn nút `💻 Dạy trên Phòng máy`, link xem bản HS, màn chặn máy HS); `?mode=lab` / `?role=team` bị ép về `legacy`; Cổng `/gv/` chỉ hiện nút `📺 Dạy 1 TV` + nhãn `📺 Chỉ dạy TV`; Cổng `/vao/` từ chối mã tiết và báo HS không cần vào máy; không phát cổng `/vao/`.
+  * **Vẫn giữ nguyên:** Nhúng `team-hub.js` + `review-export.js`, Slide 6–7 Rà soát TT27/SMAS & Xuất CSV. **KHÔNG** gọi `TeamHub.initRuntime`, không viết `getStageItems` / `applyLiveSubmissions` / nhánh `role === 'team'` trong tiết `tvOnly`, không tạo `hoc-sinh.html`.
+  * Khi tiết được bổ sung hoạt động thực hành trên PC thì phải gỡ `tvOnly` và áp dụng lại đầy đủ quy chuẩn Phòng máy ở trên.
 
 ### 25. Quy Chuẩn UI Tự Học Cho Học Sinh Trên PC (`vao/index.html` & `hoc-sinh.html` / `Student Shell` — Áp Dụng Toàn Repo 100% Tiết Dạy)
 * **Phong cách chung (`Linear Guided + Tactile Flat` cho HS Tiểu học):**
@@ -626,7 +632,7 @@ Trước khi gửi phản hồi hoàn thành cho Giáo viên, AI phải tự rà
 - [ ] Giao diện đã tinh lọc tối đa chữ mô tả (Zero-Clutter), không nhồi nhét văn bản giải thích cơ chế ngầm, nhãn thừa thãi hay câu chữ kỹ thuật lê thê làm rác màn chiếu?
 - [ ] Thanh điều khiển/chọn tổ có thiết kế thoáng đãng, hợp nhất (`min-height: 54px - 58px; overflow: visible;`), tuyệt đối KHÔNG bị lỗi scrollbar Windows chém cụt nút bấm?
 - [ ] Bố cục chia đôi Khay làm bài & Kho tài nguyên trên màn chiếu TV (`legacy`/`teacher`) có tuân thủ chuẩn 2 cột cố định tỉ lệ 1/3 - 2/3 (CẤM dùng media query sập thành 1 cột dọc; riêng PC học sinh `Student Shell` được phép dùng 1 cột chia đôi màn hình)?
-- [ ] **Phòng máy `TeamHub` & `ReviewExport` (100% tiết dạy):** Đã nhúng `team-hub.js` và `review-export.js`, trả về đủ payload chuẩn (`activityType`, `progress`, `score`, `summaryMetric`, `passed`, `items`), gửi cả Đạt lẫn Chưa đạt tại các mốc chốt, hiển thị `summaryMetric` rõ trên Bảng Chiếu Live máy GV, để `role === 'teacher'` là Demo thuần, và giữ `applyLiveSubmissions` + `recordManualOffset` + lưu trữ 2 tầng chưa?
+- [ ] **Phòng máy `TeamHub` & `ReviewExport` (100% tiết dạy, trừ ngoại lệ `tvOnly` — xem §24.7):** Đã nhúng `team-hub.js` và `review-export.js`, trả về đủ payload chuẩn (`activityType`, `progress`, `score`, `summaryMetric`, `passed`, `items`), gửi cả Đạt lẫn Chưa đạt tại các mốc chốt, hiển thị `summaryMetric` rõ trên Bảng Chiếu Live máy GV, để `role === 'teacher'` là Demo thuần, và giữ `applyLiveSubmissions` + `recordManualOffset` + lưu trữ 2 tầng chưa?
 - [ ] **UI Tự Học Cho Học Sinh (`vao/index.html` & `hoc-sinh.html` / `Student Shell`, 100% tiết dạy):**
   * Nút bấm chuẩn Tactile (`height >= 48px`, `border-radius: 14–16px`, bóng đáy `4–5px` lún khi `:active`, khoảng cách giữa 2 nút `>= 16px`); chữ hướng dẫn/checklist tối thiểu `16–17px` (Khối 1–2 `>= 18px`), `line-height >= 1.5`, tách dòng ngắn + nổi bật phím tắt (cấm chuỗi mũi tên dài dính chùm).
   * Khung chính mở rộng linh hoạt (`92–95%` chiều rộng, không khóa cứng `100vh`); không xếp chồng nhiều banner trên đầu trang (đưa `<select>` chọn `🖱️ Cầm chuột: [Tên bạn ▾]` lên thẳng thanh đỉnh ~48px để HS tự chọn không ép cứng, thanh chọn mốc dạng viên thuốc mảnh).

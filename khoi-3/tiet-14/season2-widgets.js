@@ -8,7 +8,7 @@
  * - source_inspector: Thẻ kết quả tìm kiếm Video + Kính Lúp Soi Nguồn (NLS 1.2.CB1a)
  * - ai_chat_bubble: Bot AI "Biết Tuốt" SVG + Khung chat AI (3.A3.1.a)
  * - safe_desktop: Màn hình Desktop giả lập chọn Trình duyệt an toàn (Vận dụng + HSKT)
- * - video_hint: Thẻ gợi ý tài liệu/video Đội cho Giáo viên
+ * - video_hint: Thư mục máy tính lớp 3A (không lộ đáp án Chặng 1.1)
  */
 (function initSeason2Widgets(window) {
     'use strict';
@@ -21,12 +21,9 @@
             .replace(/"/g, '&quot;');
     }
 
-    function getBotAiSvg(mood) {
-        const isSmug = mood !== 'busted';
-        const eyeColor = isSmug ? '#38bdf8' : '#f87171';
-        const mouthPath = isSmug
-            ? 'M82 114 Q100 126 118 114'
-            : 'M84 122 Q100 110 116 122';
+    function getBotAiSvg() {
+        const eyeColor = '#38bdf8';
+        const mouthPath = 'M82 114 Q100 126 118 114';
         return `
         <svg viewBox="0 0 200 200" style="width:130px;height:130px;filter:drop-shadow(0 8px 16px rgba(15,23,42,0.45));" aria-hidden="true">
             <defs>
@@ -62,7 +59,7 @@
         </svg>`;
     }
 
-    function renderWidget(widget, stateContext) {
+    function renderWidget(widget) {
         if (!widget || !widget.type) return '';
 
         if (widget.type === 'weather_table') {
@@ -102,11 +99,10 @@
         }
 
         if (widget.type === 'ai_chat_bubble') {
-            const mood = stateContext && stateContext.stagePhase === 'feedback' && stateContext.lastCorrect ? 'busted' : 'smug';
             return `
             <div class="s2-widget-card s2-ai-card">
                 <div class="s2-ai-bot-wrap">
-                    ${getBotAiSvg(mood)}
+                    ${getBotAiSvg()}
                 </div>
                 <div class="s2-ai-chat-box">
                     <div class="s2-ai-badge">⚡ TRẢ LỜI TRONG 0.5 GIÂY • BOT AI "BIẾT TUỐT"</div>
@@ -131,21 +127,14 @@
         }
 
         if (widget.type === 'video_hint') {
+            const files = ['🖼️ Ảnh cả lớp.jpg', '📁 Bài tập Tin học', '📄 Danh sách lớp 3A.docx', '🗑️ Thùng rác (Recycle Bin)'];
             return `
             <div class="s2-widget-card s2-hint-card">
-                <div class="s2-widget-hdr">📁 THƯ MỤC MÁY TÍNH VS 🌐 INTERNET</div>
-                <div class="s2-compare-grid">
-                    <div class="s2-cmp-box local">
-                        <div style="font-size:2.2rem;">💻</div>
-                        <div style="font-weight:900;">Trong máy tính</div>
-                        <div style="font-size:0.88rem;opacity:0.9;">Không có video thắt khăn quàng đỏ</div>
-                    </div>
-                    <div class="s2-cmp-box net">
-                        <div style="font-size:2.2rem;">🌐</div>
-                        <div style="font-weight:900;">Trên Internet</div>
-                        <div style="font-size:0.88rem;opacity:0.9;">Có video & bài hát Đội (xin phép người lớn)</div>
-                    </div>
+                <div class="s2-widget-hdr">💻 MÁY TÍNH CỦA LỚP 3A ĐANG CÓ GÌ?</div>
+                <div class="s2-desktop-grid" style="grid-template-columns:repeat(2, 1fr);">
+                    ${files.map(f => `<div class="s2-desk-icon"><div class="s2-desk-label">${esc(f)}</div></div>`).join('')}
                 </div>
+                <div style="margin-top:10px;font-weight:900;font-size:1rem;color:#fde68a;">🔎 Cần tìm: Video quàng khăn đỏ đúng nghi thức Đội</div>
             </div>`;
         }
 
