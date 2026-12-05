@@ -52,7 +52,7 @@
       shortTab: 'Mốc 1',
       title: 'Bố cục & Gõ bù',
       reward: 100,
-      rules: ['m1_authors', 'm1_lyrics'],
+      rules: ['m1_authors', 'm1_typed', 'm1_copied'],
       checklist: [
         '✂️ Bôi đen 2 dòng “Nhạc / Lời” đang nằm dưới tên bài → Ctrl + X → xuống cuối bài → Ctrl + V (giống Hình 40)',
         '⌨️ Sau dòng “Nghe mênh mang trên đồng lúa hát,” (lần 2) gõ thêm 3 dòng: “Hương lúa trĩu trong lòng tay, / Như đựng đầy mưa gió nắng, / Như mang nặng giọt mồ hôi,”',
@@ -124,7 +124,7 @@
   const TV_PACKAGES = [
     {
       id: 'p1', code: 'Gói 1', icon: '✂️', title: 'Bố cục & Gõ bù', variant: 'raw', fileName: 'Goi1_BoCuc_GoBu.docx',
-      rules: ['m1_authors', 'm1_lyrics'],
+      rules: ['m1_authors', 'm1_typed', 'm1_copied'],
       tasks: ['Ctrl + X → Ctrl + V: đưa 2 dòng Nhạc / Lời xuống cuối bài (như Hình 40)', 'Gõ bù 3 dòng còn thiếu (xem Hình 40)', 'Ctrl + C → Ctrl + V: nhân đôi dòng “Của bao người…”']
     },
     {
@@ -156,6 +156,8 @@
 
   const RULE_LABELS = {
     m1_authors: 'Nhạc / Lời nằm cuối bài như Hình 40 (không bị lặp)',
+    m1_typed: 'Gõ đủ 3 dòng còn thiếu sau “Nghe mênh mang…” lần 2',
+    m1_copied: 'Nhân đôi dòng cuối “Của bao người nuôi lúa lớn, lúa ơi”',
     m1_lyrics: 'Đủ 12 dòng lời (đã gõ bù 3 dòng + nhân đôi dòng cuối)',
     m2_font: 'Cả bài dùng phông Tahoma',
     m2_title: 'Tên bài hát cỡ 16, in đậm (B)',
@@ -344,6 +346,16 @@
           return ok(ruleId, 'Nhạc / Lời đã nằm cuối bài như Hình 40.');
         }
         return bad(ruleId, 'Nhạc / Lời chưa nằm cuối bài như Hình 40 (Ctrl + X → Ctrl + V).');
+      }
+      case 'm1_typed': {
+        const bodyCount = a.body.length;
+        if (bodyCount >= 8) return ok(ruleId, 'Đã gõ đủ 3 dòng lời còn thiếu.');
+        const missing = Math.max(1, 8 - bodyCount);
+        return bad(ruleId, `Còn thiếu ${missing} dòng gõ bù (Hương lúa trĩu… / Như đựng đầy… / Như mang nặng…).`);
+      }
+      case 'm1_copied': {
+        if (a.endings.length >= 2) return ok(ruleId, 'Đã có đủ 2 dòng cuối “Của bao người…”.');
+        return bad(ruleId, 'Dòng “Của bao người nuôi lúa lớn, lúa ơi” cần có 2 lần (Ctrl + C → Ctrl + V).');
       }
       case 'm1_lyrics': {
         const count = a.lyrics.length;

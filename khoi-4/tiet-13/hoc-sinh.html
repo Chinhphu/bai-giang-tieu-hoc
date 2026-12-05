@@ -165,7 +165,6 @@
             let progress = {
                 tab: 'pptx', // 'pptx' | 'ai'
                 activeStepIdx: 0,
-                ticks: {},
                 stepResults: {},
                 aiTopicId: 'truongem',
                 aiPromptId: 'truongem-a',
@@ -195,7 +194,7 @@
                         id: st.id,
                         label: st.shortTitle,
                         shortLabel: `Trang ${st.pageNo}`,
-                        performer: prof.primaryStudent,
+                        performer: (r && r.performer) || prof.activeStudent || prof.primaryStudent,
                         done,
                         pass,
                         passed: pass,
@@ -269,21 +268,14 @@
                 }).join('');
 
                 const checkLines = CHECKLIST_BY_STAGE[st.pageNo] || [st.missionDesc];
-                let checkedCount = 0;
-                const checklistHtml = checkLines.map((line, i) => {
-                    const tKey = `${st.id}_${i}`;
-                    const checked = !!progress.ticks[tKey];
-                    if (checked) checkedCount++;
-                    return `
-                        <div class="ss-check-item ${checked ? 'checked' : ''}" data-tkey="${tKey}">
-                            <span class="ss-check-box">${checked ? '✓' : (i + 1)}</span>
+                const res = progress.stepResults[st.id];
+                const stepPass = !!(res && res.pass);
+                const checklistHtml = checkLines.map((line, i) => `
+                        <div class="ss-check-item ${stepPass ? 'pass' : ''}">
+                            <span class="ss-check-box">${stepPass ? '✓' : (i + 1)}</span>
                             <span>${line}</span>
                         </div>
-                    `;
-                }).join('');
-
-                const res = progress.stepResults[st.id];
-                const allStepsChecked = checkLines.length > 0 && checkedCount === checkLines.length && !(res && res.pass);
+                    `).join('');
                 const verdictHtml = res
                     ? `<div class="k4-verdict ${res.pass ? 'pass' : 'fail'}">
                         <div style="font-size:1.02rem;margin-bottom:4px;">
@@ -320,7 +312,7 @@
 
                         <div class="ss-checklist">${checklistHtml}</div>
 
-                        <div id="k4StudentDropzone" class="k4-dropzone ${allStepsChecked ? 'ss-dropzone-ready' : ''}">
+                        <div id="k4StudentDropzone" class="k4-dropzone">
                             <div style="font-size:2rem;">📥</div>
                             <div style="font-size:1.08rem;font-weight:900;color:#1e3a8a;margin-top:4px;">
                                 Kiểm tra bài: Bấm chọn hoặc kéo thả tệp .pptx vào đây
@@ -337,15 +329,6 @@
                 root.querySelectorAll('.ss-step-pill').forEach(btn => {
                     btn.addEventListener('click', () => {
                         progress.activeStepIdx = Number(btn.dataset.sidx) || 0;
-                        persist(false);
-                        renderAll();
-                    });
-                });
-
-                root.querySelectorAll('.ss-check-item').forEach(el => {
-                    el.addEventListener('click', () => {
-                        const k = el.dataset.tkey;
-                        progress.ticks[k] = !progress.ticks[k];
                         persist(false);
                         renderAll();
                     });
@@ -378,9 +361,11 @@
             }
 
             async function handlePptxGraded(currentStage, result, file) {
+                const holder = window.StudentShell.getProfile().activeStudent;
                 const msgs = (result.details || []).map(d => `${d.passed ? '✅' : '❌'} ${d.message}`);
                 progress.stepResults[currentStage.id] = {
                     pass: !!result.pass,
+                    performer: holder,
                     fileName: file ? file.name : '',
                     messages: msgs,
                     slidesPreview: result.slidesPreview || []
@@ -504,7 +489,6 @@
                 },
                 onProfileUpdated: () => {
                     progress.activeStepIdx = 0;
-                    progress.ticks = {};
                     progress.stepResults = {};
                     loadSaved();
                     renderAll();

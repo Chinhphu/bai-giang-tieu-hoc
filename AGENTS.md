@@ -487,7 +487,7 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
     * **Gộp Điểm Tổ Công Bằng, Bỏ Qua Dòng Nhầm & Luân Phiên Cầm Chuột:**
       * Khi nạp Live (`TeamHub.applyLiveSubmissions`), hệ thống **gộp điểm thực hành về đúng `Tổ 1..6` theo trung bình cộng các nhóm hợp lệ của Tổ đó** (công bằng dù Tổ ít máy phải ghép 3–4 HS/máy so với Tổ nhiều máy, bảo toàn 100% điểm TV & phạt ồn `manualOffset`), đồng thời ghi nhận TT27/nhật ký cho **100% thành viên ngồi chung máy**.
       * Trên `📡 Bảng Đua Live`, GV có nút **`🙈 Bỏ qua`** cạnh từng nhóm (và nút **`Hiện lại`**) để loại ngay các dòng máy hỏng đổi ghép nhóm hoặc HS bấm nhầm tên khỏi phép tính `Xu TB` của Tổ.
-      * Trên `StudentShell`, khi nhóm có `>= 2` bạn ngồi chung máy, hiển thị nhãn luân phiên cầm chuột (**`🖱️ Cầm chuột: [Tên bạn]`** nổi bật màu vàng/cam) **ngay trên thanh trạng thái đỉnh (~48px)** theo từng bước để tránh 1 bạn ôm chuột cả tiết mà không xếp chồng thêm hộp banner riêng bên dưới.
+      * Trên `StudentShell`, khi nhóm có `>= 2` bạn ngồi chung máy, hiển thị **danh sách thả xuống (`<select>`) chọn người cầm chuột** (**`🖱️ Cầm chuột: [Tên bạn ▾]`** nổi bật màu vàng/cam) **ngay trên thanh trạng thái đỉnh (~48px)** để các em tự chọn linh hoạt (không ép luân phiên cứng) và ghi nhận đúng `performer` khi nộp bài.
     * **Chuẩn Payload kết quả chung & Bảng Chiếu Live (`getStageItems` / `TeamHub` Payload):**
       ```javascript
       {
@@ -533,17 +533,19 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
 * **2. Chống Xếp Chồng Tầng Banner, Thanh Trạng Thái Đỉnh (~48px) & Tối Ưu Chia Đôi Màn Hình:**
   * **Xóa bỏ hoàn toàn Sidebar (`310–355px`) và thanh 5–7 tab slide** khi ở chế độ học sinh; vào thẳng khu thực hành chính.
   * **Không xếp chồng nhiều thanh thông báo/banner màu mè trên đầu bài thực hành:**
-    * Dùng duy nhất **1 thanh trạng thái/tiến độ siêu mảnh trên đỉnh (~48px)**: `[🚩 Tổ X | 🖱️ Cầm chuột: [Tên bạn] + nút Đổi bạn | Tiến độ | ☁️ Đã gửi thầy]` (kèm chấm cam nhỏ khi chờ gửi lại offline). Khi nhóm có `>= 2` bạn, đưa nhãn **`🖱️ Cầm chuột: [Tên bạn]`** nổi bật lên thẳng thanh đỉnh thay vì tạo thêm hộp banner vàng riêng bên dưới.
+    * Dùng duy nhất **1 thanh trạng thái/tiến độ siêu mảnh trên đỉnh (~48px)**: `[🚩 Tổ X | 🖱️ Cầm chuột: [Tên bạn ▾] + nút Sửa nhóm | Tiến độ | ☁️ Đã gửi thầy]` (kèm chấm cam nhỏ khi chờ gửi lại offline). Khi nhóm có `>= 2` bạn, dùng **danh sách thả xuống (`<select>`)** ngay trên thanh đỉnh để HS tự chọn ai đang cầm chuột (KHÔNG gán cứng/ép luân phiên tự động theo mốc) và lưu đúng tên bạn đó làm `performer`; không tạo thêm hộp banner vàng riêng bên dưới.
     * Gọn hóa thanh chọn mốc (`Mốc 1..4`) thành **thanh tiến trình (`Stepper`) dạng viên thuốc mảnh** để tiết kiệm diện tích dọc; không lặp lại thanh tiến độ đã có trên thanh đỉnh.
   * **Khung chính mở rộng linh hoạt & 2 kiểu sân khấu (KHÔNG khóa cứng `100vh`):**
     * Khung chính tận dụng **`92–95%` chiều rộng** (`max-width` hợp lý, ví dụ `880–960px` cho bài thực hành chia đôi màn hình và `~1020px` cho Full-focus) để thoáng mắt khi mở toàn màn hình và tự co gọn mượt mà không bị bóp nghẹt khi học sinh chia đôi màn hình (`Win + ⬅️ / ➡️`).
     * **Toàn màn hình (Full-focus):** Dành cho game chuột, luyện gõ phím WPM/Telex, trắc nghiệm, Visual Novel/tình huống.
     * **Bố cục thực hành phần mềm ngoài (Word/PowerPoint/Paint):** Trên là đề/các bước ngắn, dưới là khung kiểm tra `.docx`/`.pptx` để HS đặt Chrome nửa trái, phần mềm nửa phải.
     * **KHÔNG khóa cứng `height: 100vh; overflow: hidden`:** Giảm tối đa số lượng chữ và element để trang tự gọn không tràn; nếu màn hình nhỏ thì **cho phép cuộn bình thường (`overflow-y: auto`)**, tuyệt đối không cắt xén làm mất nút thao tác/nộp bài.
-* **3. "Trẻ con hóa" ngôn ngữ & Chống Hiểu Nhầm Checklist Là Bài Trắc Nghiệm:**
+* **3. "Trẻ con hóa" ngôn ngữ & Tối Giản Thao Tác (Bỏ Tick Thủ Công — Máy Chấm Tự Bật ✅/❌ Trực Tiếp Lên Bước):**
   * Đổi sạch từ vựng kỹ thuật/GV sang ngôn ngữ hành động của trẻ: `Hợp đồng 1 (NV1a)` → `Bước 1`, `Chấm XML tự động` → `Kiểm tra bài`, `Tải Word thô` → `1. Tải bài về máy`; bỏ chữ `Prompt`, `Cổ đông`, `Đấu giá`, `TT27`, `SMAS`, `Tệp thực hành trên máy GV`.
   * Cắt bỏ hoàn toàn đoạn `lead-text` 3–4 dòng, `.econ-note`, chip mã bài và `<textarea readonly>` lặp lại đề.
-  * **Chống hiểu nhầm Checklist là bài trắc nghiệm:** Thay ô vuông check trống bằng **số thứ tự bước tròn nổi bật (`1`, `2`, `3`)** kết hợp trạng thái hoàn thành (nền xanh nhạt + dấu `✓` khi bấm tích). Khi học sinh tích đủ các bước thì **làm nổi bật nhẹ / phát sáng khung kiểm tra/nộp bài bên dưới** để mời nộp (nhưng KHÔNG khóa khung nộp để HS làm thẳng trên Word vẫn nộp được ngay).
+  * **TUYỆT ĐỐI BỎ thao tác bấm tick thủ công trên từng bước đề bài** (tránh quá tải thao tác chuyển cửa sổ và tránh hiểu nhầm "tick xanh là đã nộp xong bài"):
+    * Các thẻ bước đánh số tròn (`1`, `2`, `3`) ở trạng thái **chỉ đọc (tĩnh, không bấm được)** để HS tập trung làm thẳng trong phần mềm.
+    * Khi HS thả tệp `.docx`/`.pptx` kiểm tra: **chính máy chấm tự động bật trạng thái ✅ (nền xanh) hoặc ❌ (nền đỏ kèm 1 dòng gợi ý sửa ngắn)** trực tiếp lên từng bước tương ứng!
 * **4. Luồng `Local Grade → Auto-Sync` (Không Nút Nộp Thủ Công, Không Lộ CSV Dự Phòng):**
   * Không dùng các nút trung gian thừa (`Chấm bài`, `Chốt chặng`, `Nộp về GV` ở sidebar) và **TUYỆT ĐỐI KHÔNG hiển thị nút/link tải `.csv` dự phòng trước mặt học sinh** (nếu cần xuất cứu hộ cho GV thì ẩn sau phím tắt/menu ẩn).
   * Ngay tại mỗi mốc chốt (hoàn thành 1 màn gõ phím, xong 1 chặng trắc nghiệm/chuột/truyện, hoặc ngay sau khi kéo thả `.docx`/`.pptx` vào bộ chấm XML): trình duyệt chấm cục bộ (**gửi cả Đạt lẫn Chưa đạt**):
@@ -552,8 +554,8 @@ Sự khác biệt giữa các khối là **chủ đích thiết kế**, nhưng *
 * **5. Quy hoạch riêng theo từng Khối khi ở chế độ PC tự làm:**
   * **Khối 1 & 2:** Full-screen sân chơi trực quan (1 bài tập chuột/phím ở giữa + thanh tiến độ `3/10` ở trên); cỡ chữ `>= 18px`, nút Tactile lớn; bỏ Tổ, Gacha, đồng hồ đếm giây, modal chuyển lượt; phải tự hiểu bằng hình/icon + 2–5 chữ (không phụ thuộc `speechSynthesis` vì phòng máy hay tắt loa).
   * **Khối 3:** Chế độ đọc truyện/tình huống độc lập Full-focus (khung minh họa + thoại ngắn `>= 16px` + 3 nút chọn lớn chuẩn Tactile); bỏ bảng Tâm trạng 4 tổ, bỏ chọn HS từng lượt, bỏ thanh giải cứu & xếp hạng ở sidebar.
-  * **Khối 4:** Bố cục linh hoạt `92–95%` chiều rộng chia đôi tốt với PowerPoint (ảnh mẫu Slide thu gọn + 2–3 bước đánh số tròn `1, 2, 3` cỡ `16–17px` + hướng dẫn tách đôi nút tải / khung thả `.pptx` chấm cục bộ & Auto-Sync). Mục AI bắt lỗi: bỏ `<textarea readonly>`, bấm chọn thẻ lệnh là AI chạy và hiện luôn 4 slide để bấm tìm lỗi.
-  * **Khối 5:** Bố cục linh hoạt `92–95%` chiều rộng chia đôi tốt với Word: thanh mốc dạng viên thuốc mảnh + các bước đánh số tròn `1, 2, 3` cỡ `16–17px` (tách dòng ngắn, làm nổi bật phím tắt) + hướng dẫn tách đôi (1 dòng `Enable Editing` dưới nút tải; `Ctrl + S → Downloads` ngay trong khung thả `.docx`) + khóa nút tải + tự chấm cục bộ & Auto-Sync ngay.
+  * **Khối 4:** Bố cục linh hoạt `92–95%` chiều rộng chia đôi tốt với PowerPoint (ảnh mẫu Slide thu gọn + 2–3 bước đánh số tròn tĩnh `1, 2, 3` cỡ `16–17px` tự bật ✅/❌ khi chấm + hướng dẫn tách đôi nút tải / khung thả `.pptx` chấm cục bộ & Auto-Sync). Mục AI bắt lỗi: bỏ `<textarea readonly>`, bấm chọn thẻ lệnh là AI chạy và hiện luôn 4 slide để bấm tìm lỗi.
+  * **Khối 5:** Bố cục linh hoạt `92–95%` chiều rộng chia đôi tốt với Word: thanh mốc dạng viên thuốc mảnh + các bước đánh số tròn tĩnh `1, 2, 3` cỡ `16–17px` (tách dòng ngắn, làm nổi bật phím tắt; máy chấm tự bật ✅/❌ trực tiếp lên từng bước) + hướng dẫn tách đôi (1 dòng `Enable Editing` dưới nút tải; `Ctrl + S → Downloads` ngay trong khung thả `.docx`) + khóa nút tải + tự chấm cục bộ & Auto-Sync ngay.
 
 ---
 
@@ -627,8 +629,8 @@ Trước khi gửi phản hồi hoàn thành cho Giáo viên, AI phải tự rà
 - [ ] **Phòng máy `TeamHub` & `ReviewExport` (100% tiết dạy):** Đã nhúng `team-hub.js` và `review-export.js`, trả về đủ payload chuẩn (`activityType`, `progress`, `score`, `summaryMetric`, `passed`, `items`), gửi cả Đạt lẫn Chưa đạt tại các mốc chốt, hiển thị `summaryMetric` rõ trên Bảng Chiếu Live máy GV, để `role === 'teacher'` là Demo thuần, và giữ `applyLiveSubmissions` + `recordManualOffset` + lưu trữ 2 tầng chưa?
 - [ ] **UI Tự Học Cho Học Sinh (`vao/index.html` & `hoc-sinh.html` / `Student Shell`, 100% tiết dạy):**
   * Nút bấm chuẩn Tactile (`height >= 48px`, `border-radius: 14–16px`, bóng đáy `4–5px` lún khi `:active`, khoảng cách giữa 2 nút `>= 16px`); chữ hướng dẫn/checklist tối thiểu `16–17px` (Khối 1–2 `>= 18px`), `line-height >= 1.5`, tách dòng ngắn + nổi bật phím tắt (cấm chuỗi mũi tên dài dính chùm).
-  * Khung chính mở rộng linh hoạt (`92–95%` chiều rộng, không khóa cứng `100vh`); không xếp chồng nhiều banner trên đầu trang (đưa `🖱️ Cầm chuột: [Tên bạn]` lên thẳng thanh đỉnh ~48px, thanh chọn mốc dạng viên thuốc mảnh).
-  * Checklist dùng số thứ tự tròn (`1, 2, 3`) kèm trạng thái hoàn thành (không dùng ô vuông giống trắc nghiệm), tick đủ bước thì làm nổi bật khung kiểm tra/nộp bài bên dưới; ẩn nút nộp thủ công & **không lộ nút/link tải CSV dự phòng trước mặt HS**; luồng `Local Grade → Auto-Sync` (`pendingResubmit` + debounce + retry).
+  * Khung chính mở rộng linh hoạt (`92–95%` chiều rộng, không khóa cứng `100vh`); không xếp chồng nhiều banner trên đầu trang (đưa `<select>` chọn `🖱️ Cầm chuột: [Tên bạn ▾]` lên thẳng thanh đỉnh ~48px để HS tự chọn không ép cứng, thanh chọn mốc dạng viên thuốc mảnh).
+  * Các bước đề bài đánh số tròn (`1, 2, 3`) ở trạng thái tĩnh (bỏ hẳn bấm tick thủ công), máy chấm tự bật ✅/❌ trực tiếp lên từng bước sau khi kiểm tra tệp; ẩn nút nộp thủ công & **không lộ nút/link tải CSV dự phòng trước mặt HS**; luồng `Local Grade → Auto-Sync` (`pendingResubmit` + debounce + retry).
   * Cổng vào `vao/index.html`: Tên bài + thẻ Lớp to rõ (`24–28px`), bỏ tiêu đề phụ/đồng hồ giây/nhãn phủ định (*"Không cần số máy"*), ẩn nút `Kiểm tra lại` khi đã thấy lớp, đưa `Nhập mã tiết thủ công` xuống chân trang dạng link nhỏ mờ, nút chính Tactile `>= 60px` (`BẮT ĐẦU HỌC ➔`).
 - [ ] **Dropzone & Tải tệp thực hành Office:** Đã thống nhất dùng `OoxmlCore.setupOfficeDropzone(...)`, gắn khóa chống bấm liên tiếp cho mọi nút tải tệp/ảnh mẫu kèm link phụ tải lại, và **tách đôi hướng dẫn đúng thời điểm** (1 dòng `Enable Editing` dưới nút tải; `Ctrl + S → Downloads` ngay trong khung kiểm tra dưới cùng) chưa?
 

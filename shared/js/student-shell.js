@@ -43,6 +43,9 @@
         st.id = 'ss-v3-styles';
         st.textContent = `
             *, *::before, *::after { box-sizing: border-box; }
+            html {
+                scroll-padding-top: 76px;
+            }
             html, body {
                 margin: 0;
                 padding: 0;
@@ -57,12 +60,13 @@
             button { cursor: pointer; border: 0; }
             button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-            /* Topbar 48px */
+            /* Topbar 48px cố định tuyệt đối trên đỉnh dù cuộn trang */
             #ss-topbar {
-                position: sticky;
+                position: fixed;
                 top: 0;
                 left: 0;
                 right: 0;
+                width: 100%;
                 min-height: 48px;
                 background: #14213d;
                 color: #ffffff;
@@ -101,20 +105,32 @@
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
-            .ss-turn-pill {
+            .ss-turn-picker {
                 display: inline-flex;
                 align-items: center;
                 gap: 5px;
                 background: linear-gradient(135deg, #facc15, #f59e0b);
                 color: #1e1b4b;
                 border: 2px solid #fef08a;
-                padding: 4px 12px;
+                padding: 3px 6px 3px 10px;
                 border-radius: 999px;
-                font-size: 0.86rem;
+                font-size: 0.84rem;
                 font-weight: 900;
                 white-space: nowrap;
-                box-shadow: 0 2px 8px rgba(250, 204, 21, 0.3);
+                box-shadow: 0 2px 8px rgba(250, 204, 21, 0.28);
             }
+            .ss-turn-select {
+                background: #ffffff;
+                color: #0f172a;
+                border: 1.5px solid #b45309;
+                border-radius: 999px;
+                padding: 2px 10px 2px 8px;
+                font-size: 0.84rem;
+                font-weight: 900;
+                cursor: pointer;
+                max-width: 210px;
+            }
+            .ss-turn-select:focus { outline: 2px solid #14213d; }
             .ss-btn-edit-who {
                 background: rgba(255, 255, 255, 0.16);
                 color: #f8fafc;
@@ -414,22 +430,22 @@
                 border-radius: 15px;
                 border: 2px solid #cbd5e1;
                 background: #f8fafc;
-                cursor: pointer;
                 font-size: 1.04rem;
                 font-weight: 700;
                 line-height: 1.55;
                 color: #0f172a;
-                user-select: none;
-                transition: background 0.14s ease, border-color 0.14s ease;
+                transition: background 0.16s ease, border-color 0.16s ease;
             }
-            .ss-check-item:hover {
-                border-color: #60a5fa;
-                background: #f0f9ff;
-            }
-            .ss-check-item.checked {
+            .ss-check-item.checked,
+            .ss-check-item.pass {
                 background: #f0fdf4;
                 border-color: #22c55e;
                 color: #14532d;
+            }
+            .ss-check-item.fail {
+                background: #fef2f2;
+                border-color: #ef4444;
+                color: #7f1d1d;
             }
             .ss-check-box {
                 width: 30px;
@@ -446,10 +462,27 @@
                 flex-shrink: 0;
                 margin-top: 1px;
             }
-            .ss-check-item.checked .ss-check-box {
+            .ss-check-item.checked .ss-check-box,
+            .ss-check-item.pass .ss-check-box {
                 background: #16a34a;
                 border-color: #15803d;
                 color: #ffffff;
+            }
+            .ss-check-item.fail .ss-check-box {
+                background: #dc2626;
+                border-color: #991b1b;
+                color: #ffffff;
+            }
+            .ss-step-err {
+                margin-top: 7px;
+                padding: 6px 10px;
+                border-radius: 10px;
+                background: #fee2e2;
+                border: 1.5px solid #fca5a5;
+                color: #991b1b;
+                font-size: 0.94rem;
+                font-weight: 800;
+                line-height: 1.45;
             }
             .ss-kbd {
                 display: inline-block;
@@ -530,6 +563,7 @@
         classId: '4_1',
         teamName: 'Tổ 1',
         members: [],
+        activeHolder: '',
         groupId: '',
         stationName: '',
         allClassStudents: [],
@@ -583,7 +617,8 @@
                 groupId: shellState.groupId,
                 stationName: shellState.stationName,
                 teamName: shellState.teamName,
-                members: shellState.members
+                members: shellState.members,
+                activeHolder: shellState.activeHolder || shellState.members[0] || ''
             }));
         } catch (_) {}
     }
@@ -725,6 +760,14 @@
         renderNames();
     }
 
+    function syncFixedTopbarOffset() {
+        const bar = document.getElementById('ss-topbar');
+        if (!bar) return;
+        const h = Math.max(48, Math.ceil(bar.getBoundingClientRect().height));
+        document.body.style.paddingTop = `${h}px`;
+        document.documentElement.style.scrollPaddingTop = `${h + 14}px`;
+    }
+
     function ensureTopbarAndStage() {
         let bar = document.getElementById('ss-topbar');
         if (!bar) {
@@ -734,7 +777,7 @@
                 <div class="ss-tb-left">
                     <span class="ss-badge-pc" id="ssTbStation"></span>
                     <span class="ss-badge-members" id="ssTbMembers"></span>
-                    <button type="button" class="ss-btn-edit-who" id="ssBtnEditWho">Đổi bạn</button>
+                    <button type="button" class="ss-btn-edit-who" id="ssBtnEditWho" title="Chọn lại Tổ hoặc thêm/bớt bạn ngồi chung máy">Sửa nhóm</button>
                 </div>
                 <div class="ss-tb-right">
                     <span class="ss-prog-pill" id="ssTbProgress">Đang làm bài</span>
@@ -746,10 +789,15 @@
             `;
             document.body.prepend(bar);
             document.getElementById('ssBtnEditWho').addEventListener('click', () => renderEntryGate(true));
+            window.addEventListener('resize', syncFixedTopbarOffset);
+            if (typeof ResizeObserver === 'function') {
+                new ResizeObserver(syncFixedTopbarOffset).observe(bar);
+            }
         }
 
         document.getElementById('ssTbStation').textContent = `🚩 ${shellState.teamName}`;
-        setActiveTurn(0);
+        renderHolderControl();
+        syncFixedTopbarOffset();
 
         let stage = document.getElementById('ss-stage-wrap');
         if (!stage) {
@@ -941,38 +989,70 @@
         return `Bấm <span class="ss-kbd">Ctrl + S</span> trong ${esc(appName)} → Chọn hoặc kéo tệp ở mục <b>[Downloads]</b> vào đây.`;
     }
 
-    function setActiveTurn(stepIndex = 0, stepLabel = '') {
+    function ensureValidActiveHolder() {
+        const members = Array.isArray(shellState.members) ? shellState.members : [];
+        if (!members.length) {
+            shellState.activeHolder = '';
+            return '';
+        }
+        if (!shellState.activeHolder || !members.includes(shellState.activeHolder)) {
+            shellState.activeHolder = members[0];
+        }
+        return shellState.activeHolder;
+    }
+
+    function renderHolderControl() {
         const el = document.getElementById('ssTbMembers');
         if (!el) return;
         const members = Array.isArray(shellState.members) ? shellState.members : [];
+        const holder = ensureValidActiveHolder();
         if (members.length >= 2) {
-            const idx = Math.max(0, Number(stepIndex) || 0);
-            const holder = members[idx % members.length];
-            const nextHolder = members[(idx + 1) % members.length];
-            el.className = 'ss-turn-pill';
-            el.textContent = `🖱️ Cầm chuột: ${holder}`;
-            el.title = `Nhóm: ${members.join(', ')}${stepLabel ? ' (' + stepLabel + ')' : ''} • Bước sau đổi sang: ${nextHolder}`;
+            el.className = 'ss-turn-picker';
+            el.title = `Nhóm: ${members.join(', ')}`;
+            el.innerHTML = `
+                <span>🖱️ Cầm chuột:</span>
+                <select id="ssTbHolderSelect" class="ss-turn-select" aria-label="Chọn bạn đang cầm chuột">
+                    ${members.map(m => `<option value="${esc(m)}" ${m === holder ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                </select>
+            `;
+            const sel = document.getElementById('ssTbHolderSelect');
+            if (sel) {
+                sel.addEventListener('change', () => {
+                    shellState.activeHolder = sel.value || members[0];
+                    saveSessionProfile();
+                });
+            }
         } else {
             el.className = 'ss-badge-members';
-            el.textContent = members[0] ? `👤 ${members[0]}` : '';
-            el.title = members[0] || '';
+            el.textContent = holder ? `👤 ${holder}` : '';
+            el.title = holder || '';
         }
     }
 
-    // Giữ tương thích ngược: cập nhật nhãn cầm chuột thẳng lên thanh đỉnh (~48px) và không sinh thêm banner vàng bên dưới
-    function renderTurnBannerHtml(stepIndex = 0, stepLabel = '') {
-        setActiveTurn(stepIndex, stepLabel);
+    function getActiveHolder() {
+        return ensureValidActiveHolder() || shellState.teamName;
+    }
+
+    // Không ép đổi người cầm chuột theo mốc — chỉ đảm bảo dropdown chọn trên thanh đỉnh luôn khớp danh sách nhóm
+    function setActiveTurn() {
+        renderHolderControl();
+    }
+
+    function renderTurnBannerHtml() {
+        renderHolderControl();
         return '';
     }
 
     function getProfile() {
+        const active = getActiveHolder();
         return {
             classId: shellState.classId,
             groupId: shellState.groupId,
             stationName: shellState.stationName,
             teamName: shellState.teamName,
             members: shellState.members.slice(),
-            primaryStudent: shellState.members[0] || shellState.teamName
+            activeStudent: active,
+            primaryStudent: active
         };
     }
 
@@ -996,6 +1076,7 @@
         if (savedProf && Array.isArray(savedProf.members) && savedProf.members.length > 0) {
             shellState.teamName = savedProf.teamName || shellState.teamName;
             shellState.members = savedProf.members.slice();
+            shellState.activeHolder = savedProf.activeHolder || '';
             computeGroupIdentity();
             launchStudentWorkspace();
             if (typeof window.showToast === 'function') {
@@ -1010,6 +1091,7 @@
     window.StudentShell = {
         mount,
         getProfile,
+        getActiveHolder,
         saveProgress: saveProgressData,
         loadProgress: loadProgressData,
         notifySync,

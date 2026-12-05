@@ -62,9 +62,13 @@
             color: #1e293b;
             line-height: 1.55;
         }
-        .ss-check-item.checked .k5-step-sub {
-            background: rgba(255, 255, 255, 0.72);
+        .ss-check-item.pass .k5-step-sub {
+            background: rgba(255, 255, 255, 0.78);
             border-left-color: #22c55e;
+        }
+        .ss-check-item.fail .k5-step-sub {
+            background: rgba(255, 255, 255, 0.82);
+            border-left-color: #ef4444;
         }
         .k5-color-chip {
             display: inline-block;
@@ -120,7 +124,7 @@
             padding: 20px 16px;
             text-align: center;
             cursor: pointer;
-            transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+            transition: background 0.14s ease, border-color 0.14s ease;
             margin-top: 14px;
         }
         .k5-dropzone:hover, .k5-dropzone.dragover {
@@ -140,21 +144,11 @@
             margin-top: 8px;
             line-height: 1.5;
         }
-        .k5-ready-badge {
-            display: inline-block;
-            margin-bottom: 6px;
-            padding: 4px 12px;
-            border-radius: 999px;
-            background: #16a34a;
-            color: #ffffff;
-            font-size: 0.88rem;
-            font-weight: 900;
-        }
 
         .k5-verdict {
             margin-top: 16px;
             border-radius: 16px;
-            padding: 15px 16px;
+            padding: 14px 16px;
             font-size: 1rem;
             font-weight: 800;
             line-height: 1.55;
@@ -169,14 +163,8 @@
             border: 2.5px solid #ef4444;
             color: #991b1b;
         }
-        .k5-verdict-row {
-            padding: 6px 10px;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.72);
-            margin-top: 6px;
-        }
         .k5-next-btn {
-            margin-top: 14px;
+            margin-top: 12px;
             width: 100%;
             min-height: 54px;
             padding: 13px 20px;
@@ -210,57 +198,83 @@
             const CORE_COUNT = (QDATA.milestones || []).length;
             const STARTER_NAME = 'BaoTuong_EmDiGiuaBienVang.docx';
 
-            // Nội dung từng bước tách dòng ngắn, nổi bật động từ, phím tắt & câu mẫu (16–17px thoáng mắt cho HS lớp 5)
+            // Mỗi bước ánh xạ trực tiếp với ruleIds chấm .docx → máy tự bật ✅ / ❌ lên từng bước (không cần HS bấm tick)
             const STEP_GUIDES = {
                 m1: [
-                    '<div class="k5-step-line"><b>Di chuyển</b> 2 dòng <span class="ss-quote">Nhạc / Lời</span> xuống <b>cuối bài</b> (như Hình 40):</div>' +
-                    '<div class="k5-step-sub">Bôi đen 2 dòng đó → bấm <span class="ss-kbd">Ctrl + X</span> → đưa con trỏ xuống cuối bài → bấm <span class="ss-kbd">Ctrl + V</span>.</div>',
-
-                    '<div class="k5-step-line"><b>Gõ thêm 3 dòng</b> sau dòng <span class="ss-quote">Nghe mênh mang trên đồng lúa hát,</span> (lần 2):</div>' +
-                    '<div class="k5-step-sub">Hương lúa trĩu trong lòng tay,<br>Như đựng đầy mưa gió nắng,<br>Như mang nặng giọt mồ hôi,</div>',
-
-                    '<div class="k5-step-line"><b>Sao chép</b> dòng cuối thành 2 dòng giống nhau:</div>' +
-                    '<div class="k5-step-sub">Bôi đen <span class="ss-quote">Của bao người nuôi lúa lớn, lúa ơi,</span> → bấm <span class="ss-kbd">Ctrl + C</span> → xuống dòng cuối → bấm <span class="ss-kbd">Ctrl + V</span> (đổi dấu <b>,</b> cuối thành dấu <b>.</b>).</div>'
+                    {
+                        ruleIds: ['m1_authors'],
+                        html: '<div class="k5-step-line"><b>Di chuyển</b> 2 dòng <span class="ss-quote">Nhạc / Lời</span> xuống <b>cuối bài</b> (như Hình 40):</div>' +
+                              '<div class="k5-step-sub">Bôi đen 2 dòng đó → bấm <span class="ss-kbd">Ctrl + X</span> → đưa con trỏ xuống cuối bài → bấm <span class="ss-kbd">Ctrl + V</span>.</div>'
+                    },
+                    {
+                        ruleIds: ['m1_typed'],
+                        html: '<div class="k5-step-line"><b>Gõ thêm 3 dòng</b> sau dòng <span class="ss-quote">Nghe mênh mang trên đồng lúa hát,</span> (lần 2):</div>' +
+                              '<div class="k5-step-sub">Hương lúa trĩu trong lòng tay,<br>Như đựng đầy mưa gió nắng,<br>Như mang nặng giọt mồ hôi,</div>'
+                    },
+                    {
+                        ruleIds: ['m1_copied'],
+                        html: '<div class="k5-step-line"><b>Sao chép</b> dòng cuối thành 2 dòng giống nhau:</div>' +
+                              '<div class="k5-step-sub">Bôi đen <span class="ss-quote">Của bao người nuôi lúa lớn, lúa ơi,</span> → bấm <span class="ss-kbd">Ctrl + C</span> → xuống dòng cuối → bấm <span class="ss-kbd">Ctrl + V</span> (đổi dấu <b>,</b> cuối thành dấu <b>.</b>).</div>'
+                    }
                 ],
                 m2: [
-                    '<div class="k5-step-line"><b>Chọn toàn bộ bài</b> bằng <span class="ss-kbd">Ctrl + A</span>.</div>' +
-                    '<div class="k5-step-sub">Đổi phông chữ thành <span class="ss-quote">Tahoma</span> và cỡ chữ <span class="ss-quote">13</span>.</div>',
-
-                    '<div class="k5-step-line"><b>Bôi đen tên bài hát</b> <span class="ss-quote">Em đi giữa biển vàng</span>:</div>' +
-                    '<div class="k5-step-sub">Đổi cỡ chữ <span class="ss-quote">16</span> và bấm nút <span class="ss-kbd">B</span> (in đậm).</div>',
-
-                    '<div class="k5-step-line"><b>Bôi đen</b> 2 dòng <span class="ss-quote">Nhạc / Lời</span> ở cuối bài:</div>' +
-                    '<div class="k5-step-sub">Bấm nút <span class="ss-kbd">I</span> (in nghiêng).</div>'
+                    {
+                        ruleIds: ['m2_font', 'm2_size13'],
+                        html: '<div class="k5-step-line"><b>Chọn toàn bộ bài</b> bằng <span class="ss-kbd">Ctrl + A</span>.</div>' +
+                              '<div class="k5-step-sub">Đổi phông chữ thành <span class="ss-quote">Tahoma</span> và cỡ chữ <span class="ss-quote">13</span>.</div>'
+                    },
+                    {
+                        ruleIds: ['m2_title'],
+                        html: '<div class="k5-step-line"><b>Bôi đen tên bài hát</b> <span class="ss-quote">Em đi giữa biển vàng</span>:</div>' +
+                              '<div class="k5-step-sub">Đổi cỡ chữ <span class="ss-quote">16</span> và bấm nút <span class="ss-kbd">B</span> (in đậm).</div>'
+                    },
+                    {
+                        ruleIds: ['m2_italic'],
+                        html: '<div class="k5-step-line"><b>Bôi đen</b> 2 dòng <span class="ss-quote">Nhạc / Lời</span> ở cuối bài:</div>' +
+                              '<div class="k5-step-sub">Bấm nút <span class="ss-kbd">I</span> (in nghiêng).</div>'
+                    }
                 ],
                 m3: [
-                    '<div class="k5-step-line"><b>Tô màu nền chữ cả bài:</b> bấm <span class="ss-kbd">Ctrl + A</span> → nút màu chữ <span class="ss-kbd">A</span> → chọn <span class="k5-color-chip green">Xanh lá</span>.</div>',
-
-                    '<div class="k5-step-line"><b>Bôi đen</b> 2 dòng <span class="ss-quote">Em đi giữa biển vàng,</span> trong lời bài hát:</div>' +
-                    '<div class="k5-step-sub">Đổi sang màu <span class="k5-color-chip orange">Cam</span>.</div>',
-
-                    '<div class="k5-step-line"><b>Bôi đen</b> 2 dòng cuối <span class="ss-quote">Của bao người nuôi lúa lớn, lúa ơi</span>:</div>' +
-                    '<div class="k5-step-sub">Đổi sang màu <span class="k5-color-chip red">Đỏ</span>.</div>'
+                    {
+                        ruleIds: ['m3_title_green', 'm3_body_green'],
+                        html: '<div class="k5-step-line"><b>Tô màu cả bài:</b> bấm <span class="ss-kbd">Ctrl + A</span> → nút màu chữ <span class="ss-kbd">A</span> → chọn <span class="k5-color-chip green">Xanh lá</span>.</div>'
+                    },
+                    {
+                        ruleIds: ['m3_refrain_orange'],
+                        html: '<div class="k5-step-line"><b>Bôi đen</b> 2 dòng <span class="ss-quote">Em đi giữa biển vàng,</span> trong lời bài hát:</div>' +
+                              '<div class="k5-step-sub">Đổi sang màu <span class="k5-color-chip orange">Cam</span>.</div>'
+                    },
+                    {
+                        ruleIds: ['m3_ending_red'],
+                        html: '<div class="k5-step-line"><b>Bôi đen</b> 2 dòng cuối <span class="ss-quote">Của bao người nuôi lúa lớn, lúa ơi</span>:</div>' +
+                              '<div class="k5-step-sub">Đổi sang màu <span class="k5-color-chip red">Đỏ</span>.</div>'
+                    }
                 ],
                 m4: [
-                    '<div class="k5-step-line"><b>Tải ảnh</b> đồng lúa bằng nút xanh bên trên về máy.</div>',
-
-                    '<div class="k5-step-line"><b>Chèn ảnh vào Word:</b> vào thẻ <span class="ss-kbd">Insert</span> → <span class="ss-kbd">Pictures</span> → chọn ảnh trong mục <b>Downloads</b>.</div>',
-
-                    '<div class="k5-step-line"><b>Ghi nguồn ảnh</b> ở dòng cuối cùng (sau dòng <span class="ss-quote">Lời: …</span>):</div>' +
-                    '<div class="k5-step-sub">Nguồn ảnh: Kho ảnh minh họa lớp Tin học</div>'
+                    {
+                        ruleIds: ['m4_image'],
+                        html: '<div class="k5-step-line"><b>Chèn ảnh đồng lúa</b> (tải ảnh ở nút xanh bên trên về máy):</div>' +
+                              '<div class="k5-step-sub">Vào thẻ <span class="ss-kbd">Insert</span> → <span class="ss-kbd">Pictures</span> → chọn ảnh trong mục <b>Downloads</b>.</div>'
+                    },
+                    {
+                        ruleIds: ['m4_source'],
+                        html: '<div class="k5-step-line"><b>Ghi nguồn ảnh</b> ở dòng cuối cùng (sau dòng <span class="ss-quote">Lời: …</span>):</div>' +
+                              '<div class="k5-step-sub">Nguồn ảnh: Kho ảnh minh họa lớp Tin học</div>'
+                    }
                 ],
                 bonus: [
-                    '<div class="k5-step-line"><b>Bấm chọn bức ảnh</b> → bấm biểu tượng <span class="ss-kbd">Layout Options</span> → chọn <span class="ss-quote">Square</span>.</div>',
-
-                    '<div class="k5-step-line"><b>Kéo ảnh sang bên phải</b>, nằm gọn bên cạnh lời bài hát.</div>'
+                    {
+                        ruleIds: ['bonus_square'],
+                        html: '<div class="k5-step-line"><b>Bố trí ảnh gọn bên phải lời bài hát:</b></div>' +
+                              '<div class="k5-step-sub">Bấm chọn bức ảnh → <span class="ss-kbd">Layout Options</span> → chọn <span class="ss-quote">Square</span> → kéo ảnh sang bên phải.</div>'
+                    }
                 ]
             };
 
             let progress = {
                 activeIdx: 0,
                 downloadedStarter: false,
-                ticks: {},
-                results: {},      // { m1: { pass, messages: [], fileName } } — mốc đã đạt được GIỮ XANH
+                results: {},      // { m1: { pass, messages: [], ruleMap: {}, performer, fileName } } — mốc đã đạt được GIỮ XANH
                 lastFileName: ''
             };
 
@@ -268,7 +282,6 @@
                 const saved = window.StudentShell.loadProgress();
                 if (saved && typeof saved === 'object') progress = Object.assign(progress, saved);
                 if (!progress.results || typeof progress.results !== 'object') progress.results = {};
-                if (!progress.ticks || typeof progress.ticks !== 'object') progress.ticks = {};
             }
 
             function persist(syncNetwork) {
@@ -288,7 +301,7 @@
                         id: m.id,
                         label: `${m.shortTab}: ${m.title}`,
                         shortLabel: m.shortTab,
-                        performer: prof.primaryStudent,
+                        performer: (r && r.performer) || prof.activeStudent || prof.primaryStudent,
                         done: !!r,
                         pass,
                         passed: pass,
@@ -308,15 +321,24 @@
                 return `${core}/${CORE_COUNT} mốc ✅${isPassed('bonus') ? ' ⭐' : ''} (${getTotalScoreForHub()} Xu)`;
             }
 
-            function renderAll(scrollToVerdict) {
+            function getStepGradeState(milestoneId, ruleIds) {
+                const res = progress.results[milestoneId];
+                if (!res) return { status: 'idle', errors: [] };
+                if (res.pass) return { status: 'pass', errors: [] };
+                const rmap = res.ruleMap || {};
+                const matched = (ruleIds || []).map(id => rmap[id]).filter(Boolean);
+                if (!matched.length) return { status: 'idle', errors: [] };
+                const fails = matched.filter(d => !d.passed);
+                if (!fails.length) return { status: 'pass', errors: [] };
+                return { status: 'fail', errors: fails.map(d => d.message) };
+            }
+
+            function renderAll(scrollAfterGrade) {
                 const root = document.getElementById('ss-stage-wrap');
                 if (!root || !STEPS.length || !GRADER) return;
                 if (progress.activeIdx >= STEPS.length) progress.activeIdx = 0;
                 const cur = STEPS[progress.activeIdx];
                 const corePassed = (QDATA.milestones || []).filter(m => isPassed(m.id)).length;
-
-                // Đưa nhãn "🖱️ Cầm chuột: [Tên bạn]" lên thẳng thanh trạng thái đỉnh (~48px)
-                window.StudentShell.setActiveTurn(progress.activeIdx, cur.shortTab);
 
                 const stepperHtml = STEPS.map((m, idx) => {
                     const cls = [
@@ -346,21 +368,19 @@
                        </div>`
                     : '';
 
-                const stepLines = STEP_GUIDES[cur.id] || cur.checklist || [];
-                const totalTicks = stepLines.length;
-                let checkedCount = 0;
-                const checklistHtml = stepLines.map((htmlLine, i) => {
-                    const key = `${cur.id}_${i}`;
-                    const checked = !!progress.ticks[key];
-                    if (checked) checkedCount++;
+                const stepItems = STEP_GUIDES[cur.id] || [];
+                const stepsHtml = stepItems.map((st, i) => {
+                    const g = getStepGradeState(cur.id, st.ruleIds);
+                    const badge = g.status === 'pass' ? '✓' : (g.status === 'fail' ? '✕' : (i + 1));
+                    const errHtml = g.status === 'fail'
+                        ? g.errors.map(msg => `<div class="ss-step-err">❌ ${msg}</div>`).join('')
+                        : '';
                     return `
-                        <div class="ss-check-item ${checked ? 'checked' : ''}" data-ckey="${key}" title="Bấm đánh dấu khi làm xong Bước ${i + 1}">
-                            <span class="ss-check-box">${checked ? '✓' : (i + 1)}</span>
-                            <div class="k5-step-body">${htmlLine}</div>
+                        <div class="ss-check-item ${g.status !== 'idle' ? g.status : ''}">
+                            <span class="ss-check-box">${badge}</span>
+                            <div class="k5-step-body">${st.html}${errHtml}</div>
                         </div>`;
                 }).join('');
-
-                const allStepsChecked = totalTicks > 0 && checkedCount === totalTicks && !isPassed(cur.id);
 
                 const res = progress.results[cur.id];
                 let verdictHtml = '';
@@ -374,11 +394,9 @@
                                 : (corePassed === CORE_COUNT ? '<div style="margin-top:8px;">🏆 Tuyệt vời! Tờ báo tường đã sẵn sàng xuất bản!</div>' : '')}
                         </div>`;
                 } else if (res) {
-                    const msgs = (res.messages || []).filter(m => m.startsWith('❌')).slice(0, 4);
                     verdictHtml = `
                         <div class="k5-verdict fail" id="k5VerdictBox">
-                            <div style="font-size:1.05rem;">🔧 Còn chỗ cần chỉnh ở ${cur.shortTab} (sửa trong Word → <span class="ss-kbd">Ctrl + S</span> → thả lại tệp):</div>
-                            ${msgs.map(m => `<div class="k5-verdict-row">${m}</div>`).join('')}
+                            🔧 Xem mục <b>❌</b> ở trên → sửa trong Word → bấm <span class="ss-kbd">Ctrl + S</span> → thả lại tệp nhé!
                         </div>`;
                 }
 
@@ -394,9 +412,8 @@
                         </div>
                         ${starterHtml}
                         ${imageHtml}
-                        <div class="ss-checklist">${checklistHtml}</div>
-                        <div id="k5StudentDropzone" class="k5-dropzone ${allStepsChecked ? 'ss-dropzone-ready' : ''}">
-                            ${allStepsChecked ? '<div class="k5-ready-badge">✨ Đủ bước rồi — kiểm tra bài ngay!</div>' : ''}
+                        <div class="ss-checklist">${stepsHtml}</div>
+                        <div id="k5StudentDropzone" class="k5-dropzone">
                             <div style="font-size:2rem;line-height:1.1;">📥</div>
                             <div class="k5-dropzone-title">Kiểm tra bài: bấm chọn hoặc kéo thả tệp .docx vào đây</div>
                             <div class="k5-dropzone-guide">${window.StudentShell.renderSubmitGuideHtml('Word')}</div>
@@ -407,15 +424,6 @@
                 root.querySelectorAll('.ss-step-pill').forEach(btn => {
                     btn.addEventListener('click', () => {
                         progress.activeIdx = Number(btn.dataset.idx) || 0;
-                        persist(false);
-                        renderAll();
-                    });
-                });
-
-                root.querySelectorAll('.ss-check-item').forEach(el => {
-                    el.addEventListener('click', () => {
-                        const k = el.dataset.ckey;
-                        progress.ticks[k] = !progress.ticks[k];
                         persist(false);
                         renderAll();
                     });
@@ -464,29 +472,32 @@
                     });
                 }
 
-                if (scrollToVerdict) {
-                    const vb = document.getElementById('k5VerdictBox');
-                    if (vb) vb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                if (scrollAfterGrade) {
+                    const target = root.querySelector('.ss-check-item.fail') || document.getElementById('k5VerdictBox');
+                    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 }
             }
 
-            // Chấm lũy tiến: 1 lần thả tệp → bật đèn mọi mốc đã đạt (mốc đã xanh thì giữ xanh)
+            // Chấm lũy tiến: 1 lần thả tệp → bật ✅/❌ trực tiếp lên từng bước (mốc đã xanh thì giữ xanh)
             async function gradeUploadedDocx(file) {
                 const out = await GRADER.gradeAllMilestones(file);
                 if (!out.ok) {
                     if (typeof window.showToast === 'function') window.showToast(out.error, 'warn');
                     return;
                 }
+                const holder = window.StudentShell.getProfile().activeStudent;
                 const newlyPassed = [];
                 STEPS.forEach(m => {
                     const r = out.results[m.id];
                     const wasPass = isPassed(m.id);
-                    const messages = r.details.map(d => `${d.passed ? '✅' : '❌'} ${d.message}`);
+                    const ruleMap = {};
+                    (r.details || []).forEach(d => { ruleMap[d.id] = { passed: !!d.passed, message: d.message }; });
+                    const messages = (r.details || []).map(d => `${d.passed ? '✅' : '❌'} ${d.message}`);
                     if (wasPass) {
                         progress.results[m.id].fileName = out.fileName;
                         return;
                     }
-                    progress.results[m.id] = { pass: !!r.pass, messages, fileName: out.fileName };
+                    progress.results[m.id] = { pass: !!r.pass, messages, ruleMap, performer: holder, fileName: out.fileName };
                     if (r.pass) newlyPassed.push(m.shortTab);
                 });
                 progress.lastFileName = out.fileName;
@@ -499,7 +510,7 @@
                     window.SFX.wrong();
                 }
                 if (newlyPassed.length && typeof window.showToast === 'function') {
-                    window.showToast(`💡 Bật đèn xanh: ${newlyPassed.join(', ')}!`, 'ok');
+                    window.showToast(`💡 Đạt chuẩn: ${newlyPassed.join(', ')}!`, 'ok');
                 }
 
                 // Tự động gửi cả Đạt lẫn Chưa đạt về Bảng Đua Live của Thầy/Cô
@@ -523,7 +534,6 @@
                 },
                 onProfileUpdated: () => {
                     progress.activeIdx = 0;
-                    progress.ticks = {};
                     progress.results = {};
                     loadSaved();
                     renderAll();
