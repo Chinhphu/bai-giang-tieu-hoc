@@ -79,7 +79,7 @@
         { key: 'K5_T11', code: '511', grade: 5, tiet: '11', path: 'khoi-5/tiet-11', title: 'Tiết 11: Bài 6 – Định dạng kí tự & bố trí hình ảnh (Tiết 1)', type: 'docx', hasStudentPage: false },
         { key: 'K5_T12', code: '512', grade: 5, tiet: '12', path: 'khoi-5/tiet-12', title: 'Tiết 12: Bài 6 – Định dạng kí tự & bố trí hình ảnh (Tiết 2)', type: 'docx', hasStudentPage: false },
         { key: 'K5_T13', code: '513', grade: 5, tiet: '13', path: 'khoi-5/tiet-13', title: 'Tiết 13: Bài 7 – Thực hành soạn thảo văn bản Word (Tiết 1)', type: 'docx', hasStudentPage: true },
-        { key: 'K5_T14', code: '514', grade: 5, tiet: '14', path: 'khoi-5/tiet-14', title: 'Tiết 14: Bài 7 – Thực hành soạn thảo văn bản Word (Tiết 2)', type: 'docx', hasStudentPage: false }
+        { key: 'K5_T14', code: '514', grade: 5, tiet: '14', path: 'khoi-5/tiet-14', title: 'Tiết 14: Bài 7 – Thực hành soạn thảo văn bản Word (Tiết 2)', type: 'docx', hasStudentPage: true }
     ];
 
     const TYPE_LABELS = {

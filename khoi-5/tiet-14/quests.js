@@ -1,149 +1,637 @@
 /**
- * Ngân hàng dữ liệu Tiết 14 Khối 5: Bài 7 - Thực hành soạn thảo văn bản (Tiết 2)
- * Nguồn dữ liệu duy nhất (Single Source of Truth) cho toàn bộ tiết học.
- * Chạy 100% Offline-first.
+ * Tiết 14 Khối 5 – Bài 7: Thực hành soạn thảo văn bản (Tiết 2)
+ * Trục duy nhất: "TÒA SOẠN BÁO TƯỜNG — Xuất bản bài hát Em đi giữa biển vàng" (Hình 40, SGK trang 36).
+ *
+ * Nguồn dữ liệu duy nhất (Single Source of Truth) cho cả:
+ *   - index.html   (Giáo viên: Mode 1 Laptop + 1 TV & Mode Phòng máy Hybrid)
+ *   - hoc-sinh.html (Máy trạm học sinh: chấm lũy tiến 4 mốc trên 1 tệp duy nhất)
+ *
+ * Bộ chấm chuyên biệt window.Bai7T2Grader kế thừa window.DocxGrader.loadDocument (shared/js/docx-grader.js)
+ * và window.OoxmlCore.SimpleZipBuilder (shared/js/ooxml-core.js) — KHÔNG sửa logic bộ chấm dùng chung.
+ * Chạy 100% offline, không CDN.
  */
-window.QUESTS_DATA = {
-  warmup: {
-    id: "w1",
-    badge: "📖 HÌNH 40 - TRANG 36 SGK • KHỞI ĐỘNG 5 PHÚT",
-    title: "Kiểm tra nhanh trước khi hoàn thiện bài “Em đi giữa biển vàng”",
-    prompt: "Khi chỉnh sửa bài hát “Em đi giữa biển vàng”, bạn nhỏ phát hiện dòng tên tác giả đang ở cuối bài và chưa có ảnh minh họa. Cần dùng các thao tác nào để hoàn thiện?",
-    answer: "Đổi toàn bộ phông chữ Tahoma cỡ 13, tiêu đề cỡ 16 in đậm, dòng tác giả in nghiêng rồi dùng Cut – Paste (di chuyển) lên ngay dưới tiêu đề; cuối cùng chèn ảnh minh họa phù hợp và ghi rõ nguồn ảnh."
-  },
-  practiceChecklist: [
-    { id: "a", title: "a) Gõ đầy đủ bài “Em đi giữa biển vàng”", desc: "Hoặc tải tệp mẫu để thực hành nhanh trên Word." },
-    { id: "b1", title: "b1) Toàn bài Tahoma, cỡ 13 + tô màu theo Hình 40", desc: "Đoạn 1 vàng/cam, đoạn 2 xanh lá, đoạn 3 đỏ." },
-    { id: "b2", title: "b2) Tiêu đề cỡ 16, Đậm (B); Tác giả Nghiêng (I)", desc: "Tên bài hát nổi bật; 2 dòng Nhạc/Lời in nghiêng." },
-    { id: "c", title: "c) Di chuyển 2 dòng tác giả lên sau tên bài hát", desc: "Dùng Cut (Ctrl + X) → Paste (Ctrl + V) hoặc kéo thả." },
-    { id: "d", title: "d) Chèn hình ảnh minh họa & ghi rõ nguồn ảnh", desc: "Đặt ảnh hợp lý với lời bài hát và ghi nguồn ở cuối." },
-    { id: "e", title: "e) Lưu văn bản vào thư mục của em", desc: "Kiểm tra kỹ lại văn bản trước khi bấm Save." }
-  ],
-  docxRules: [
+(function (window) {
+  'use strict';
+
+  // =========================================================================
+  // 1. LỜI BÀI HÁT CHUẨN HÌNH 40 (SGK TRANG 36)
+  // =========================================================================
+  const SONG = {
+    title: 'Em đi giữa biển vàng',
+    authors: ['Nhạc: Bùi Đình Thảo', 'Lời: Nguyễn Khoa Đăng, Bùi Đình Thảo'],
+    // role: refrain (cam) | body (xanh lá) | ending (đỏ)
+    lyrics: [
+      { text: 'Em đi giữa biển vàng,', role: 'refrain' },
+      { text: 'Nghe mênh mang trên đồng lúa hát,', role: 'body' },
+      { text: 'Hương lúa chín thoang thoảng bay,', role: 'body' },
+      { text: 'Làm lung lay hàng cột điện,', role: 'body' },
+      { text: 'Làm xao động cả rặng cây.', role: 'body' },
+      { text: 'Em đi giữa biển vàng,', role: 'refrain' },
+      { text: 'Nghe mênh mang trên đồng lúa hát,', role: 'body' },
+      { text: 'Hương lúa trĩu trong lòng tay,', role: 'body', typed: true },
+      { text: 'Như đựng đầy mưa gió nắng,', role: 'body', typed: true },
+      { text: 'Như mang nặng giọt mồ hôi,', role: 'body', typed: true },
+      { text: 'Của bao người nuôi lúa lớn, lúa ơi,', role: 'ending' },
+      { text: 'Của bao người nuôi lúa lớn, lúa ơi.', role: 'ending', copied: true }
+    ],
+    imageFile: 'dong-lua-bien-vang.jpg',
+    imagePath: '../../assets/images/minh-hoa/dong-lua-bien-vang.jpg',
+    sourceLine: 'Nguồn ảnh: Kho ảnh minh họa lớp Tin học'
+  };
+
+  const COLORS = { green: '00B050', orange: 'ED7D31', red: 'FF0000', black: '000000' };
+
+  // =========================================================================
+  // 2. 4 MỐC KỸ NĂNG + THỬ THÁCH VÀNG (DÙNG CHUNG 2 MODE)
+  // =========================================================================
+  const MILESTONES = [
     {
-      type: "paragraph_format",
-      label: "Tiêu đề “Em đi giữa biển vàng”: Cỡ 16, Đậm (B), Phông Tahoma",
-      match: "Em đi giữa biển vàng",
-      fontFamily: "Tahoma",
-      fontSize: 16,
-      bold: true
+      id: 'm1',
+      no: 1,
+      icon: '✂️',
+      shortTab: 'Mốc 1',
+      title: 'Bố cục & Gõ bù',
+      reward: 100,
+      rules: ['m1_authors', 'm1_lyrics'],
+      checklist: [
+        '✂️ Bôi đen 2 dòng “Nhạc / Lời” ở cuối bài → Ctrl + X → đặt con trỏ ngay dưới tên bài hát → Ctrl + V',
+        '⌨️ Sau dòng “Nghe mênh mang trên đồng lúa hát,” (lần 2) gõ thêm 3 dòng: “Hương lúa trĩu trong lòng tay, / Như đựng đầy mưa gió nắng, / Như mang nặng giọt mồ hôi,”',
+        '📋 Bôi đen dòng “Của bao người nuôi lúa lớn, lúa ơi,” → Ctrl + C → xuống dòng cuối → Ctrl + V (đổi dấu phẩy cuối thành dấu chấm)'
+      ]
     },
     {
-      type: "paragraph_format",
-      label: "Khổ thơ giữ nguyên phông chữ Tahoma, cỡ 13",
-      match: "Nghe mênh mang trên đồng lúa hát",
-      fontFamily: "Tahoma",
-      fontSize: 13
+      id: 'm2',
+      no: 2,
+      icon: '🔤',
+      shortTab: 'Mốc 2',
+      title: 'Phông & Kiểu chữ',
+      reward: 100,
+      rules: ['m2_font', 'm2_title', 'm2_size13', 'm2_italic'],
+      checklist: [
+        '🔤 Ctrl + A chọn cả bài → chọn phông Tahoma, cỡ chữ 13',
+        '🅱️ Bôi đen tên bài hát → cỡ chữ 16 + bấm B (in đậm)',
+        '𝐼 Bôi đen 2 dòng “Nhạc / Lời” → bấm I (in nghiêng)'
+      ]
     },
     {
-      type: "paragraph_format",
-      label: "Thông tin tác giả “Nhạc: Bùi Đình Thảo”: In nghiêng (I), Phông Tahoma",
-      match: "Bùi Đình Thảo",
-      fontFamily: "Tahoma",
-      italic: true
+      id: 'm3',
+      no: 3,
+      icon: '🎨',
+      shortTab: 'Mốc 3',
+      title: 'Phối màu như Hình 40',
+      reward: 100,
+      rules: ['m3_title_green', 'm3_refrain_orange', 'm3_body_green', 'm3_ending_red'],
+      checklist: [
+        '🟢 Ctrl + A → nút màu chữ A → chọn Xanh lá (tên bài + lời bài hát màu xanh lá)',
+        '🟠 Bôi đen 2 dòng “Em đi giữa biển vàng,” → tô màu Cam',
+        '🔴 Bôi đen 2 dòng cuối “Của bao người nuôi lúa lớn, lúa ơi” → tô màu Đỏ'
+      ]
     },
     {
-      type: "image_exists",
-      label: "Đã chèn hình ảnh minh họa phù hợp vào văn bản"
-    },
-    {
-      type: "text_contains",
-      label: "Có ghi rõ nguồn hình ảnh ở cuối văn bản (từ khóa “Nguồn”)",
-      expectedText: "Nguồn"
+      id: 'm4',
+      no: 4,
+      icon: '🖼️',
+      shortTab: 'Mốc 4',
+      title: 'Minh họa & Nguồn ảnh',
+      reward: 100,
+      rules: ['m4_image', 'm4_source'],
+      checklist: [
+        '🖼️ Tải ảnh dong-lua-bien-vang.jpg ở nút bên dưới → Insert → Pictures → chọn ảnh trong Downloads',
+        '✍️ Xuống cuối bài gõ dòng: Nguồn ảnh: Kho ảnh minh họa lớp Tin học',
+        '💾 Nhấn Ctrl + S lưu bài'
+      ]
     }
-  ],
-  appleQuiz: [
+  ];
+
+  const BONUS = {
+    id: 'bonus',
+    no: 5,
+    icon: '⭐',
+    shortTab: '⭐ Vàng',
+    title: 'Thử thách Vàng',
+    reward: 100,
+    rules: ['bonus_center', 'bonus_square'],
+    checklist: [
+      '↔️ Bôi đen tên bài hát → bấm Căn giữa (Ctrl + E)',
+      '🔲 Bấm vào ảnh → nút Layout Options → chọn Square'
+    ]
+  };
+
+  // =========================================================================
+  // 3. GÓI SỬA LỖI CHO MODE 1 LAPTOP + 1 TV (PRE-STAGED .DOCX)
+  //    Mỗi gói chỉ thiếu đúng 1 công đoạn → mỗi lượt ~2–3 phút.
+  // =========================================================================
+  const TV_PACKAGES = [
     {
-      id: "ap1",
-      appleNo: 1,
-      question: "Em sử dụng phần mềm nào để soạn thảo văn bản?",
-      options: ["A. Word", "B. Paint", "C. Scratch", "D. Chrome"],
-      correctIdx: 0,
-      points: 100,
-      explain: "Phần mềm Microsoft Word dùng để soạn thảo, chỉnh sửa và định dạng văn bản."
+      id: 'p1', code: 'Gói 1', icon: '✂️', title: 'Bố cục & Gõ bù', variant: 'raw', fileName: 'Goi1_BoCuc_GoBu.docx',
+      rules: ['m1_authors', 'm1_lyrics'],
+      tasks: ['Ctrl + X → Ctrl + V: đưa 2 dòng Nhạc / Lời lên ngay dưới tên bài', 'Gõ bù 3 dòng còn thiếu (xem bản mẫu)', 'Ctrl + C → Ctrl + V: nhân đôi dòng “Của bao người…”']
     },
     {
-      id: "ap2",
-      appleNo: 2,
-      question: "Để gõ chữ hoa (khi không bật Caps Lock), em có thể sử dụng phím nào?",
-      options: ["A. Phím Esc", "B. Phím Shift", "C. Phím Delete", "D. Phím Tab"],
+      id: 'p2', code: 'Gói 2', icon: '🔤', title: 'Phông & Kiểu chữ', variant: 'content', fileName: 'Goi2_Phong_KieuChu.docx',
+      rules: ['m2_font', 'm2_title', 'm2_size13', 'm2_italic'],
+      tasks: ['Ctrl + A → Tahoma, cỡ 13', 'Tên bài: cỡ 16 + B', '2 dòng Nhạc / Lời: I']
+    },
+    {
+      id: 'p3', code: 'Gói 3', icon: '🎨', title: 'Phối màu như Hình 40', variant: 'styled', fileName: 'Goi3_PhoiMau.docx',
+      rules: ['m3_title_green', 'm3_refrain_orange', 'm3_body_green', 'm3_ending_red'],
+      tasks: ['Cả bài màu Xanh lá', '2 dòng “Em đi giữa biển vàng,” màu Cam', '2 dòng cuối màu Đỏ']
+    },
+    {
+      id: 'p4', code: 'Gói 4', icon: '🖼️', title: 'Minh họa & Nguồn ảnh', variant: 'colored', fileName: 'Goi4_Anh_Nguon.docx',
+      rules: ['m4_image', 'm4_source'],
+      tasks: ['Insert → Pictures: chèn ảnh đồng lúa', 'Cuối bài gõ: Nguồn ảnh: Kho ảnh minh họa lớp Tin học']
+    },
+    {
+      id: 'p5', code: 'Gói 5', icon: '📰', title: 'Tổng hợp A: Dời tác giả + Ảnh', variant: 'colored_authors_bottom', fileName: 'Goi5_TongHopA.docx',
+      rules: ['m1_authors', 'm4_image', 'm4_source'],
+      tasks: ['Ctrl + X → Ctrl + V: đưa Nhạc / Lời lên dưới tên bài', 'Chèn ảnh đồng lúa', 'Gõ dòng Nguồn ảnh ở cuối bài']
+    },
+    {
+      id: 'p6', code: 'Gói 6', icon: '🧩', title: 'Tổng hợp B: Tiêu đề + Màu đỏ', variant: 'tahoma_plain', fileName: 'Goi6_TongHopB.docx',
+      rules: ['m2_title', 'm2_italic', 'm3_ending_red'],
+      tasks: ['Tên bài: cỡ 16 + B', '2 dòng Nhạc / Lời: I', '2 dòng cuối màu Đỏ']
+    }
+  ];
+
+  const RULE_LABELS = {
+    m1_authors: 'Nhạc / Lời nằm ngay dưới tên bài hát (không bị lặp)',
+    m1_lyrics: 'Đủ 12 dòng lời (đã gõ bù 3 dòng + nhân đôi dòng cuối)',
+    m2_font: 'Cả bài dùng phông Tahoma',
+    m2_title: 'Tên bài hát cỡ 16, in đậm (B)',
+    m2_size13: 'Lời bài hát cỡ chữ 13',
+    m2_italic: '2 dòng Nhạc / Lời in nghiêng (I)',
+    m3_title_green: 'Tên bài hát màu xanh lá',
+    m3_refrain_orange: '2 dòng “Em đi giữa biển vàng,” màu cam',
+    m3_body_green: 'Các dòng lời còn lại màu xanh lá',
+    m3_ending_red: '2 dòng cuối “Của bao người…” màu đỏ',
+    m4_image: 'Đã chèn ảnh minh họa',
+    m4_source: 'Có dòng “Nguồn ảnh: …” ở cuối bài',
+    bonus_center: 'Tên bài hát căn giữa',
+    bonus_square: 'Ảnh đặt Layout Options → Square'
+  };
+
+  // =========================================================================
+  // 4. SLIDE 1 — SOI 4 LỖI BẢN IN
+  // =========================================================================
+  const WARMUP_ERRORS = [
+    { id: 'e1', no: 1, target: 'authors', label: 'Tác giả nằm sai chỗ & thiếu lời', hint: 'Dòng Nhạc / Lời đang ở cuối bài, lời bài hát còn thiếu mấy dòng.' },
+    { id: 'e2', no: 2, target: 'title', label: 'Sai phông & cỡ chữ', hint: 'Chữ chưa phải Tahoma, tên bài chưa to (16) và chưa đậm.' },
+    { id: 'e3', no: 3, target: 'body', label: 'Chưa tô màu như Hình 40', hint: 'Cả bài đen trơn: thiếu xanh lá, cam, đỏ.' },
+    { id: 'e4', no: 4, target: 'image', label: 'Thiếu ảnh & nguồn ảnh', hint: 'Chưa có ảnh minh họa, chưa ghi dòng Nguồn ảnh.' }
+  ];
+
+  // =========================================================================
+  // 5. SLIDE 4 — BÀN KIỂM DUYỆT: 6 THẺ TÌNH HUỐNG (+50 XU/THẺ)
+  // =========================================================================
+  const REVIEW_CARDS = [
+    {
+      id: 'rc1', no: 1, icon: '✂️', points: 50,
+      situation: 'Bạn Nam muốn đưa 2 dòng “Nhạc / Lời” từ cuối bài lên ngay dưới tên bài hát mà KHÔNG phải gõ lại. Nam nên làm gì?',
+      options: ['A. Gõ lại 2 dòng ở trên rồi xóa 2 dòng cũ', 'B. Bôi đen → Ctrl + X → đặt con trỏ dưới tên bài → Ctrl + V', 'C. Bôi đen → Ctrl + C → Ctrl + V', 'D. Bôi đen rồi nhấn Delete'],
       correctIdx: 1,
-      points: 100,
-      explain: "Giữ phím Shift kết hợp với phím chữ cái sẽ gõ được chữ in hoa."
+      explain: 'Di chuyển = Cắt (Ctrl + X) rồi Dán (Ctrl + V). Copy (Ctrl + C) sẽ làm tác giả bị lặp 2 lần!'
     },
     {
-      id: "ap3",
-      appleNo: 3,
-      question: "Muốn xuống dòng mới khi soạn thảo văn bản, em nhấn phím nào?",
-      options: ["A. Phím Enter", "B. Phím Backspace", "C. Phím Delete", "D. Phím Shift"],
+      id: 'rc2', no: 2, icon: '🔠', points: 50,
+      situation: 'Bạn Lan chọn cỡ chữ 16 nhưng tên bài hát vẫn nhỏ như cũ. Lan đã quên bước nào?',
+      options: ['A. Quên bôi đen tên bài hát trước khi chọn cỡ chữ', 'B. Quên tắt máy', 'C. Quên đổi sang phông Arial', 'D. Quên nhấn Enter'],
       correctIdx: 0,
-      points: 100,
-      explain: "Phím Enter dùng để kết thúc đoạn và xuống dòng mới."
+      explain: 'Muốn định dạng chữ nào thì phải BÔI ĐEN (chọn) chữ đó trước, rồi mới chọn cỡ chữ.'
     },
     {
-      id: "ap4",
-      appleNo: 4,
-      question: "Phím Backspace dùng để làm gì?",
-      options: [
-        "A. Thêm dòng mới",
-        "B. Xóa ký tự bên phải con trỏ",
-        "C. Xóa ký tự bên trái con trỏ",
-        "D. Lưu tệp"
-      ],
+      id: 'rc3', no: 3, icon: '𝐼', points: 50,
+      situation: 'Muốn dòng “Nhạc: Bùi Đình Thảo” in nghiêng, em bôi đen dòng đó rồi bấm nút nào?',
+      options: ['A. Nút B', 'B. Nút I', 'C. Nút U', 'D. Nút A (màu chữ)'],
+      correctIdx: 1,
+      explain: 'B = đậm, I = nghiêng, U = gạch chân. Phím tắt in nghiêng: Ctrl + I.'
+    },
+    {
+      id: 'rc4', no: 4, icon: '🖼️', points: 50,
+      situation: 'Ảnh đồng lúa đã nằm trong thư mục Downloads. Để chèn ảnh vào bài, em chọn đường nào?',
+      options: ['A. Home → Font', 'B. File → Save', 'C. Insert → Pictures → chọn ảnh trong máy', 'D. Layout → Margins'],
       correctIdx: 2,
-      points: 100,
-      explain: "Phím Backspace xóa lùi từng ký tự nằm ở bên trái con trỏ soạn thảo."
+      explain: 'Thẻ Insert → Pictures (This Device / Từ máy) → mở Downloads → chọn ảnh → Insert.'
     },
     {
-      id: "ap5",
-      appleNo: 5,
-      question: "Để đưa 2 dòng tác giả từ cuối bài lên ngay dưới tên bài hát mà không bị lặp lại, em dùng thao tác nào?",
-      options: [
-        "A. Sao chép (Copy – Paste)",
-        "B. Di chuyển (Cut – Paste)",
-        "C. Chèn ảnh (Insert Pictures)",
-        "D. Đổi cỡ chữ"
-      ],
+      id: 'rc5', no: 5, icon: '©️', points: 50,
+      situation: 'Vì sao dưới ảnh lấy từ nơi khác, em phải ghi thêm dòng “Nguồn ảnh: …”?',
+      options: ['A. Cho bài dài hơn', 'B. Để trung thực và tôn trọng người làm ra bức ảnh', 'C. Để ảnh đẹp hơn', 'D. Vì Word bắt buộc'],
       correctIdx: 1,
-      points: 100,
-      explain: "Di chuyển (Cut: Ctrl + X → Paste: Ctrl + V) giúp dời đoạn văn bản sang vị trí mới."
+      explain: 'Ghi nguồn là trung thực, tôn trọng tác giả và bản quyền của bức ảnh.'
     },
     {
-      id: "ap6",
-      appleNo: 6,
-      question: "Khi chèn hình ảnh lấy từ Internet vào cuối văn bản, em nên làm thêm việc gì?",
-      options: [
-        "A. Ghi rõ nguồn hình ảnh",
-        "B. Xóa tên bài hát",
-        "C. Đổi phông chữ sang cỡ 5",
-        "D. Không lưu tệp"
-      ],
-      correctIdx: 0,
-      points: 100,
-      explain: "Ghi rõ nguồn hình ảnh thể hiện sự trung thực và tôn trọng bản quyền thông tin!"
+      id: 'rc6', no: 6, icon: '💾', points: 50,
+      situation: 'Bạn Minh sửa bài xong, nộp vào ô kiểm tra nhưng máy báo vẫn còn y nguyên lỗi cũ. Lỗi thường gặp nhất là gì?',
+      options: ['A. Ảnh quá đẹp', 'B. Quên nhấn Ctrl + S lưu bài trước khi nộp', 'C. Chữ quá to', 'D. Bàn phím bị bẩn'],
+      correctIdx: 1,
+      explain: 'Sửa xong phải nhấn Ctrl + S để LƯU, tệp trong Downloads mới có phần em vừa sửa!'
     }
-  ],
-  summaryCards: [
+  ];
+
+  const SUMMARY_CARDS = [
     {
-      badge: "Ý 1 • ĐỊNH DẠNG ĐỒNG BỘ",
-      color: "#16b89a",
-      bg: "#ecfdf5",
-      title: "Phông, cỡ & kiểu chữ rõ ràng",
-      desc: "Chỉnh toàn bài thống nhất <b>phông Tahoma cỡ 13</b>, tiêu đề <b>cỡ 16 in đậm</b>, thông tin tác giả <b>in nghiêng</b>."
+      badge: 'GHI NHỚ 1 • BỐ CỤC', color: '#2563eb', bg: '#eff6ff',
+      title: 'Bôi đen trước – thao tác sau',
+      desc: 'Di chuyển: <b>Ctrl + X → Ctrl + V</b>. Sao chép: <b>Ctrl + C → Ctrl + V</b>. Không gõ lại cái đã có.'
     },
     {
-      badge: "Ý 2 • BIÊN TẬP HỢP LÝ",
-      color: "#2563eb",
-      bg: "#eff6ff",
-      title: "Di chuyển đúng bố cục",
-      desc: "Dùng <b>Cut – Paste</b> di chuyển dòng tác giả lên ngay dưới tiêu đề giúp người đọc nhận biết ngay từ đầu."
+      badge: 'GHI NHỚ 2 • ĐỊNH DẠNG', color: '#16a34a', bg: '#ecfdf5',
+      title: 'Phông – Cỡ – Kiểu – Màu',
+      desc: '<b>Tahoma 13</b>, tên bài <b>16 + B</b>, tác giả <b>I</b>; tô màu bằng nút <b>A</b> cho đúng ý đồ.'
     },
     {
-      badge: "Ý 3 • ẢNH & NGUỒN ẢNH",
-      color: "#d97706",
-      bg: "#fffbeb",
-      title: "Chèn ảnh & Tôn trọng nguồn",
-      desc: "Chèn hình ảnh phù hợp với nội dung bài hát, <b>ghi rõ nguồn ảnh</b> và kiểm tra kỹ trước khi <b>lưu tệp</b>."
+      badge: 'GHI NHỚ 3 • ẢNH & LƯU', color: '#d97706', bg: '#fffbeb',
+      title: 'Ảnh có nguồn – Bài có lưu',
+      desc: '<b>Insert → Pictures</b>, ghi <b>Nguồn ảnh</b> ở cuối, rồi <b>Ctrl + S</b> trước khi nộp.'
     }
-  ]
-};
+  ];
+
+  // =========================================================================
+  // 6. BỘ CHẤM XML CHUYÊN BIỆT TIẾT 14
+  // =========================================================================
+  function normText(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase()
+      .replace(/[.,;:!?()—–\-_/"“”‘’\[\]…]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function parseHex(hexVal) {
+    const raw = String(hexVal || '').trim().replace(/^#/, '').toUpperCase();
+    if (!/^[0-9A-F]{6}$/.test(raw)) return null;
+    return { raw, r: parseInt(raw.slice(0, 2), 16), g: parseInt(raw.slice(2, 4), 16), b: parseInt(raw.slice(4, 6), 16) };
+  }
+
+  // Cam / vàng cam / vàng (chấp nhận cả Orange, Gold, Yellow của Word)
+  function isOrangeColor(hex, theme) {
+    const c = parseHex(hex);
+    if (c) return c.r >= 170 && c.g >= 70 && c.b <= 150 && (c.r - c.b) >= 80 && c.r >= c.g * 0.95;
+    const t = String(theme || '').toLowerCase();
+    return t === 'accent2' || t === 'accent4';
+  }
+
+  function isGreenColor(hex, theme) {
+    const c = parseHex(hex);
+    if (c) return c.g >= 70 && c.g > c.r * 1.1 && c.g > c.b * 1.1;
+    return String(theme || '').toLowerCase() === 'accent6';
+  }
+
+  function isRedColor(hex, theme) {
+    const c = parseHex(hex);
+    if (c) return c.r >= 140 && c.r > c.g * 1.8 && c.r > c.b * 1.8;
+    return false;
+  }
+
+  function textRunsOf(p) {
+    const runs = (p && p.runs ? p.runs : []).filter(r => r.text && r.text.trim().length > 0);
+    if (runs.length) return runs;
+    return p ? [{ text: p.text || '', fontFamily: p.fontFamily, fontSize: p.fontSize, bold: p.bold, italic: p.italic, colorHex: p.colorHex, colorTheme: p.colorTheme }] : [];
+  }
+
+  // Tỷ lệ ký tự trong đoạn thỏa điều kiện (chịu được lỗi bôi đen sót 1–2 ký tự)
+  function charRatio(p, testFn) {
+    const runs = textRunsOf(p);
+    let total = 0;
+    let ok = 0;
+    runs.forEach(r => {
+      const len = r.text.replace(/\s/g, '').length || 1;
+      total += len;
+      if (testFn(r, p)) ok += len;
+    });
+    return total ? ok / total : 0;
+  }
+
+  const runFont = (r, p) => normText(r.fontFamily || (p && p.fontFamily) || '');
+  const runSize = (r, p) => (typeof r.fontSize === 'number' ? r.fontSize : (p && typeof p.fontSize === 'number' ? p.fontSize : null));
+  const runColorIs = fn => (r, p) => fn(r.colorHex || (p && p.colorHex), r.colorTheme || (p && p.colorTheme));
+
+  function analyzeDoc(doc) {
+    const paras = (doc.paragraphs || [])
+      .filter(p => p.text && p.text.trim().length > 0)
+      .map((p, i) => ({ p, i, n: normText(p.text) }));
+    const titleKey = normText(SONG.title);
+    const titleItems = paras.filter(x => x.n === titleKey);
+    const title = titleItems[0] || null;
+    const isSource = x => /^nguon\b/.test(x.n) || x.n.includes('nguon anh') || x.n.includes('nguon hinh');
+    const nhac = paras.filter(x => x.n.includes('bui dinh thao') && !x.n.includes('nguyen khoa dang'));
+    const loi = paras.filter(x => x.n.includes('nguyen khoa dang'));
+    const sources = paras.filter(isSource);
+    const lyrics = paras.filter(x => x !== title && !nhac.includes(x) && !loi.includes(x) && !sources.includes(x));
+    const refrains = lyrics.filter(x => x.n === titleKey);
+    const endings = lyrics.filter(x => x.n.includes('cua bao nguoi nuoi lua'));
+    const body = lyrics.filter(x => !refrains.includes(x) && !endings.includes(x));
+    return { paras, title, nhac, loi, sources, lyrics, refrains, endings, body };
+  }
+
+  const ok = (id, message) => ({ id, name: RULE_LABELS[id] || id, passed: true, message });
+  const bad = (id, message) => ({ id, name: RULE_LABELS[id] || id, passed: false, message });
+
+  function evaluateRule(doc, a, ruleId) {
+    switch (ruleId) {
+      case 'm1_authors': {
+        if (!a.title) return bad(ruleId, 'Không tìm thấy tên bài hát “Em đi giữa biển vàng” ở đầu bài.');
+        if (!a.nhac.length || !a.loi.length) return bad(ruleId, 'Bị mất dòng “Nhạc: …” hoặc “Lời: …”.');
+        if (a.nhac.length > 1 || a.loi.length > 1) return bad(ruleId, 'Tác giả đang bị lặp 2 lần → em đã dùng Copy. Xóa bản thừa ở cuối bài nhé!');
+        const firstLyric = a.lyrics.length ? a.lyrics[0].i : 9999;
+        const nIdx = a.nhac[0].i;
+        const lIdx = a.loi[0].i;
+        if (nIdx > a.title.i && lIdx > a.title.i && nIdx < firstLyric && lIdx < firstLyric) {
+          return ok(ruleId, 'Nhạc / Lời đã nằm ngay dưới tên bài hát.');
+        }
+        return bad(ruleId, 'Nhạc / Lời chưa nằm ngay dưới tên bài hát (Ctrl + X → Ctrl + V).');
+      }
+      case 'm1_lyrics': {
+        const count = a.lyrics.length;
+        if (count >= 12 && a.endings.length >= 2) return ok(ruleId, `Đủ ${count} dòng lời bài hát.`);
+        if (a.endings.length < 2) return bad(ruleId, 'Dòng “Của bao người nuôi lúa lớn, lúa ơi” cần có 2 lần (Ctrl + C → Ctrl + V).');
+        return bad(ruleId, `Mới có ${count}/12 dòng lời — còn thiếu dòng gõ bù sau dòng “Nghe mênh mang…” lần 2.`);
+      }
+      case 'm2_font': {
+        const targets = a.paras.filter(x => !a.sources.includes(x));
+        if (!targets.length) return bad(ruleId, 'Không có chữ để kiểm tra.');
+        const good = targets.filter(x => charRatio(x.p, (r, p) => runFont(r, p).includes('tahoma')) >= 0.9).length;
+        return good >= Math.ceil(targets.length * 0.9)
+          ? ok(ruleId, 'Cả bài đã dùng phông Tahoma.')
+          : bad(ruleId, `Mới ${good}/${targets.length} dòng dùng Tahoma → Ctrl + A rồi chọn phông Tahoma.`);
+      }
+      case 'm2_title': {
+        if (!a.title) return bad(ruleId, 'Không tìm thấy tên bài hát.');
+        const sized = charRatio(a.title.p, (r, p) => { const s = runSize(r, p); return s !== null && Math.abs(s - 16) <= 0.5; }) >= 0.9;
+        const bold = charRatio(a.title.p, r => !!r.bold) >= 0.9;
+        const errs = [];
+        if (!sized) errs.push('chưa cỡ 16');
+        if (!bold) errs.push('chưa in đậm (B)');
+        return errs.length ? bad(ruleId, `Tên bài hát ${errs.join(', ')}.`) : ok(ruleId, 'Tên bài hát cỡ 16, in đậm.');
+      }
+      case 'm2_size13': {
+        if (!a.lyrics.length) return bad(ruleId, 'Không tìm thấy lời bài hát.');
+        const good = a.lyrics.filter(x => charRatio(x.p, (r, p) => { const s = runSize(r, p); return s !== null && Math.abs(s - 13) <= 0.5; }) >= 0.9).length;
+        return good >= Math.ceil(a.lyrics.length * 0.9)
+          ? ok(ruleId, 'Lời bài hát đã cỡ 13.')
+          : bad(ruleId, `Mới ${good}/${a.lyrics.length} dòng lời cỡ 13.`);
+      }
+      case 'm2_italic': {
+        const miss = [];
+        if (!a.nhac.length || charRatio(a.nhac[0].p, r => !!r.italic) < 0.9) miss.push('“Nhạc: …”');
+        if (!a.loi.length || charRatio(a.loi[0].p, r => !!r.italic) < 0.9) miss.push('“Lời: …”');
+        return miss.length ? bad(ruleId, `Dòng ${miss.join(' và ')} chưa in nghiêng (I).`) : ok(ruleId, '2 dòng Nhạc / Lời đã in nghiêng.');
+      }
+      case 'm3_title_green': {
+        if (!a.title) return bad(ruleId, 'Không tìm thấy tên bài hát.');
+        return charRatio(a.title.p, runColorIs(isGreenColor)) >= 0.8
+          ? ok(ruleId, 'Tên bài hát màu xanh lá.')
+          : bad(ruleId, 'Tên bài hát chưa màu xanh lá.');
+      }
+      case 'm3_refrain_orange': {
+        if (a.refrains.length < 2) return bad(ruleId, 'Cần có đủ 2 dòng “Em đi giữa biển vàng,” trong lời bài hát.');
+        const good = a.refrains.filter(x => charRatio(x.p, runColorIs(isOrangeColor)) >= 0.8).length;
+        return good >= a.refrains.length
+          ? ok(ruleId, 'Hai dòng “Em đi giữa biển vàng,” màu cam.')
+          : bad(ruleId, `Mới ${good}/${a.refrains.length} dòng “Em đi giữa biển vàng,” màu cam.`);
+      }
+      case 'm3_body_green': {
+        if (!a.body.length) return bad(ruleId, 'Không tìm thấy lời bài hát.');
+        const good = a.body.filter(x => charRatio(x.p, runColorIs(isGreenColor)) >= 0.8).length;
+        return good >= Math.ceil(a.body.length * 0.85)
+          ? ok(ruleId, 'Lời bài hát màu xanh lá.')
+          : bad(ruleId, `Mới ${good}/${a.body.length} dòng lời màu xanh lá.`);
+      }
+      case 'm3_ending_red': {
+        if (!a.endings.length) return bad(ruleId, 'Không tìm thấy dòng “Của bao người nuôi lúa lớn, lúa ơi”.');
+        const good = a.endings.filter(x => charRatio(x.p, runColorIs(isRedColor)) >= 0.8).length;
+        return good >= a.endings.length
+          ? ok(ruleId, 'Dòng cuối “Của bao người…” màu đỏ.')
+          : bad(ruleId, `Mới ${good}/${a.endings.length} dòng “Của bao người…” màu đỏ.`);
+      }
+      case 'm4_image':
+        return doc.hasImages ? ok(ruleId, 'Đã có ảnh minh họa.') : bad(ruleId, 'Chưa có ảnh (Insert → Pictures).');
+      case 'm4_source': {
+        if (!a.sources.length) return bad(ruleId, 'Chưa có dòng “Nguồn ảnh: …”.');
+        const lastSrc = a.sources[a.sources.length - 1];
+        const lastLyric = a.lyrics.length ? a.lyrics[a.lyrics.length - 1].i : -1;
+        return lastSrc.i > lastLyric
+          ? ok(ruleId, 'Dòng Nguồn ảnh đã ở cuối bài.')
+          : bad(ruleId, 'Dòng Nguồn ảnh cần để ở cuối bài (sau lời bài hát).');
+      }
+      case 'bonus_center': {
+        const align = a.title ? String(a.title.p.align || '').toLowerCase() : '';
+        return align === 'center' ? ok(ruleId, 'Tên bài hát đã căn giữa.') : bad(ruleId, 'Tên bài hát chưa căn giữa (Ctrl + E).');
+      }
+      case 'bonus_square':
+        return doc.hasSquareWrap ? ok(ruleId, 'Ảnh đã đặt Square.') : bad(ruleId, 'Ảnh chưa đặt Layout Options → Square.');
+      default:
+        return ok(ruleId, 'Hợp lệ.');
+    }
+  }
+
+  async function loadDoc(file) {
+    if (!window.DocxGrader || typeof window.DocxGrader.loadDocument !== 'function') {
+      throw new Error('Thiếu thư viện docx-grader.js');
+    }
+    return window.DocxGrader.loadDocument(file);
+  }
+
+  function gradeLoaded(doc, ruleIds) {
+    const a = analyzeDoc(doc);
+    const details = (ruleIds || []).map(id => evaluateRule(doc, a, id));
+    const passedCount = details.filter(d => d.passed).length;
+    return { pass: details.length > 0 && passedCount === details.length, passedCount, totalCount: details.length, details };
+  }
+
+  /** Chấm 1 bộ tiêu chí (dùng cho Gói TV). */
+  async function gradeFile(file, ruleIds) {
+    try {
+      const doc = await loadDoc(file);
+      const res = gradeLoaded(doc, ruleIds);
+      res.fileName = file.name || '';
+      return res;
+    } catch (err) {
+      return {
+        pass: false, passedCount: 0, totalCount: (ruleIds || []).length, fileName: file ? file.name : '', readError: true,
+        details: [{ id: 'parse_err', name: 'Không đọc được tệp', passed: false, message: 'Không đọc được tệp .docx — mở Word nhấn Ctrl + S rồi chọn lại tệp.' }]
+      };
+    }
+  }
+
+  /** Chấm lũy tiến: 1 lần thả tệp → kết quả cả 4 mốc + Thử thách Vàng. */
+  async function gradeAllMilestones(file) {
+    const all = MILESTONES.concat([BONUS]);
+    try {
+      const doc = await loadDoc(file);
+      const out = {};
+      all.forEach(m => { out[m.id] = gradeLoaded(doc, m.rules); });
+      return { ok: true, fileName: file.name || '', results: out };
+    } catch (err) {
+      return { ok: false, fileName: file ? file.name : '', error: 'Không đọc được tệp .docx — mở Word nhấn Ctrl + S rồi chọn lại tệp.' };
+    }
+  }
+
+  // =========================================================================
+  // 7. SINH TỆP .DOCX OFFLINE (SimpleZipBuilder) — TỆP GỐC & 6 GÓI TV
+  // =========================================================================
+  function xmlEsc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function buildVariantParagraphs(variant) {
+    const plain = { font: 'Times New Roman', size: 11, color: COLORS.black };
+    const L = SONG.lyrics;
+    const title = { text: SONG.title, kind: 'title' };
+    const authors = SONG.authors.map(t => ({ text: t, kind: 'author' }));
+    const lyricLine = (item) => ({ text: item.text, kind: 'lyric', role: item.role });
+
+    let order;
+    if (variant === 'raw') {
+      // Tệp gốc: thiếu 3 dòng gõ bù + dòng cuối nhân đôi; tác giả nằm cuối bài
+      const partial = L.filter(x => !x.typed && !x.copied).map(lyricLine);
+      order = [title].concat(partial, authors);
+    } else if (variant === 'colored_authors_bottom') {
+      order = [title].concat(L.map(lyricLine), authors);
+    } else {
+      order = [title].concat(authors, L.map(lyricLine));
+    }
+
+    const styled = variant === 'styled' || variant === 'colored' || variant === 'colored_authors_bottom';
+    const tahomaPlain = variant === 'tahoma_plain';
+    const colored = variant === 'colored' || variant === 'colored_authors_bottom';
+
+    return order.map(p => {
+      const out = Object.assign({ bold: false, italic: false }, plain, { text: p.text });
+      if (styled) {
+        out.font = 'Tahoma';
+        out.size = p.kind === 'title' ? 16 : 13;
+        out.bold = p.kind === 'title';
+        out.italic = p.kind === 'author';
+      } else if (tahomaPlain) {
+        out.font = 'Tahoma';
+        out.size = 13;
+      }
+      if (colored) {
+        if (p.kind === 'lyric' && p.role === 'refrain') out.color = COLORS.orange;
+        else if (p.kind === 'lyric' && p.role === 'ending') out.color = COLORS.red;
+        else out.color = COLORS.green;
+      } else if (tahomaPlain) {
+        out.color = COLORS.green;
+      }
+      return out;
+    });
+  }
+
+  function createDocxBlob(variant) {
+    if (!window.OoxmlCore || !window.OoxmlCore.SimpleZipBuilder) throw new Error('Cần ooxml-core.js để tạo tệp .docx.');
+    const zip = new window.OoxmlCore.SimpleZipBuilder();
+    zip.addFile('[Content_Types].xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+      '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+      '</Types>');
+    zip.addFile('_rels/.rels',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+      '</Relationships>');
+    zip.addFile('word/_rels/document.xml.rels',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>');
+    zip.addFile('word/styles.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>' +
+      '<w:pPr><w:spacing w:before="0" w:after="60"/></w:pPr>' +
+      '<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:color w:val="000000"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr>' +
+      '</w:style></w:styles>');
+
+    const parasXml = buildVariantParagraphs(variant).map(p => {
+      const sz = Math.round(p.size * 2);
+      return '<w:p><w:pPr><w:spacing w:before="0" w:after="60"/></w:pPr><w:r><w:rPr>' +
+        `<w:rFonts w:ascii="${p.font}" w:hAnsi="${p.font}" w:cs="${p.font}"/>` +
+        (p.bold ? '<w:b/><w:bCs/>' : '') +
+        (p.italic ? '<w:i/><w:iCs/>' : '') +
+        `<w:color w:val="${p.color}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>` +
+        `</w:rPr><w:t xml:space="preserve">${xmlEsc(p.text)}</w:t></w:r></w:p>`;
+    }).join('');
+
+    zip.addFile('word/document.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+      parasXml +
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>' +
+      '</w:body></w:document>');
+
+    return new Blob([zip.buildUint8Array()], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  function triggerDownload(href, fileName, revoke) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (revoke) setTimeout(() => URL.revokeObjectURL(href), 2500);
+  }
+
+  function downloadDocx(variant, fileName) {
+    const blob = createDocxBlob(variant);
+    triggerDownload(URL.createObjectURL(blob), fileName, true);
+  }
+
+  function downloadStarterDocx() { downloadDocx('raw', 'BaoTuong_EmDiGiuaBienVang.docx'); }
+
+  function downloadPackageDocx(pkgId) {
+    const pkg = TV_PACKAGES.find(p => p.id === pkgId);
+    if (pkg) downloadDocx(pkg.variant, pkg.fileName);
+  }
+
+  function downloadIllustration() { triggerDownload(SONG.imagePath, SONG.imageFile, false); }
+
+  // =========================================================================
+  // 8. XUẤT API
+  // =========================================================================
+  window.QUESTS_DATA = {
+    song: SONG,
+    colors: COLORS,
+    milestones: MILESTONES,
+    bonus: BONUS,
+    tvPackages: TV_PACKAGES,
+    ruleLabels: RULE_LABELS,
+    warmupErrors: WARMUP_ERRORS,
+    reviewCards: REVIEW_CARDS,
+    summaryCards: SUMMARY_CARDS,
+    points: {
+      labMilestone: 100,
+      labBonus: 100,
+      tvPackage: 300,
+      tvVoteCorrect: 20,
+      reviewCard: 50
+    }
+  };
+
+  window.Bai7T2Grader = {
+    normText,
+    analyzeDoc,
+    evaluateRule,
+    gradeLoaded,
+    gradeFile,
+    gradeAllMilestones,
+    createDocxBlob,
+    buildVariantParagraphs,
+    downloadStarterDocx,
+    downloadPackageDocx,
+    downloadIllustration,
+    isOrangeColor,
+    isGreenColor,
+    isRedColor
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
